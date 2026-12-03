@@ -1,0 +1,110 @@
+---
+pagetitle: "Databases · Osnabrück UAS"
+lang: en
+page-layout: custom
+format:
+  html:
+    theme: none
+    toc: false
+    css: ../assets/site.css
+---
+
+```{=html}
+<header class="hero"><div class="wrap">
+<div class="top"><a class="logo" href="https://www.hs-osnabrueck.de"><img src="../assets/hs-logo.png" alt="Osnabrück University of Applied Sciences"></a><a class="btn" href="../index.html" style="margin-left:auto">🇩🇪 Deutsch</a></div>
+<p class="eyebrow">Module 11B0077 · Bachelor Computer Science</p>
+<h1>Databases</h1>
+<p class="lead">Slides, study scripts and exercises from the first tables to transactions, NoSQL and distributed systems, with a running media-informatics case study (PixelWerk Studio). Prof. Dr. Heiko Tapken, Osnabrück University of Applied Sciences.</p>
+<div class="badges"><span>🗄️ PostgreSQL 16</span><span>🎬 Media informatics examples</span><span>📄 Slides · study script · PDF/PPTX</span><span>👥 Exercises in groups of two</span></div>
+<p><a class="btn hero-btn" href="plan.html">📅 View schedule</a> <a class="btn hero-btn" href="uebung/index.html">📝 Exercises</a></p>
+</div></header>
+<main class="wrap">
+<section class="grid">
+<article class="card">
+<div class="ch"><div class="ico">🗄️</div><div><div class="kap">Lecture 1 · Week 1</div><h2>Introduction and Architecture</h2></div></div>
+<p>Database terms, DBMS architecture, three-level model, overview of data models, ACID/BASE</p>
+<div class="tags"><span>46 slides</span><span>Exercise: Setup (Docker, PostgreSQL), first queries</span></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl01.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl01.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl01.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl01.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub01.html">Sheet 1</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🧩</div><div><div class="kap">Lecture 2 · Week 2</div><h2>Conceptual Modeling</h2></div></div>
+<p>ER/EER model after Elmasri, cardinality, participation, weak entity types, specialization</p>
+<div class="tags"><span>51 slides</span><span>Exercise: ER/EER modeling (equipment rental)</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl02.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🔗</div><div><div class="kap">Lecture 3 · Week 3</div><h2>Relational Model</h2></div></div>
+<p>Relations, keys, integrity, relational algebra, mapping ER/EER → relational</p>
+<div class="tags"><span>42 slides</span><span>Exercise: Relational schema, SQL DDL, algebra</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl03.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🔎</div><div><div class="kap">Lecture 4 · Week 4</div><h2>SQL I</h2></div></div>
+<p>DDL, DML, SELECT, NULL, joins, set operations</p>
+<div class="tags"><span>47 slides</span><span>Exercise: SQL queries with selection and joins</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl04.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🧮</div><div><div class="kap">Lecture 5 · Week 5</div><h2>SQL II</h2></div></div>
+<p>Aggregation, subqueries, CTEs, window functions, views</p>
+<div class="tags"><span>49 slides</span><span>Exercise: Advanced SQL (CTEs, window functions, views)</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl05.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🧱</div><div><div class="kap">Lecture 6 · Week 6</div><h2>Normalization and Data Quality</h2></div></div>
+<p>Anomalies, functional dependencies, 1NF to BCNF, denormalization, data quality</p>
+<div class="tags"><span>44 slides</span><span>Exercise: Normalization, design critique, data quality</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl06.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🛡️</div><div><div class="kap">Lecture 7 · Week 7</div><h2>Integrity, Permissions and Data Protection</h2></div></div>
+<p>Constraints, triggers, procedures, roles, GRANT, row-level security, GDPR</p>
+<div class="tags"><span>44 slides</span><span>Exercise: Triggers, permission concept, deletion concept</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl07.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🔄</div><div><div class="kap">Lecture 8 · Week 8</div><h2>Transactions</h2></div></div>
+<p>ACID, anomalies, serializability, isolation levels, locks, deadlocks, MVCC, WAL, recovery</p>
+<div class="tags"><span>50 slides</span><span>Exercise: Isolation, locks, deadlocks (two to three sessions)</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl08.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">⚡</div><div><div class="kap">Lecture 9 · Week 9</div><h2>Indexes and Query Optimization</h2></div></div>
+<p>B+ trees, index types, join algorithms, EXPLAIN, tuning</p>
+<div class="tags"><span>47 slides</span><span>Exercise: Indexes and EXPLAIN: measuring performance</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl09.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🔌</div><div><div class="kap">Lecture 10 · Week 10</div><h2>Database Access from Programs</h2></div></div>
+<p>JDBC, Python, prepared statements, SQL injection, ORM, connection pooling</p>
+<div class="tags"><span>46 slides</span><span>Exercise: Application with database connection, SQL injection</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl10.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">📦</div><div><div class="kap">Lecture 11 · Week 11</div><h2>NoSQL I</h2></div></div>
+<p>CAP, consistency models, key-value (Redis), document (MongoDB), JSONB</p>
+<div class="tags"><span>46 slides</span><span>Exercise: Redis, MongoDB, PostgreSQL JSONB</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl11.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🕸️</div><div><div class="kap">Lecture 12 · Week 12</div><h2>NoSQL II and AI</h2></div></div>
+<p>Graph (Cypher), wide-column, time series, vector databases, RAG</p>
+<div class="tags"><span>46 slides</span><span>Exercise: Graph (Neo4j), vector search (pgvector), technology decision</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl12.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🌐</div><div><div class="kap">Lecture 13 · Week 13</div><h2>Distributed Databases, Analytics, Trends</h2></div></div>
+<p>Replication, sharding, consensus, NewSQL, OLAP, data warehouse, lakehouse, trends</p>
+<div class="tags"><span>42 slides</span><span>Exercise: Star schema, OLAP, quorum, backup and WAL, architecture</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl13.html">🇩🇪 German slides</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🏁</div><div><div class="kap">Lecture 14 · Week 14</div><h2>Summary</h2></div></div>
+<p>Review of all topics, cheat sheet, exam preparation</p>
+<div class="tags"><span>35 slides</span><span>Exercise: (no new sheet; submission of sheet 13)</span></div>
+<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl14.html">🇩🇪 German slides</a></div></div>
+</article>
+</section>
+<p class="note">Note: Table and column names in the database (e.g. <code>mitarbeiter</code>, <code>abteilung</code>) deliberately stay German, as in the SQL scripts. Model solutions are not published.</p>
+</main>
+```

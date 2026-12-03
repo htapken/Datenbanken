@@ -1,0 +1,13 @@
+---
+title: "Exercises"
+lang: en
+format:
+  html:
+    include-before-body: ../../assets/header-en.html
+---
+
+Exercises are worked on weekly (issued in week *x*, due in week *x*+1) in groups of 2 students.
+
+- [Exercise Sheet 1: Setup and First Queries](ub01.qmd) · [DOCX](downloads/Uebung01_Aufgabenblatt.docx)
+
+Remaining sheets: English versions in preparation, see the [German sheets](../../uebung/index.html). Data basis (PixelWerk Studio): [`pw_schema.sql`](../../uebung/daten/pw_schema.sql), [`pw_daten.sql`](../../uebung/daten/pw_daten.sql).

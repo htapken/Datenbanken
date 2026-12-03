@@ -10,7 +10,7 @@ format:
 
 ```{=html}
 <header class="hero"><div class="wrap">
-<div class="top"><a class="logo" href="https://www.hs-osnabrueck.de"><img src="assets/hs-logo.png" alt="Hochschule Osnabrück"></a></div>
+<div class="top"><a class="logo" href="https://www.hs-osnabrueck.de"><img src="assets/hs-logo.png" alt="Hochschule Osnabrück"></a><a class="btn" href="en/index.html" style="margin-left:auto">🇬🇧 English</a></div>
 <p class="eyebrow">Modul 11B0077 · Bachelor Informatik</p>
 <h1>Datenbanken</h1>
 <p class="lead">Folien, Lernskripte und Übungen von den ersten Tabellen bis zu Transaktionen, NoSQL und verteilten Systemen – mit durchgängigem Beispiel aus der Medieninformatik (PixelWerk Studio). Prof. Dr. Heiko Tapken, Hochschule Osnabrück.</p>

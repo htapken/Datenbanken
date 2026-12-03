@@ -1,0 +1,28 @@
+---
+title: "Schedule"
+lang: en
+format:
+  html:
+    include-before-body: ../assets/header-en-root.html
+---
+
+14 weeks: every week a 90-minute lecture plus a separate 90-minute exercise session. The sheet issued in week *x* is due in week *x*+1; groups of 2 students.
+
+| Week | Lecture | Topic | Exercise content |
+|---|---|---|---|
+| 1 | Lecture 1 | Introduction and Architecture | Setup (Docker, PostgreSQL), first queries |
+| 2 | Lecture 2 | Conceptual Modeling | ER/EER modeling (equipment rental) |
+| 3 | Lecture 3 | Relational Model | Relational schema, SQL DDL, algebra |
+| 4 | Lecture 4 | SQL I | SQL queries with selection and joins |
+| 5 | Lecture 5 | SQL II | Advanced SQL (CTEs, window functions, views) |
+| 6 | Lecture 6 | Normalization and Data Quality | Normalization, design critique, data quality |
+| 7 | Lecture 7 | Integrity, Permissions and Data Protection | Triggers, permission concept, deletion concept |
+| 8 | Lecture 8 | Transactions | Isolation, locks, deadlocks (two to three sessions) |
+| 9 | Lecture 9 | Indexes and Query Optimization | Indexes and EXPLAIN: measuring performance |
+| 10 | Lecture 10 | Database Access from Programs | Application with database connection, SQL injection |
+| 11 | Lecture 11 | NoSQL I | Redis, MongoDB, PostgreSQL JSONB |
+| 12 | Lecture 12 | NoSQL II and AI | Graph (Neo4j), vector search (pgvector), technology decision |
+| 13 | Lecture 13 | Distributed Databases, Analytics, Trends | Star schema, OLAP, quorum, backup and WAL, architecture |
+| 14 | Lecture 14 | Summary | (no new sheet; submission of sheet 13) |
+
+Full schedule with calendar weeks and dates: `plan.csv` (German original: [Ablaufplan](../plan.html)).

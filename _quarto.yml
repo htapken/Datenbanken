@@ -9,12 +9,19 @@ project:
     - "vorlesung/vl*.qmd"
     - "skript/*.qmd"
     - "uebung/*.qmd"
+    - "en/index.qmd"
+    - "en/plan.qmd"
+    - "en/vorlesung/vl*.qmd"
+    - "en/skript/*.qmd"
+    - "en/uebung/*.qmd"
     - "loesungen/*.qmd"
     - "!README.md"
   resources:
     - vorlesung/downloads/
     - uebung/downloads/
     - uebung/daten/
+    - en/vorlesung/downloads/
+    - en/uebung/downloads/
 
 lang: de
 website:

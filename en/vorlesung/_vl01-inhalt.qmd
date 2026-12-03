@@ -1,0 +1,1974 @@
+## Agenda
+
+- Why databases? Motivation from media informatics
+- Basic terms: data, database, DBMS, database system
+- Requirements for a DBMS and the three-level architecture
+- Inside a DBMS: from the SQL query to the disk
+- Overview of data models: relational, document, key-value, graph, …
+- Schemas: schema-on-write vs. schema-on-read
+- ACID and BASE: two philosophies of consistency
+- Organization: module plan, exercises, tools (Docker, PostgreSQL)
+
+## Learning objectives of this lecture
+
+![](/en/vorlesung/bilder/vl01-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Know**
+
+
+- Use the basic terms of the database world correctly
+- Name the requirements for a DBMS
+
+**Understand**
+
+
+- Explain the three-level architecture and data independence
+- Describe the layers of a DBMS
+
+**Apply**
+
+
+- Choose a suitable data model for a media project and justify the choice
+- Start PostgreSQL with Docker
+
+**Key question**
+
+
+- Why don't Netflix, Spotify or a mobile game simply store their data in files?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Know**
+
+
+- Use the basic terms of the database world correctly
+- Name the requirements for a DBMS
+
+**Understand**
+
+
+- Explain the three-level architecture and data independence
+- Describe the layers of a DBMS
+
+**Apply**
+
+
+- Choose a suitable data model for a media project and justify the choice
+- Start PostgreSQL with Docker
+
+**Key question**
+
+
+- Why don't Netflix, Spotify or a mobile game simply store their data in files?
+:::
+:::
+
+## Why databases in media informatics?
+
+![](/en/vorlesung/bilder/vl01-s04.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Streaming & media libraries**
+
+
+- Catalog, user profiles, watch history, recommendations
+
+**Social media**
+
+
+- Posts, comments, follower graph, feeds, notifications
+
+**Games**
+
+
+- Save games, inventory, high scores, matchmaking, telemetry
+
+**Web & CMS**
+
+
+- Articles, media assets, versions, users and permissions
+
+**Media production**
+
+
+- Asset management, render jobs, metadata for image and sound
+
+**Interactive systems & IoT**
+
+
+- Sensor time series, installations, event logs
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Streaming & media libraries**
+
+
+- Catalog, user profiles, watch history, recommendations
+
+**Social media**
+
+
+- Posts, comments, follower graph, feeds, notifications
+
+**Games**
+
+
+- Save games, inventory, high scores, matchmaking, telemetry
+
+**Web & CMS**
+
+
+- Articles, media assets, versions, users and permissions
+
+**Media production**
+
+
+- Asset management, render jobs, metadata for image and sound
+
+**Interactive systems & IoT**
+
+
+- Sensor time series, installations, event logs
+:::
+:::
+
+## Persist, Retrieve, Maintain
+
+![](/en/vorlesung/bilder/vl01-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**The three core tasks**
+
+- **Persist**: data survives program exit, crashes and power failures
+- **Retrieve**: targeted access to subsets in milliseconds, even with millions of records
+- **Maintain**: change, correct, delete without making the data contradictory
+**In addition**
+
+- many users access the data at the same time
+- Permissions: not everyone may see everything
+- Data protection and traceability
+
+- App / web client
+
+- Server (Python/Java/JS)
+
+**Database**
+
+
+- Mobile app
+
+- Admin tool
+
+- Analytics / BI
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**The three core tasks**
+
+- **Persist**: data survives program exit, crashes and power failures
+- **Retrieve**: targeted access to subsets in milliseconds, even with millions of records
+- **Maintain**: change, correct, delete without making the data contradictory
+**In addition**
+
+- many users access the data at the same time
+- Permissions: not everyone may see everything
+- Data protection and traceability
+
+- App / web client
+
+- Server (Python/Java/JS)
+
+**Database**
+
+
+- Mobile app
+
+- Admin tool
+
+- Analytics / BI
+:::
+:::
+
+## Running case study: PixelWerk Studio
+
+![](/en/vorlesung/bilder/vl01-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**ABTEILUNG**
+
+
+**belongs to**
+
+
+**MITARBEITER**
+
+
+**controls**
+
+
+**PROJEKT**
+
+
+**works on**
+
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+**M**
+
+
+**N**
+
+
+**Media studio with about 40 employees**
+
+- Departments: development, graphics, audio, production, marketing
+- Projects: games, AR apps, image films, sound logos
+- Employees work on projects with weekly hours
+- Milestones per project
+- This **one example** yields the ER model, tables, SQL, normalization, transactions and NoSQL variants.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**belongs to**
+
+
+**MITARBEITER**
+
+
+**controls**
+
+
+**PROJEKT**
+
+
+**works on**
+
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+**M**
+
+
+**N**
+
+
+**Media studio with about 40 employees**
+
+- Departments: development, graphics, audio, production, marketing
+- Projects: games, AR apps, image films, sound logos
+- Employees work on projects with weekly hours
+- Milestones per project
+- This **one example** yields the ER model, tables, SQL, normalization, transactions and NoSQL variants.
+:::
+:::
+
+## What data arises in a media project?
+
+![](/en/vorlesung/bilder/vl01-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- **Master data**: users, titles, people (rarely changed, important, consistent)
+- **Transaction data**: orders, subscriptions, ratings (continuously new, reference master data)
+- **Event data**: clicks, playback events, game moves (huge volumes, append-only)
+- **Media metadata**: duration, codec, resolution, tags, subtitles
+- **Binary data**: videos, images, audio (usually in object storage, only references in the DB)
+- **Relationships**: who follows whom, who saw what, what is similar to what
+
+**In practice**
+
+
+- The video file lives in S3 or on a CDN; the DB stores URL, duration, codec, rights and license period.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- **Master data**: users, titles, people (rarely changed, important, consistent)
+- **Transaction data**: orders, subscriptions, ratings (continuously new, reference master data)
+- **Event data**: clicks, playback events, game moves (huge volumes, append-only)
+- **Media metadata**: duration, codec, resolution, tags, subtitles
+- **Binary data**: videos, images, audio (usually in object storage, only references in the DB)
+- **Relationships**: who follows whom, who saw what, what is similar to what
+
+**In practice**
+
+
+- The video file lives in S3 or on a CDN; the DB stores URL, duration, codec, rights and license period.
+:::
+:::
+
+# Basic terms
+
+## Data, information, knowledge
+
+![](/en/vorlesung/bilder/vl01-s09.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Data**
+
+- Characters, numbers, signals without context
+`4711, 187, 1`
+
+
+**2. Information**
+
+- Data with meaning
+- Title 4711 was watched for 187 minutes by user 1
+
+**3. Knowledge**
+
+- Information, connected and evaluated
+- User 1 watches crime shows in the evening, long sessions
+
+**4. Action**
+
+- Decision
+- Recommendation: new crime series at 8 pm
+
+**Remember**
+
+
+- Databases store **data**. The meaning comes from schema, context and application.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Data**
+
+- Characters, numbers, signals without context
+`4711, 187, 1`
+
+
+**2. Information**
+
+- Data with meaning
+- Title 4711 was watched for 187 minutes by user 1
+
+**3. Knowledge**
+
+- Information, connected and evaluated
+- User 1 watches crime shows in the evening, long sessions
+
+**4. Action**
+
+- Decision
+- Recommendation: new crime series at 8 pm
+
+**Remember**
+
+
+- Databases store **data**. The meaning comes from schema, context and application.
+:::
+:::
+
+## Database, DBMS, database system
+
+![](/en/vorlesung/bilder/vl01-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Database system (DBS) = DBMS + database
+
+**DBMS**
+
+- Software for management
+- Queries, transactions, permissions, recovery
+
+**Database (DB)**
+
+**Data + schema (metadata)**
+
+
+**Application (SQL)**
+
+
+**SQL**
+
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Database system (DBS) = DBMS + database
+
+**DBMS**
+
+- Software for management
+- Queries, transactions, permissions, recovery
+
+**Database (DB)**
+
+**Data + schema (metadata)**
+
+
+**Application (SQL)**
+
+
+**SQL**
+
+:::
+:::
+
+## Using the terms precisely
+
+![](/en/vorlesung/bilder/vl01-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- **Database (DB)**: the structured, persistent body of data with a schema
+- **DBMS**: the software that manages the database (PostgreSQL, MySQL, MongoDB, …)
+- **Database system (DBS)**: DBMS + database(s) as a whole system
+- **Schema**: description of the structure (tables, types, relationships, rules)
+- **Instance / extension**: the current content at a point in time
+- **Query language**: declarative language for querying and changing data (e.g. SQL)
+
+**Everyday language**
+
+
+- "The database crashed" usually means the DBMS. "I have PostgreSQL" means the DBMS, not the data.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- **Database (DB)**: the structured, persistent body of data with a schema
+- **DBMS**: the software that manages the database (PostgreSQL, MySQL, MongoDB, …)
+- **Database system (DBS)**: DBMS + database(s) as a whole system
+- **Schema**: description of the structure (tables, types, relationships, rules)
+- **Instance / extension**: the current content at a point in time
+- **Query language**: declarative language for querying and changing data (e.g. SQL)
+
+**Everyday language**
+
+
+- "The database crashed" usually means the DBMS. "I have PostgreSQL" means the DBMS, not the data.
+:::
+:::
+
+## Without a DBMS: timesheets as a CSV file
+
+![](/en/vorlesung/bilder/vl01-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```text
+stunden.csv
+mitarbeiter;projekt;stunden;kw
+Ben Krause;Dungeon Dash;20;41
+Ben Krause;Dungeon Dash;20;41
+Clara Wolf;Dungeon Dash;10;41
+ben krause;AR-Museumsfuehrer;15;41
+Eva Lang;Imagefilm;8;41
+```
+
+**Typical problems**
+
+- Duplicate row: **redundancy**
+- `Ben Krause` vs. `ben krause`: **inconsistency**
+- Project renamed: search everywhere?
+- Two people save at the same time?
+- Crash while writing: half-written file
+- "All projects of Ben": read the whole file
+
+**Media informatics example**
+
+
+- Many prototypes start with CSV or JSON files. As soon as there are several users and analyses, this becomes a database problem.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+stunden.csv
+mitarbeiter;projekt;stunden;kw
+Ben Krause;Dungeon Dash;20;41
+Ben Krause;Dungeon Dash;20;41
+Clara Wolf;Dungeon Dash;10;41
+ben krause;AR-Museumsfuehrer;15;41
+Eva Lang;Imagefilm;8;41
+```
+
+**Typical problems**
+
+- Duplicate row: **redundancy**
+- `Ben Krause` vs. `ben krause`: **inconsistency**
+- Project renamed: search everywhere?
+- Two people save at the same time?
+- Crash while writing: half-written file
+- "All projects of Ben": read the whole file
+
+**Media informatics example**
+
+
+- Many prototypes start with CSV or JSON files. As soon as there are several users and analyses, this becomes a database problem.
+:::
+:::
+
+## Files vs. database system
+
+| Requirement | File system | DBMS |
+|---|---|---|
+| Avoid redundancy | Application has to check itself | Schema, keys, normalization |
+| Consistency | no guarantee | Constraints, transactions |
+| Multi-user operation | File locks, error-prone | Locks, MVCC, isolation |
+| Crash safety | half-written files | Logging and recovery |
+| Search | read sequentially, program it yourself | Indexes, query optimizer |
+| Access protection | File permissions, coarse | Roles, privileges, row-level security |
+| Structural change | adapt all programs | Data independence, views |
+
+## Requirements for a DBMS (after Codd)
+
+![](/en/vorlesung/bilder/vl01-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Durability**
+
+
+- Data survives restart and crash
+
+**Integrity**
+
+
+- Rules for correct data are enforced by the system
+
+**Multi-user**
+
+
+- Parallel access without corrupting data
+
+**Data independence**
+
+
+- Programs survive changes to storage and structure
+
+**Declarative queries**
+
+
+- What is wanted, not how (SQL)
+
+**Security & efficiency**
+
+
+- Permissions, encryption, indexes, optimization
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Durability**
+
+
+- Data survives restart and crash
+
+**Integrity**
+
+
+- Rules for correct data are enforced by the system
+
+**Multi-user**
+
+
+- Parallel access without corrupting data
+
+**Data independence**
+
+
+- Programs survive changes to storage and structure
+
+**Declarative queries**
+
+
+- What is wanted, not how (SQL)
+
+**Security & efficiency**
+
+
+- Permissions, encryption, indexes, optimization
+:::
+:::
+
+## Three-level architecture (ANSI/SPARC)
+
+![](/en/vorlesung/bilder/vl01-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**External level**
+
+- Views for applications and users
+
+**Conceptual level**
+
+- logical overall schema of the data
+
+**Internal level**
+
+- Storage structures, indexes, files
+
+**Mapping**
+
+
+**Mapping**
+
+
+**Data independence**
+
+- **logical**: change the conceptual schema without adapting views and programs
+- **physical**: change indexes, storage location, file format without changing the logical schema
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**External level**
+
+- Views for applications and users
+
+**Conceptual level**
+
+- logical overall schema of the data
+
+**Internal level**
+
+- Storage structures, indexes, files
+
+**Mapping**
+
+
+**Mapping**
+
+
+**Data independence**
+
+- **logical**: change the conceptual schema without adapting views and programs
+- **physical**: change indexes, storage location, file format without changing the logical schema
+:::
+:::
+
+## Three levels using PixelWerk
+
+![](/en/vorlesung/bilder/vl01-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Level | Content in the example | Change without consequences for applications |
+|---|---|---|
+| External | View mitarbeiter\_intern: name and department, without salary | View is extended by a column |
+| Conceptual | Tables mitarbeiter, abteilung, projekt, arbeitet\_an, foreign keys | New column homeoffice in mitarbeiter |
+| Internal | B-tree index on arbeitet\_an(pnr), tables on SSD | Create a new index, change storage |
+
+**Consequence**
+
+
+- The index on `arbeitet_an` speeds up queries without changing a single application program (physical data independence).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Level | Content in the example | Change without consequences for applications |
+|---|---|---|
+| External | View mitarbeiter\_intern: name and department, without salary | View is extended by a column |
+| Conceptual | Tables mitarbeiter, abteilung, projekt, arbeitet\_an, foreign keys | New column homeoffice in mitarbeiter |
+| Internal | B-tree index on arbeitet\_an(pnr), tables on SSD | Create a new index, change storage |
+
+**Consequence**
+
+
+- The index on `arbeitet_an` speeds up queries without changing a single application program (physical data independence).
+:::
+:::
+
+# Structure of a DBMS
+
+## Layered architecture of a DBMS
+
+![](/en/vorlesung/bilder/vl01-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Query interface (SQL, drivers)**
+
+
+- Parser, rewriter
+
+- Query optimizer
+
+- Execution engine
+
+- Access layer (indexes, locks)
+
+- Buffer and storage manager, WAL
+
+**Tasks of the layers**
+
+- **Parser**: check syntax, names, permissions
+- **Optimizer**: choose the cheapest execution plan
+- **Engine**: execute operators (scan, join, sort)
+- **Access**: indexes, locks, transactions
+- **Storage**: pages, cache, log, disk
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Query interface (SQL, drivers)**
+
+
+- Parser, rewriter
+
+- Query optimizer
+
+- Execution engine
+
+- Access layer (indexes, locks)
+
+- Buffer and storage manager, WAL
+
+**Tasks of the layers**
+
+- **Parser**: check syntax, names, permissions
+- **Optimizer**: choose the cheapest execution plan
+- **Engine**: execute operators (scan, join, sort)
+- **Access**: indexes, locks, transactions
+- **Storage**: pages, cache, log, disk
+:::
+:::
+
+## Lifecycle of an SQL query
+
+![](/en/vorlesung/bilder/vl01-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Parse**
+
+- Syntax tree, resolve tables and columns
+
+**2. Rewrite**
+
+- Expand views, apply rules
+
+**3. Optimize**
+
+- Compare plans, estimate costs
+
+**4. Execute**
+
+- Pipeline operators, fetch rows
+
+**5. Result**
+
+- Rows to the client, end the transaction
+
+**Example**
+
+
+`SELECT vname FROM mitarbeiter WHERE gehalt > 60000 ORDER BY vname;`
+
+- The optimizer decides: use the index on `gehalt` or read the whole table?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Parse**
+
+- Syntax tree, resolve tables and columns
+
+**2. Rewrite**
+
+- Expand views, apply rules
+
+**3. Optimize**
+
+- Compare plans, estimate costs
+
+**4. Execute**
+
+- Pipeline operators, fetch rows
+
+**5. Result**
+
+- Rows to the client, end the transaction
+
+**Example**
+
+
+`SELECT vname FROM mitarbeiter WHERE gehalt > 60000 ORDER BY vname;`
+
+- The optimizer decides: use the index on `gehalt` or read the whole table?
+:::
+:::
+
+## Storage hierarchy: why DBMSs are built the way they are
+
+![](/en/vorlesung/bilder/vl01-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Storage | Access time (order of magnitude) | Capacity | Volatile? |
+|---|---|---|---|
+| CPU cache | 1 to 10 ns | KB to MB | yes |
+| Main memory (RAM) | 100 ns | GB | yes |
+| SSD (NVMe) | 10 to 100 µs | TB | no |
+| Hard disk (HDD) | 5 to 10 ms | TB | no |
+| Network / cloud storage | 1 to 100 ms | practically unlimited | no |
+
+**Consequence**
+
+
+- Between RAM and hard disk there is a factor of about 100,000. A DBMS therefore minimizes page accesses to secondary storage.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Storage | Access time (order of magnitude) | Capacity | Volatile? |
+|---|---|---|---|
+| CPU cache | 1 to 10 ns | KB to MB | yes |
+| Main memory (RAM) | 100 ns | GB | yes |
+| SSD (NVMe) | 10 to 100 µs | TB | no |
+| Hard disk (HDD) | 5 to 10 ms | TB | no |
+| Network / cloud storage | 1 to 100 ms | practically unlimited | no |
+
+**Consequence**
+
+
+- Between RAM and hard disk there is a factor of about 100,000. A DBMS therefore minimizes page accesses to secondary storage.
+:::
+:::
+
+## Pages and buffer management
+
+![](/en/vorlesung/bilder/vl01-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Page-oriented storage**
+
+- Data lives in **pages** of fixed size (e.g. 8 KB in PostgreSQL)
+- A page contains several rows
+- A whole page is always read and written
+**Buffer management (buffer pool)**
+
+- frequently used pages stay in RAM
+- Eviction by a policy (e.g. LRU, clock)
+- "dirty" pages are written back later
+
+**Query**
+
+
+**Buffer pool (RAM)**
+
+- Page 17 \| Page 42 \| Page 8 \| …
+
+**Database files (SSD)**
+
+**Pages 0 … n**
+
+
+**Hit?**
+
+
+**Miss: load page**
+
+
+**In practice**
+
+
+- As a rule of thumb: the larger the share of "hot" data in the buffer pool, the faster the application (a cache hit rate above 99 % is typical).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Page-oriented storage**
+
+- Data lives in **pages** of fixed size (e.g. 8 KB in PostgreSQL)
+- A page contains several rows
+- A whole page is always read and written
+**Buffer management (buffer pool)**
+
+- frequently used pages stay in RAM
+- Eviction by a policy (e.g. LRU, clock)
+- "dirty" pages are written back later
+
+**Query**
+
+
+**Buffer pool (RAM)**
+
+- Page 17 \| Page 42 \| Page 8 \| …
+
+**Database files (SSD)**
+
+**Pages 0 … n**
+
+
+**Hit?**
+
+
+**Miss: load page**
+
+
+**In practice**
+
+
+- As a rule of thumb: the larger the share of "hot" data in the buffer pool, the faster the application (a cache hit rate above 99 % is typical).
+:::
+:::
+
+## Process models and deployment forms
+
+![](/en/vorlesung/bilder/vl01-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Form | Example | Characteristics |
+|---|---|---|
+| Embedded | SQLite | Library in the app process, one file |
+| Client-server | PostgreSQL, MySQL | own server process, many clients, network |
+| Distributed / cluster | Cassandra, CockroachDB | several nodes, replication, sharding |
+| Cloud (DBaaS) | Aurora, Atlas, Supabase | Operation, backup, scaling by the provider |
+
+**Media informatics example**
+
+
+- **SQLite** is in every smartphone, in browsers and in many games (local save games, settings).
+- **PostgreSQL** dominates classic web backends; **Redis** keeps sessions and leaderboards in RAM.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Form | Example | Characteristics |
+|---|---|---|
+| Embedded | SQLite | Library in the app process, one file |
+| Client-server | PostgreSQL, MySQL | own server process, many clients, network |
+| Distributed / cluster | Cassandra, CockroachDB | several nodes, replication, sharding |
+| Cloud (DBaaS) | Aurora, Atlas, Supabase | Operation, backup, scaling by the provider |
+
+**Media informatics example**
+
+
+- **SQLite** is in every smartphone, in browsers and in many games (local save games, settings).
+- **PostgreSQL** dominates classic web backends; **Redis** keeps sessions and leaderboards in RAM.
+:::
+:::
+
+# Data models at a glance
+
+## What is a data model?
+
+- A data model defines **how data is structured**: building blocks and their connections
+- It defines **which operations** are allowed: insert, search, change, link
+- It defines **which rules** apply: keys, types, constraints
+- The DBMS's data model shapes application design, scaling and query programming
+**Three levels of abstraction in modeling**
+
+- **conceptual** (ER/EER, UML): domain view, independent of the DBMS
+- **logical** (relational, document, graph): structure in the chosen model
+- **physical**: pages, indexes, partitions
+
+## Timeline of data models
+
+![](/en/vorlesung/bilder/vl01-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1960s**
+
+- Hierarchical and network (IMS, CODASYL)
+
+**1970**
+
+- Relational model (E. F. Codd), later SQL
+
+**1990s**
+
+- Object-oriented, object-relational, XML
+
+**2000s**
+
+- NoSQL: key-value, document, graph, wide-column
+
+**2010s**
+
+- NewSQL, distributed SQL systems, time series
+
+**2020s**
+
+- Vector databases, lakehouse, AI integration
+
+**Trend**
+
+
+- The relational model has held its ground and absorbs ideas from the others (JSON columns, full text, vector search in PostgreSQL).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1960s**
+
+- Hierarchical and network (IMS, CODASYL)
+
+**1970**
+
+- Relational model (E. F. Codd), later SQL
+
+**1990s**
+
+- Object-oriented, object-relational, XML
+
+**2000s**
+
+- NoSQL: key-value, document, graph, wide-column
+
+**2010s**
+
+- NewSQL, distributed SQL systems, time series
+
+**2020s**
+
+- Vector databases, lakehouse, AI integration
+
+**Trend**
+
+
+- The relational model has held its ground and absorbs ideas from the others (JSON columns, full text, vector search in PostgreSQL).
+:::
+:::
+
+## Relational model: tables
+
+![](/en/vorlesung/bilder/vl01-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Relation mitarbeiter (excerpt)**
+
+
+| mnr | vname | nname | gehalt | abt |
+|---|---|---|---|---|
+| 1 | Anna | Schmidt | 78000 | 4 |
+| 2 | Ben | Krause | 62000 | 1 |
+| 3 | Clara | Wolf | 70000 | 1 |
+| 4 | David | Meyer | 54000 | 2 |
+| 5 | Eva | Lang | 66000 | 2 |
+
+**Characteristics**
+
+- Data in **relations** (tables) made of rows and columns
+- Unique rows via **primary key** (`mnr`)
+- Relationships via **foreign key** (`abt` refers to `abteilung`)
+- Set-oriented, declarative queries (SQL)
+- Strong integrity and transactions
+
+**Strength**
+
+
+- Ideal for well-structured data with many relationships and high consistency requirements: personnel, projects, billing.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Relation mitarbeiter (excerpt)**
+
+
+| mnr | vname | nname | gehalt | abt |
+|---|---|---|---|---|
+| 1 | Anna | Schmidt | 78000 | 4 |
+| 2 | Ben | Krause | 62000 | 1 |
+| 3 | Clara | Wolf | 70000 | 1 |
+| 4 | David | Meyer | 54000 | 2 |
+| 5 | Eva | Lang | 66000 | 2 |
+
+**Characteristics**
+
+- Data in **relations** (tables) made of rows and columns
+- Unique rows via **primary key** (`mnr`)
+- Relationships via **foreign key** (`abt` refers to `abteilung`)
+- Set-oriented, declarative queries (SQL)
+- Strong integrity and transactions
+
+**Strength**
+
+
+- Ideal for well-structured data with many relationships and high consistency requirements: personnel, projects, billing.
+:::
+:::
+
+## Document model: JSON documents
+
+![](/en/vorlesung/bilder/vl01-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```javascript
+{
+  "_id": 1,
+  "titel": "Dungeon Dash",
+  "typ": "mobile-game",
+  "budget": 250000,
+  "team": ["Ben", "Clara", "Hannes"],
+  "meilensteine": [
+    { "nr": 1, "name": "Prototyp" },
+    { "nr": 2, "name": "Beta" }
+  ]
+}
+```
+
+**Characteristics**
+
+- A document bundles related data (**aggregate**)
+- Nesting instead of joins
+- Flexible schema, different per document
+- Good fit for JSON in web and JavaScript
+- Relationships between documents are represented less well
+
+**Example**
+
+
+- A project with its milestones as **one** document. Convenient for loading, laborious for analyses across all milestones.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```javascript
+{
+  "_id": 1,
+  "titel": "Dungeon Dash",
+  "typ": "mobile-game",
+  "budget": 250000,
+  "team": ["Ben", "Clara", "Hannes"],
+  "meilensteine": [
+    { "nr": 1, "name": "Prototyp" },
+    { "nr": 2, "name": "Beta" }
+  ]
+}
+```
+
+**Characteristics**
+
+- A document bundles related data (**aggregate**)
+- Nesting instead of joins
+- Flexible schema, different per document
+- Good fit for JSON in web and JavaScript
+- Relationships between documents are represented less well
+
+**Example**
+
+
+- A project with its milestones as **one** document. Convenient for loading, laborious for analyses across all milestones.
+:::
+:::
+
+## Key-value: simple and fast
+
+![](/en/vorlesung/bilder/vl01-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SET session:af93 "{user:1,rolle:'admin'}"  EX 3600
+GET session:af93
+
+ZADD highscore 4200 "anna"
+ZADD highscore 3900 "ben"
+ZREVRANGE highscore 0 2 WITHSCORES
+```
+
+**Characteristics**
+
+- Access only via the **key**
+- The value is opaque to the DBMS
+- Very low latency, often in RAM
+- Expiry times (TTL), counters, sorted sets
+- Typical: sessions, caches, leaderboards, queues
+
+**Games example**
+
+
+- A Dungeon Dash high-score board with Redis sorted sets returns the top 10 of millions of players in milliseconds.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SET session:af93 "{user:1,rolle:'admin'}"  EX 3600
+GET session:af93
+
+ZADD highscore 4200 "anna"
+ZADD highscore 3900 "ben"
+ZREVRANGE highscore 0 2 WITHSCORES
+```
+
+**Characteristics**
+
+- Access only via the **key**
+- The value is opaque to the DBMS
+- Very low latency, often in RAM
+- Expiry times (TTL), counters, sorted sets
+- Typical: sessions, caches, leaderboards, queues
+
+**Games example**
+
+
+- A Dungeon Dash high-score board with Redis sorted sets returns the top 10 of millions of players in milliseconds.
+:::
+:::
+
+## Graph, wide-column, time series, vector
+
+![](/en/vorlesung/bilder/vl01-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Graph (Neo4j)**
+
+
+- Nodes and edges
+- Relationships as first-class citizens
+- Social graph, recommendations, paths
+
+**Wide-column (Cassandra)**
+
+
+- Rows with many flexible columns
+- distributed, write-heavy
+- News feeds, IoT
+
+**Time series (InfluxDB, TimescaleDB)**
+
+
+- Timestamp as the core
+- Compression, aggregation over time
+- Telemetry, monitoring
+
+**Vector (pgvector, Milvus)**
+
+
+- Embeddings as vectors
+- Similarity search (nearest neighbor)
+- Image search, RAG, recommendations
+
+**Remember**
+
+
+- All four are covered in detail in later lectures (12 to 14). Today a feel for each one's strength is enough.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Graph (Neo4j)**
+
+
+- Nodes and edges
+- Relationships as first-class citizens
+- Social graph, recommendations, paths
+
+**Wide-column (Cassandra)**
+
+
+- Rows with many flexible columns
+- distributed, write-heavy
+- News feeds, IoT
+
+**Time series (InfluxDB, TimescaleDB)**
+
+
+- Timestamp as the core
+- Compression, aggregation over time
+- Telemetry, monitoring
+
+**Vector (pgvector, Milvus)**
+
+
+- Embeddings as vectors
+- Similarity search (nearest neighbor)
+- Image search, RAG, recommendations
+
+**Remember**
+
+
+- All four are covered in detail in later lectures (12 to 14). Today a feel for each one's strength is enough.
+:::
+:::
+
+## Which model fits which media problem?
+
+| Use case at PixelWerk | Obvious model | Rationale |
+|---|---|---|
+| Employees, departments, projects, hours | relational | Consistency, transactions, relationships |
+| Metadata of assets (textures, audio, models) | Document | variable fields, nested |
+| Build status, login session, cache | Key-value | fast, simple, with expiry time |
+| "Who worked with whom on which projects?" | Graph | Paths across relationships |
+| Game telemetry, server metrics | Time series / wide-column | huge volumes, time reference |
+| Finding similar sprites and sounds | Vector | Distance in embedding space |
+
+# Schemas, ACID and BASE
+
+## Schema-on-write vs. schema-on-read
+
+|  | Schema-on-write | Schema-on-read |
+|---|---|---|
+| When is it checked? | when writing (inserting) | when reading (analysis) |
+| Typical systems | PostgreSQL, MySQL, Oracle | MongoDB (without validation), data lake |
+| Strength | Data quality, clear structure, optimization | Flexibility, fast ingestion of arbitrary data |
+| Risk | Schema changes are more laborious | Uncontrolled growth, errors noticed late |
+| Fits | Core business, billing, catalog | Log data, raw data, experiments |
+
+## Schema evolution by example
+
+![](/en/vorlesung/bilder/vl01-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Schema-on-write: Änderung explizit
+ALTER TABLE mitarbeiter
+  ADD COLUMN homeoffice BOOLEAN DEFAULT false;
+
+// Schema-on-read: Dokumente einfach erweitern
+{ "vname": "Ben", "abt": 1,
+  "homeoffice": true }
+{ "vname": "Anna", "abt": 4 }   // ohne homeoffice
+```
+
+**What happens?**
+
+- Relational: column for **all** rows, default value needed
+- Document: only new documents have the field
+- The application must handle missing fields
+- The schema does not disappear, it moves into the application code.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Schema-on-write: Änderung explizit
+ALTER TABLE mitarbeiter
+  ADD COLUMN homeoffice BOOLEAN DEFAULT false;
+
+// Schema-on-read: Dokumente einfach erweitern
+{ "vname": "Ben", "abt": 1,
+  "homeoffice": true }
+{ "vname": "Anna", "abt": 4 }   // ohne homeoffice
+```
+
+**What happens?**
+
+- Relational: column for **all** rows, default value needed
+- Document: only new documents have the field
+- The application must handle missing fields
+- The schema does not disappear, it moves into the application code.
+:::
+:::
+
+## ACID: guarantees for transactions
+
+![](/en/vorlesung/bilder/vl01-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Atomicity**
+
+
+- All or nothing: a transaction is executed completely or not at all
+
+**Consistency**
+
+
+- Transition from one valid state to the next, all rules remain satisfied
+
+**Isolation**
+
+
+- Parallel transactions do not interfere, as if they ran one after another
+
+**Durability**
+
+
+- After the commit the result survives even a crash
+
+**Details**
+
+
+- ACID is the topic of lecture 8 (transactions, locks, MVCC, recovery).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Atomicity**
+
+
+- All or nothing: a transaction is executed completely or not at all
+
+**Consistency**
+
+
+- Transition from one valid state to the next, all rules remain satisfied
+
+**Isolation**
+
+
+- Parallel transactions do not interfere, as if they ran one after another
+
+**Durability**
+
+
+- After the commit the result survives even a crash
+
+**Details**
+
+
+- ACID is the topic of lecture 8 (transactions, locks, MVCC, recovery).
+:::
+:::
+
+## ACID by example: rebooking hours
+
+![](/en/vorlesung/bilder/vl01-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+BEGIN;
+  UPDATE arbeitet_an
+     SET stunden = stunden - 5
+   WHERE mnr = 2 AND pnr = 1;
+  UPDATE arbeitet_an
+     SET stunden = stunden + 5
+   WHERE mnr = 2 AND pnr = 2;
+COMMIT;   -- oder ROLLBACK bei Fehler
+```
+
+**Without a transaction**
+
+- First statement executed, then a crash
+- 5 hours have vanished
+**With a transaction**
+
+- **Atomic**: both or nothing
+- **Durable**: permanent after COMMIT
+- **Isolated**: billing sees no intermediate state
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+BEGIN;
+  UPDATE arbeitet_an
+     SET stunden = stunden - 5
+   WHERE mnr = 2 AND pnr = 1;
+  UPDATE arbeitet_an
+     SET stunden = stunden + 5
+   WHERE mnr = 2 AND pnr = 2;
+COMMIT;   -- oder ROLLBACK bei Fehler
+```
+
+**Without a transaction**
+
+- First statement executed, then a crash
+- 5 hours have vanished
+**With a transaction**
+
+- **Atomic**: both or nothing
+- **Durable**: permanent after COMMIT
+- **Isolated**: billing sees no intermediate state
+:::
+:::
+
+## BASE and CAP: consistency in a cluster
+
+![](/en/vorlesung/bilder/vl01-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| ACID (classic) | BASE (distributed, NoSQL) |
+|---|---|
+| Atomicity, Consistency, Isolation, Durability | Basically Available, Soft state, Eventually consistent |
+| Immediate, strict consistency | Consistency arrives with a delay |
+| Scaling rather vertical, limited distribution | horizontal scaling, availability first |
+| Examples: billing, booking, inventory | Examples: likes, feeds, counters, recommendations |
+
+**CAP theorem**
+
+
+- During network partitions a distributed system has to choose between consistency (C) and availability (A). Details in lecture 11.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| ACID (classic) | BASE (distributed, NoSQL) |
+|---|---|
+| Atomicity, Consistency, Isolation, Durability | Basically Available, Soft state, Eventually consistent |
+| Immediate, strict consistency | Consistency arrives with a delay |
+| Scaling rather vertical, limited distribution | horizontal scaling, availability first |
+| Examples: billing, booking, inventory | Examples: likes, feeds, counters, recommendations |
+
+**CAP theorem**
+
+
+- During network partitions a distributed system has to choose between consistency (C) and availability (A). Details in lecture 11.
+:::
+:::
+
+## OLTP vs. OLAP
+
+![](/en/vorlesung/bilder/vl01-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**OLTP: transactions**
+
+
+- many short reads/writes
+- single rows
+- Example: book hours, change a milestone
+- row-oriented, normalized
+
+**OLAP: analysis**
+
+
+- few, long queries
+- Aggregation over millions of rows
+- Example: utilization per department and quarter
+- column-oriented, star schema
+
+**Media example**
+
+
+- PixelWerk books hours in an OLTP system; a nightly load fills the data warehouse for controlling (lecture 13).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**OLTP: transactions**
+
+
+- many short reads/writes
+- single rows
+- Example: book hours, change a milestone
+- row-oriented, normalized
+
+**OLAP: analysis**
+
+
+- few, long queries
+- Aggregation over millions of rows
+- Example: utilization per department and quarter
+- column-oriented, star schema
+
+**Media example**
+
+
+- PixelWerk books hours in an OLTP system; a nightly load fills the data warehouse for controlling (lecture 13).
+:::
+:::
+
+## Landscape of database products
+
+| Product | Model | Typical use in media projects |
+|---|---|---|
+| PostgreSQL | relational (+ JSON, vector) | Backend for web, game servers, CMS |
+| MySQL / MariaDB | relational | WordPress, classic web shops |
+| SQLite | relational, embedded | Mobile apps, games, desktop tools |
+| MongoDB | Document | Content, catalog, fast prototypes |
+| Redis | Key-value, in RAM | Cache, sessions, leaderboards |
+| Neo4j | Graph | Social graph, recommendations |
+| InfluxDB / TimescaleDB | Time series | Telemetry, monitoring |
+| Cassandra | Wide-column | Feeds, events at large scale |
+
+## Roles around databases
+
+![](/en/vorlesung/bilder/vl01-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Data modeler / architect**
+
+
+- designs schema, relationships and rules together with the business side
+
+**Application developer**
+
+
+- writes SQL, uses drivers and ORM, watches performance
+
+**Database administrator (DBA)**
+
+
+- Operation, backup, permissions, tuning, high availability
+
+**Data engineer / analyst**
+
+
+- builds pipelines, warehouse and analyses
+
+**Small teams**
+
+
+- In media projects and start-ups the same two or three people often cover all four roles. Understanding the basics is therefore indispensable.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Data modeler / architect**
+
+
+- designs schema, relationships and rules together with the business side
+
+**Application developer**
+
+
+- writes SQL, uses drivers and ORM, watches performance
+
+**Database administrator (DBA)**
+
+
+- Operation, backup, permissions, tuning, high availability
+
+**Data engineer / analyst**
+
+
+- builds pipelines, warehouse and analyses
+
+**Small teams**
+
+
+- In media projects and start-ups the same two or three people often cover all four roles. Understanding the basics is therefore indispensable.
+:::
+:::
+
+## The thread: 14 weeks
+
+![](/en/vorlesung/bilder/vl01-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Week | Topic | Week | Topic |
+|---|---|---|---|
+| 1 | Introduction and Architecture | 8 | Transactions |
+| 2 | Conceptual modeling | 9 | Indexes and optimization |
+| 3 | Relational model | 10 | Access from programs |
+| 4 | SQL I | SQL I | NoSQL I |
+| 5 | SQL II | 12 | NoSQL II and AI |
+| 6 | Normalization, data quality | 13 | Distributed DB, analytics, trends |
+| 7 | Integrity, permissions, data protection | 14 | Summary |
+
+**Rhythm**
+
+
+- Every week: 90 minutes of lecture and a separate exercise session (90 minutes). The exercise sheet of week x is due in week x+1.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Week | Topic | Week | Topic |
+|---|---|---|---|
+| 1 | Introduction and Architecture | 8 | Transactions |
+| 2 | Conceptual modeling | 9 | Indexes and optimization |
+| 3 | Relational model | 10 | Access from programs |
+| 4 | SQL I | SQL I | NoSQL I |
+| 5 | SQL II | 12 | NoSQL II and AI |
+| 6 | Normalization, data quality | 13 | Distributed DB, analytics, trends |
+| 7 | Integrity, permissions, data protection | 14 | Summary |
+
+**Rhythm**
+
+
+- Every week: 90 minutes of lecture and a separate exercise session (90 minutes). The exercise sheet of week x is due in week x+1.
+:::
+:::
+
+## Organization and assessment
+
+| Component | Scope | Note |
+|---|---|---|
+| Lecture | 14 weeks × 90 minutes | Slides, live demos, quiz questions |
+| Exercise | 13 exercise sheets, weekly 90 minutes (separate session) | Issued in week x, due in week x+1 |
+| Group work | Groups of 2 students | one joint submission per group |
+| Ungraded | experimental work or regular participation | according to the module description |
+| Graded | Exam or term paper | Set by the lecturer |
+
+## Tools: PostgreSQL in Docker
+
+![](/en/vorlesung/bilder/vl01-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```bash
+docker run --name pixelwerk-db \
+  -e POSTGRES_PASSWORD=geheim \
+  -e POSTGRES_DB=pixelwerk \
+  -p 5432:5432 -d postgres:17
+
+docker exec -it pixelwerk-db \
+  psql -U postgres -d pixelwerk
+```
+
+**Useful psql commands**
+
+- `\l` list databases
+- `\dt` show tables
+- `\d titel` structure of a table
+- `\q` quit
+- Alternative GUI: DBeaver, pgAdmin or VS Code with an SQL extension
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```bash
+docker run --name pixelwerk-db \
+  -e POSTGRES_PASSWORD=geheim \
+  -e POSTGRES_DB=pixelwerk \
+  -p 5432:5432 -d postgres:17
+
+docker exec -it pixelwerk-db \
+  psql -U postgres -d pixelwerk
+```
+
+**Useful psql commands**
+
+- `\l` list databases
+- `\dt` show tables
+- `\d titel` structure of a table
+- `\q` quit
+- Alternative GUI: DBeaver, pgAdmin or VS Code with an SQL extension
+:::
+:::
+
+## First query live
+
+![](/en/vorlesung/bilder/vl01-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE TABLE abteilung (
+  abtnr INT PRIMARY KEY,
+  aname TEXT NOT NULL
+);
+INSERT INTO abteilung VALUES
+  (1, 'Entwicklung'), (2, 'Grafik'),
+  (3, 'Audio');
+
+SELECT aname FROM abteilung
+ WHERE abtnr < 3;
+```
+
+**Result**
+
+
+| aname |
+|---|
+| Entwicklung |
+| Grafik |
+
+**Observe**
+
+
+- We only say **what** we want, not how the data is found. That is the core of declarative queries.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE TABLE abteilung (
+  abtnr INT PRIMARY KEY,
+  aname TEXT NOT NULL
+);
+INSERT INTO abteilung VALUES
+  (1, 'Entwicklung'), (2, 'Grafik'),
+  (3, 'Audio');
+
+SELECT aname FROM abteilung
+ WHERE abtnr < 3;
+```
+
+**Result**
+
+
+| aname |
+|---|
+| Entwicklung |
+| Grafik |
+
+**Observe**
+
+
+- We only say **what** we want, not how the data is found. That is the core of declarative queries.
+:::
+:::
+
+## Quiz: choose a data model
+
+![](/en/vorlesung/bilder/vl01-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Dungeon Dash stores player profiles, in-app purchases, a global leaderboard and telemetry. Which data models would you use for what?
+
+- Profiles and purchases: relational (consistency, transactions)
+- Leaderboard: key-value with sorted set (speed)
+- Telemetry: time series or wide-column (volume, time reference)
+- Discussion: is PostgreSQL enough for everything, and what would be the price?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Dungeon Dash stores player profiles, in-app purchases, a global leaderboard and telemetry. Which data models would you use for what?
+
+- Profiles and purchases: relational (consistency, transactions)
+- Leaderboard: key-value with sorted set (speed)
+- Telemetry: time series or wide-column (volume, time reference)
+- Discussion: is PostgreSQL enough for everything, and what would be the price?
+:::
+:::
+
+## Summary
+
+- Databases persist, retrieve and maintain data for many users at the same time
+- DBMSs provide integrity, multi-user operation, data independence and declarative queries
+- The three-level architecture separates views, logical schema and storage
+- A DBMS consists of parser, optimizer, engine, access layer and storage layer
+- Data models: relational as the foundation, plus document, key-value, graph, time series, vector
+- ACID (strict) and BASE (available) are two consistency philosophies
+
+## Outlook and exercise
+
+**Next lecture: conceptual modeling**
+
+- ER model after Elmasri/Navathe, cardinalities, EER
+- Distinction from UML class diagrams
+**Exercise 1**
+
+- Set up Docker and PostgreSQL
+- first tables and queries for PixelWerk
+**Literature**
+
+- Kleuker: Grundkurs Datenbankentwicklung, ch. 1
+- Elmasri/Navathe: Fundamentals of Database Systems, ch. 1 and 2

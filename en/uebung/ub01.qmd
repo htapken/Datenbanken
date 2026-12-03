@@ -1,0 +1,92 @@
+---
+title: "Exercise Sheet 1: Setup and First Queries"
+subtitle: "Issued week 1 · Due week 2 · Group (2 people) · 100 points"
+lang: en
+format:
+  html:
+    include-before-body: ../../assets/header-en.html
+---
+
+[⬇ DOCX](downloads/Uebung01_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 1 (Introduction and Architecture) | Week 1 → week 2 | 90 minutes exercise + approx. 1 hour of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Set up a PostgreSQL environment with Docker and operate it with `psql`
+- Load and explore the PixelWerk Studio sample schema
+- Write first SELECT queries and interpret the result
+- Apply basic terms (DBMS, schema, instance, data independence) to an example
+
+## Preparation and tools
+
+- Docker Desktop or Docker Engine installed (alternatively PostgreSQL 16 locally)
+- Files `pw_schema.sql` and `pw_daten.sql` from the exercise package
+- Optional: DBeaver or pgAdmin as a graphical client
+
+## Starting point
+
+PixelWerk Studio is a media studio with the departments development, graphics, audio, production and marketing. The studio carries out projects (games, AR apps, image films, sound logos). All exercise sheets of this module use this database. (Table and column names are German, as in the database scripts.)
+
+## Task 1: Start PostgreSQL with Docker (15 points)
+
+Start a PostgreSQL container named `pixelwerk-db` that creates a database `pixelwerk` and is reachable on port 5432. Then open a `psql` session in the container.
+
+- Document the commands you used.
+- Print the version with `SELECT version();`.
+- Quit the session and start/stop the container once.
+
+## Task 2: Load schema and data (15 points)
+
+Copy `pw_schema.sql` and `pw_daten.sql` into the container and run both with `psql -f`. Use `\dt` to check which tables were created and count the rows of each table.
+
+## Task 3: Explore the schema (20 points)
+
+Answer using `\d` and queries on `information_schema`:
+
+1. Which tables does the schema `public` contain?
+2. What are the primary keys of `mitarbeiter` and `arbeitet_an`?
+3. Which foreign keys does `mitarbeiter` have, and what do they refer to?
+4. Which column of `mitarbeiter` has a CHECK constraint, and with which condition?
+
+## Task 4: First queries (30 points)
+
+Write SQL queries for:
+
+1. all departments with number and name, sorted by name
+2. first and last name of all employees of department 1 (Entwicklung)
+3. title and budget of all projects with a budget over 100,000, in descending order of budget
+4. the number of employees
+5. the three best-paid employees with name and salary
+6. all distinct places of residence of the employees in alphabetical order
+
+## Task 5: Explain terms using the database (20 points)
+
+Answer in 2 to 4 sentences each, using PixelWerk as the example:
+
+1. What is the DBMS here, what is the database, what is the database system?
+2. What is the schema, what is the instance? Give one example of each.
+3. When is a new index an example of physical data independence?
+4. Why would PixelWerk not keep the timesheet bookings in a CSV file? Name three problems.
+
+## Submission
+
+- Short report as a PDF (max. 2 pages) with commands, outputs (screenshots or text) and the answers to Task 5
+- Script `uebung01.sql` with the queries from Task 4 (runs without errors on a freshly set up database)
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Start PostgreSQL with Docker | 15 |  |
+| 2 | Load schema and data | 15 |  |
+| 3 | Explore the schema | 20 |  |
+| 4 | First queries | 30 |  |
+| 5 | Explain terms using the database | 20 |  |
+|  | Total | 100 |  |
+
