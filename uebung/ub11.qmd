@@ -1,0 +1,69 @@
+---
+title: "Übungsblatt 11: NoSQL I: Redis, MongoDB und PostgreSQL JSONB"
+subtitle: "Ausgabe Woche 11 · Abgabe Woche 12 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung11_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 11 (NoSQL I) | Woche 11 → Woche 12 | 90 Minuten Übung + ca. 2 bis 3 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Key-Value (Redis) und Dokumentdatenbank (MongoDB) praktisch erproben
+- Dasselbe Fallbeispiel als Dokumentmodell und mit JSONB in PostgreSQL umsetzen
+- Zugriffsmuster, Konsistenz und Betriebsaufwand der Systeme vergleichen
+
+## Vorbereitung und Hilfsmittel
+
+- Docker-Container: `redis` und `mongo` (alternativ `mongosh` auf einer MongoDB-Atlas-Instanz); PostgreSQL mit PixelWerk
+- Dateien: `uebung11_assets.sql`, `uebung11_projekte.js`
+- Aufteilung in der Gruppe: je eine Person beginnt mit Redis bzw. MongoDB; JSONB gemeinsam
+
+## Ausgangslage
+
+PixelWerk prüft, ob spezialisierte Systeme sinnvoll sind: Sessions und Ranglisten für Dungeon Dash (Key-Value), ein Projektkatalog als Dokumente und ein Asset-Katalog mit variablen Metadaten. Graph und Vektorsuche folgen in Übungsblatt 12.
+
+## Aufgabe 1: Redis: Sessions, Zähler, Profile, Rangliste (30 Punkte)
+
+Starten Sie Redis und führen Sie mit `redis-cli` aus: (a) eine Session mit TTL von 1 Stunde speichern und lesen, (b) einen Zugriffszähler für Projekt 1 zweimal erhöhen, (c) ein Spielerprofil als Hash mit Name, Level und Punkten, (d) eine Rangliste (Sorted Set) mit vier Spielern, Top 3 mit Punkten und Platz von „ben“, (e) „david“ um 1500 Punkte erhöhen und die Top 3 erneut ausgeben. Erklären Sie, warum `INCR` ohne Transaktion korrekt ist.
+
+## Aufgabe 2: MongoDB: Projekte als Dokumente (40 Punkte)
+
+Legen Sie die vier Projekte als Dokumente in der Collection `projekt` ab (Dokumentstruktur: `_id`, `titel`, `standort`, `abteilung`, `budget`, `team` (Array mit `mnr`, `name`, `stunden`), `meilensteine` (Array mit `nr`, `name`, `faellig`)). Die Dokumente stehen in der Datei `uebung11_projekte.js` (abgeleitet aus der PostgreSQL-Datenbank): Laden Sie sie in `mongosh` und prüfen Sie, dass vier Dokumente vorhanden sind. Formulieren Sie:
+
+1. Alle Projekte mit Budget über 100 000: nur Titel und Budget, absteigend nach Budget
+2. Ein neuer Meilenstein „Release“ (nr 3) für Projekt 2 hinzufügen
+3. Projekte, die einen Meilenstein am oder nach dem 1.4.2026 haben (`$elemMatch`)
+4. Aggregation: Gesamtstunden je Mitarbeiter über alle Projekte, Top 3
+5. Ein Indexentwurf: Welche Abfrage 1 bis 4 profitiert von welchem Index?
+
+## Aufgabe 3: PostgreSQL JSONB (30 Punkte)
+
+Laden Sie `uebung11_assets.sql` (Tabelle `asset` mit JSONB-Metadaten). Lösen Sie:
+
+1. Alle Assets mit Lizenz „intern“ (Operator `@>`)
+2. Alle Audio-Assets mit mehr als 100 bpm (Typumwandlung nötig)
+3. Pro Asset die einzelnen Tags als Zeilen (Titel, Tag), sortiert nach Titel
+4. Anzahl der Assets je Tag (häufigste zuerst)
+5. Index: Legen Sie einen GIN-Index auf `meta` an und zeigen Sie, mit welchem Operator er genutzt werden kann (bei so kleinen Daten ggf. `SET enable_seqscan = off`).
+
+## Abgabe
+
+- Protokoll (PDF, max. 4 Seiten) mit allen Befehlen und Ausgaben (Screenshots oder Text)
+- Befehlsfolgen als Textdateien
+- Kurzvergleich (5 Sätze): Wann würden Sie für den Asset-Katalog MongoDB, wann PostgreSQL mit JSONB wählen?
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Redis: Sessions, Zähler, Profile, Rangliste | 30 |  |
+| 2 | MongoDB: Projekte als Dokumente | 40 |  |
+| 3 | PostgreSQL JSONB | 30 |  |
+|  | Summe | 100 |  |
+

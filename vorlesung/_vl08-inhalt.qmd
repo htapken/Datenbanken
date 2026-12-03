@@ -1,0 +1,1555 @@
+## Agenda
+
+- Transaktionsbegriff und ACID
+- Mehrbenutzerbetrieb: Anomalien, Schedules, Serialisierbarkeit
+- Isolationsebenen in SQL und PostgreSQL
+- Sperrverfahren (2PL), Deadlocks, optimistisches Sperren
+- MVCC: Versionen statt Sperren für Leser
+- Logging und Recovery: WAL, Redo/Undo, Backup
+
+## Lernziele
+
+![](/vorlesung/bilder/vl08-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- ACID, Anomalien, Isolationsebenen
+- Sperren, MVCC, WAL
+
+**Verstehen**
+
+
+- Serialisierbarkeit und Präzedenzgraph
+- Wie Systeme Isolation und Dauerhaftigkeit umsetzen
+
+**Anwenden**
+
+
+- Transaktionen in SQL steuern
+- Isolationsebene und Sperrstrategie begründet wählen
+
+**Leitfrage**
+
+
+- Zwei Mitarbeiter buchen gleichzeitig Stunden auf dasselbe Projekt, und der Server stürzt ab. Welcher Wert steht danach in der Datenbank?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- ACID, Anomalien, Isolationsebenen
+- Sperren, MVCC, WAL
+
+**Verstehen**
+
+
+- Serialisierbarkeit und Präzedenzgraph
+- Wie Systeme Isolation und Dauerhaftigkeit umsetzen
+
+**Anwenden**
+
+
+- Transaktionen in SQL steuern
+- Isolationsebene und Sperrstrategie begründet wählen
+
+**Leitfrage**
+
+
+- Zwei Mitarbeiter buchen gleichzeitig Stunden auf dasselbe Projekt, und der Server stürzt ab. Welcher Wert steht danach in der Datenbank?
+:::
+:::
+
+# Transaktionen und ACID
+
+## Warum Transaktionen? Stunden umbuchen
+
+![](/vorlesung/bilder/vl08-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- 5 Stunden von Projekt 1 auf Projekt 2 verschieben
+UPDATE arbeitet_an
+   SET stunden = stunden - 5
+ WHERE mnr = 2 AND pnr = 1;
+
+-- Absturz oder Fehler HIER
+-- => 5 Stunden sind verschwunden
+
+UPDATE arbeitet_an
+   SET stunden = stunden + 5
+ WHERE mnr = 2 AND pnr = 2;
+```
+
+**Problem**
+
+- Zusammengehörige Änderungen müssen als **Einheit** gelten
+- Fehler, Absturz oder paralleler Zugriff darf keine halben Ergebnisse hinterlassen
+**Lösung**
+
+- **Transaktion**: Folge von Operationen, die das DBMS als unteilbare Einheit behandelt
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- 5 Stunden von Projekt 1 auf Projekt 2 verschieben
+UPDATE arbeitet_an
+   SET stunden = stunden - 5
+ WHERE mnr = 2 AND pnr = 1;
+
+-- Absturz oder Fehler HIER
+-- => 5 Stunden sind verschwunden
+
+UPDATE arbeitet_an
+   SET stunden = stunden + 5
+ WHERE mnr = 2 AND pnr = 2;
+```
+
+**Problem**
+
+- Zusammengehörige Änderungen müssen als **Einheit** gelten
+- Fehler, Absturz oder paralleler Zugriff darf keine halben Ergebnisse hinterlassen
+**Lösung**
+
+- **Transaktion**: Folge von Operationen, die das DBMS als unteilbare Einheit behandelt
+:::
+:::
+
+## Lebenszyklus einer Transaktion
+
+![](/vorlesung/bilder/vl08-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- aktiv
+
+- teilweise festgeschrieben
+
+- festgeschrieben
+
+- fehlgeschlagen
+
+- abgebrochen
+
+**letzte Operation**
+
+
+**Commit**
+
+
+**Fehler**
+
+
+**Fehler**
+
+
+**Rollback**
+
+
+**Zustände**
+
+- aktiv: Operationen laufen
+- Commit macht Änderungen **dauerhaft** sichtbar
+- Rollback macht alles rückgängig
+- Nach Ende: Ressourcen freigegeben
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- aktiv
+
+- teilweise festgeschrieben
+
+- festgeschrieben
+
+- fehlgeschlagen
+
+- abgebrochen
+
+**letzte Operation**
+
+
+**Commit**
+
+
+**Fehler**
+
+
+**Fehler**
+
+
+**Rollback**
+
+
+**Zustände**
+
+- aktiv: Operationen laufen
+- Commit macht Änderungen **dauerhaft** sichtbar
+- Rollback macht alles rückgängig
+- Nach Ende: Ressourcen freigegeben
+:::
+:::
+
+## Transaktionen in SQL
+
+![](/vorlesung/bilder/vl08-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+BEGIN;                                 -- Start
+  UPDATE arbeitet_an SET stunden = stunden - 5
+   WHERE mnr = 2 AND pnr = 1;
+  SAVEPOINT nach_abzug;
+  UPDATE arbeitet_an SET stunden = stunden + 5
+   WHERE mnr = 2 AND pnr = 99;         -- falsches Projekt
+  ROLLBACK TO nach_abzug;              -- nur bis Savepoint
+  UPDATE arbeitet_an SET stunden = stunden + 5
+   WHERE mnr = 2 AND pnr = 2;
+COMMIT;                                -- Ende, dauerhaft
+```
+
+**Befehle**
+
+- `BEGIN` / `START TRANSACTION`
+- `COMMIT`, `ROLLBACK`
+- `SAVEPOINT` für Teilrücknahmen
+- Ohne BEGIN: **Autocommit**, jeder Befehl ist eine Transaktion
+- JDBC/Treiber: `setAutoCommit(false)` (Vorlesung 10)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+BEGIN;                                 -- Start
+  UPDATE arbeitet_an SET stunden = stunden - 5
+   WHERE mnr = 2 AND pnr = 1;
+  SAVEPOINT nach_abzug;
+  UPDATE arbeitet_an SET stunden = stunden + 5
+   WHERE mnr = 2 AND pnr = 99;         -- falsches Projekt
+  ROLLBACK TO nach_abzug;              -- nur bis Savepoint
+  UPDATE arbeitet_an SET stunden = stunden + 5
+   WHERE mnr = 2 AND pnr = 2;
+COMMIT;                                -- Ende, dauerhaft
+```
+
+**Befehle**
+
+- `BEGIN` / `START TRANSACTION`
+- `COMMIT`, `ROLLBACK`
+- `SAVEPOINT` für Teilrücknahmen
+- Ohne BEGIN: **Autocommit**, jeder Befehl ist eine Transaktion
+- JDBC/Treiber: `setAutoCommit(false)` (Vorlesung 10)
+:::
+:::
+
+## ACID
+
+![](/vorlesung/bilder/vl08-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Atomicity**
+
+
+- Alles oder nichts. Bei Fehler wird alles zurückgenommen.
+
+**Consistency**
+
+
+- Von einem konsistenten Zustand zum nächsten: Constraints bleiben erfüllt.
+
+**Isolation**
+
+
+- Parallele Transaktionen erscheinen, als liefen sie nacheinander.
+
+**Durability**
+
+
+- Nach Commit überleben Änderungen Absturz und Stromausfall.
+
+**Eselsbrücke**
+
+
+- ACID-Garantien gelten **pro Transaktion**: Zwischen zwei Transaktionen kann die Anwendung durchaus inkonsistente Zustände sehen, wenn sie die Grenzen falsch setzt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Atomicity**
+
+
+- Alles oder nichts. Bei Fehler wird alles zurückgenommen.
+
+**Consistency**
+
+
+- Von einem konsistenten Zustand zum nächsten: Constraints bleiben erfüllt.
+
+**Isolation**
+
+
+- Parallele Transaktionen erscheinen, als liefen sie nacheinander.
+
+**Durability**
+
+
+- Nach Commit überleben Änderungen Absturz und Stromausfall.
+
+**Eselsbrücke**
+
+
+- ACID-Garantien gelten **pro Transaktion**: Zwischen zwei Transaktionen kann die Anwendung durchaus inkonsistente Zustände sehen, wenn sie die Grenzen falsch setzt.
+:::
+:::
+
+# Nebenläufigkeit und Anomalien
+
+## Schedules: Notation
+
+![](/vorlesung/bilder/vl08-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Operationen einer Transaktion: `r(x)` lesen, `w(x)` schreiben, `c` Commit, `a` Abort
+- **Schedule**: Verzahnung der Operationen mehrerer Transaktionen; Reihenfolge je Transaktion bleibt erhalten
+- **Serieller Schedule**: T1 vollständig, dann T2 (oder umgekehrt)
+- Beispiel: `r₁(x) w₁(x) r₂(x) w₂(x) c₁ c₂`
+- Anomalien entstehen durch ungünstige Verzahnungen
+
+**Beispieldaten**
+
+
+- Projektbudget x = 100 000. T1 erhöht um 10 000, T2 verringert um 5 000.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Operationen einer Transaktion: `r(x)` lesen, `w(x)` schreiben, `c` Commit, `a` Abort
+- **Schedule**: Verzahnung der Operationen mehrerer Transaktionen; Reihenfolge je Transaktion bleibt erhalten
+- **Serieller Schedule**: T1 vollständig, dann T2 (oder umgekehrt)
+- Beispiel: `r₁(x) w₁(x) r₂(x) w₂(x) c₁ c₂`
+- Anomalien entstehen durch ungünstige Verzahnungen
+
+**Beispieldaten**
+
+
+- Projektbudget x = 100 000. T1 erhöht um 10 000, T2 verringert um 5 000.
+:::
+:::
+
+## Lost Update
+
+![](/vorlesung/bilder/vl08-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Zeit | Transaktion T1 | Transaktion T2 |
+|---|---|---|
+| 1 | lese Budget: 100 000 |  |
+| 2 |  | lese Budget: 100 000 |
+| 3 | schreibe 110 000 |  |
+| 4 |  | schreibe 95 000 |
+| 5 | COMMIT | COMMIT |
+
+**Ergebnis**
+
+- Endwert 95 000
+- erwartet: 105 000
+- Das Update von T1 ist **verloren**
+**Medienbeispiel**
+
+- Zwei Nutzer liken gleichzeitig ein Video: Zähler steigt nur um eins
+
+**Gegenmaßnahme**
+
+
+- Atomares Update (`SET budget = budget + 10000`), `SELECT … FOR UPDATE` oder höhere Isolationsebene.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Zeit | Transaktion T1 | Transaktion T2 |
+|---|---|---|
+| 1 | lese Budget: 100 000 |  |
+| 2 |  | lese Budget: 100 000 |
+| 3 | schreibe 110 000 |  |
+| 4 |  | schreibe 95 000 |
+| 5 | COMMIT | COMMIT |
+
+**Ergebnis**
+
+- Endwert 95 000
+- erwartet: 105 000
+- Das Update von T1 ist **verloren**
+**Medienbeispiel**
+
+- Zwei Nutzer liken gleichzeitig ein Video: Zähler steigt nur um eins
+
+**Gegenmaßnahme**
+
+
+- Atomares Update (`SET budget = budget + 10000`), `SELECT … FOR UPDATE` oder höhere Isolationsebene.
+:::
+:::
+
+## Non-repeatable Read
+
+| Zeit | Transaktion T1 | Transaktion T2 |
+|---|---|---|
+| 1 | lese Gehalt von Ben: 62 000 |  |
+| 2 |  | ändere Gehalt auf 65 000, COMMIT |
+| 3 | lese Gehalt von Ben: 65 000 |  |
+| 4 | Bericht inkonsistent |  |
+
+**Problem**
+
+- Dieselbe Zeile liefert innerhalb einer Transaktion **zwei Werte**
+**Beispiel**
+
+- Ein Bericht liest dasselbe Gehalt zweimal und summiert verschiedene Werte
+
+## Write Skew
+
+| Zeit | Transaktion T1 | Transaktion T2 |
+|---|---|---|
+| 1 | zähle Bereitschaft: 2 (Ben, Clara) | zähle Bereitschaft: 2 |
+| 2 | Ben meldet sich ab (UPDATE) |  |
+| 3 |  | Clara meldet sich ab (UPDATE) |
+| 4 | COMMIT | COMMIT |
+| 5 | niemand hat Bereitschaft! |  |
+
+**Regel**
+
+- „Mindestens ein Entwickler ist in Bereitschaft.“
+- Jede Transaktion prüft die Regel für sich korrekt
+- Beide schreiben **verschiedene** Zeilen: kein Schreibkonflikt
+- Gemeinsam verletzen sie die Regel
+- Tritt bei Snapshot Isolation auf
+
+## Übersicht der Anomalien
+
+| Anomalie | Ursache | Beispiel |
+|---|---|---|
+| Lost Update | zwei Schreiber überschreiben sich | Likes-Zähler, Budget |
+| Dirty Read | Lesen nicht festgeschriebener Daten | Bericht mit zurückgerollter Änderung |
+| Non-repeatable Read | Zeile ändert sich zwischen zwei Lesevorgängen | Gehaltsbericht |
+| Phantom Read | neue Zeilen in der Treffermenge | Mitarbeiterzahl je Abteilung |
+| Write Skew | Regel über mehrere Zeilen, verschiedene Schreibzugriffe | Bereitschaftsdienst |
+
+# Serialisierbarkeit
+
+## Serialisierbare Schedules
+
+- Ein Schedule ist **serialisierbar**, wenn sein Ergebnis dem eines **seriellen** Schedules derselben Transaktionen entspricht
+- Es gibt mehrere serielle Ergebnisse (T1 dann T2, T2 dann T1): jedes ist korrekt
+- Serialisierbarkeit ist das Korrektheitskriterium für parallele Ausführung
+- Praktisch prüfbar: **Konfliktserialisierbarkeit**
+- DBMS erzwingen sie über Sperren oder Versionierung
+
+## Konfliktoperationen
+
+![](/vorlesung/bilder/vl08-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Operation 1 | Operation 2 | Konflikt? |
+|---|---|---|
+| r₁(x) | r₂(x) | nein, beide lesen |
+| r₁(x) | w₂(x) | ja |
+| w₁(x) | r₂(x) | ja |
+| w₁(x) | w₂(x) | ja |
+| beliebig auf x | beliebig auf y ≠ x | nein |
+
+**Definition**
+
+
+- Zwei Operationen **stehen im Konflikt**, wenn sie von verschiedenen Transaktionen stammen, dasselbe Objekt betreffen und mindestens eine schreibt. Ihre Reihenfolge darf nicht beliebig getauscht werden.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Operation 1 | Operation 2 | Konflikt? |
+|---|---|---|
+| r₁(x) | r₂(x) | nein, beide lesen |
+| r₁(x) | w₂(x) | ja |
+| w₁(x) | r₂(x) | ja |
+| w₁(x) | w₂(x) | ja |
+| beliebig auf x | beliebig auf y ≠ x | nein |
+
+**Definition**
+
+
+- Zwei Operationen **stehen im Konflikt**, wenn sie von verschiedenen Transaktionen stammen, dasselbe Objekt betreffen und mindestens eine schreibt. Ihre Reihenfolge darf nicht beliebig getauscht werden.
+:::
+:::
+
+## Präzedenzgraph: serialisierbar
+
+![](/vorlesung/bilder/vl08-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**T1**
+
+
+**T2**
+
+
+**T3**
+
+
+**x**
+
+
+**y**
+
+
+**z**
+
+
+**Konstruktion**
+
+- Knoten: Transaktionen
+- Kante Ti → Tj, wenn eine Operation von Ti vor einer **konfliktierenden** von Tj liegt
+**Satz**
+
+- Der Schedule ist konfliktserialisierbar genau dann, wenn der Graph **azyklisch** ist
+- Seriell äquivalent: T1, T2, T3 (topologische Sortierung)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**T1**
+
+
+**T2**
+
+
+**T3**
+
+
+**x**
+
+
+**y**
+
+
+**z**
+
+
+**Konstruktion**
+
+- Knoten: Transaktionen
+- Kante Ti → Tj, wenn eine Operation von Ti vor einer **konfliktierenden** von Tj liegt
+**Satz**
+
+- Der Schedule ist konfliktserialisierbar genau dann, wenn der Graph **azyklisch** ist
+- Seriell äquivalent: T1, T2, T3 (topologische Sortierung)
+:::
+:::
+
+## Präzedenzgraph: nicht serialisierbar
+
+![](/vorlesung/bilder/vl08-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**T1**
+
+
+**T2**
+
+
+**r₁(x) vor w₂(x)**
+
+
+**w₂(x) vor w₁(x)**
+
+
+**Lost Update als Zyklus**
+
+`r₁(x) r₂(x) w₁(x) w₂(x)`
+
+- T1 → T2: r₁(x) vor w₂(x)
+- T2 → T1: r₂(x) vor w₁(x)
+- Zyklus: **kein** serieller Schedule liefert dasselbe
+- Das DBMS muss diesen Ablauf verhindern.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**T1**
+
+
+**T2**
+
+
+**r₁(x) vor w₂(x)**
+
+
+**w₂(x) vor w₁(x)**
+
+
+**Lost Update als Zyklus**
+
+`r₁(x) r₂(x) w₁(x) w₂(x)`
+
+- T1 → T2: r₁(x) vor w₂(x)
+- T2 → T1: r₂(x) vor w₁(x)
+- Zyklus: **kein** serieller Schedule liefert dasselbe
+- Das DBMS muss diesen Ablauf verhindern.
+:::
+:::
+
+# Isolationsebenen
+
+## Isolationsebenen im SQL-Standard
+
+![](/vorlesung/bilder/vl08-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Ebene | Dirty Read | Non-repeatable | Phantom |
+|---|---|---|---|
+| READ UNCOMMITTED | möglich | möglich | möglich |
+| READ COMMITTED | verhindert | möglich | möglich |
+| REPEATABLE READ | verhindert | verhindert | möglich (Standard) |
+| SERIALIZABLE | verhindert | verhindert | verhindert |
+
+**Kompromiss**
+
+
+- Höhere Isolation = weniger Anomalien, aber mehr Wartezeiten oder Abbrüche. Lost Update und Write Skew sind im Standard nicht eigens genannt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Ebene | Dirty Read | Non-repeatable | Phantom |
+|---|---|---|---|
+| READ UNCOMMITTED | möglich | möglich | möglich |
+| READ COMMITTED | verhindert | möglich | möglich |
+| REPEATABLE READ | verhindert | verhindert | möglich (Standard) |
+| SERIALIZABLE | verhindert | verhindert | verhindert |
+
+**Kompromiss**
+
+
+- Höhere Isolation = weniger Anomalien, aber mehr Wartezeiten oder Abbrüche. Lost Update und Write Skew sind im Standard nicht eigens genannt.
+:::
+:::
+
+## Isolationsebenen in PostgreSQL
+
+![](/vorlesung/bilder/vl08-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Ebene | Verhalten in PostgreSQL | Anomalien |
+|---|---|---|
+| READ UNCOMMITTED | identisch zu READ COMMITTED | wie RC |
+| READ COMMITTED (Standard) | jede Anweisung sieht den Stand beim Anweisungsbeginn | Non-repeatable, Phantom, Lost Update, Write Skew |
+| REPEATABLE READ | Snapshot Isolation: gesamte Transaktion sieht einen Stand | Write Skew (Serialisierungsfehler bei Schreibkonflikt) |
+| SERIALIZABLE | Snapshot + Abhängigkeitserkennung (SSI) | keine, aber Abbrüche (40001) |
+
+**Vergleich**
+
+
+- MariaDB/InnoDB: Standard ist REPEATABLE READ (mit Gap Locks), Oracle: READ COMMITTED, SQL Server: READ COMMITTED (Sperren oder RCSI).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Ebene | Verhalten in PostgreSQL | Anomalien |
+|---|---|---|
+| READ UNCOMMITTED | identisch zu READ COMMITTED | wie RC |
+| READ COMMITTED (Standard) | jede Anweisung sieht den Stand beim Anweisungsbeginn | Non-repeatable, Phantom, Lost Update, Write Skew |
+| REPEATABLE READ | Snapshot Isolation: gesamte Transaktion sieht einen Stand | Write Skew (Serialisierungsfehler bei Schreibkonflikt) |
+| SERIALIZABLE | Snapshot + Abhängigkeitserkennung (SSI) | keine, aber Abbrüche (40001) |
+
+**Vergleich**
+
+
+- MariaDB/InnoDB: Standard ist REPEATABLE READ (mit Gap Locks), Oracle: READ COMMITTED, SQL Server: READ COMMITTED (Sperren oder RCSI).
+:::
+:::
+
+## Isolationsebene setzen
+
+![](/vorlesung/bilder/vl08-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+  -- ... Anweisungen ...
+COMMIT;
+
+-- oder
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+  -- ...
+COMMIT;
+
+-- Voreinstellung der Sitzung
+SET default_transaction_isolation = 'repeatable read';
+
+SHOW transaction_isolation;
+```
+
+**Hinweis**
+
+- Ebene wird **vor der ersten Anweisung** festgelegt
+- Je Transaktion wählbar
+- Voreinstellung pro Datenbank oder Rolle
+- Höhere Ebenen können mit Fehler `40001 serialization_failure` abbrechen: Anwendung muss wiederholen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+  -- ... Anweisungen ...
+COMMIT;
+
+-- oder
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+  -- ...
+COMMIT;
+
+-- Voreinstellung der Sitzung
+SET default_transaction_isolation = 'repeatable read';
+
+SHOW transaction_isolation;
+```
+
+**Hinweis**
+
+- Ebene wird **vor der ersten Anweisung** festgelegt
+- Je Transaktion wählbar
+- Voreinstellung pro Datenbank oder Rolle
+- Höhere Ebenen können mit Fehler `40001 serialization_failure` abbrechen: Anwendung muss wiederholen
+:::
+:::
+
+## Demo: REPEATABLE READ
+
+**Zwei psql-Sitzungen**
+
+
+| Zeit | Transaktion T1 | Transaktion T2 |
+|---|---|---|
+| 1 | BEGIN ISOLATION LEVEL REPEATABLE READ; |  |
+| 2 | SELECT gehalt WHERE mnr=2 → 62 000 |  |
+| 3 |  | UPDATE … SET gehalt = 65 000; COMMIT; |
+| 4 | SELECT gehalt WHERE mnr=2 → 62 000 |  |
+| 5 | UPDATE … WHERE mnr=2 → ERROR 40001 |  |
+| 6 | ROLLBACK; (neu starten) |  |
+
+**Beobachtung**
+
+- T1 sieht einen **festen Snapshot**
+- Will T1 dieselbe Zeile ändern, die T2 inzwischen geändert hat: **Abbruch**
+- Verhindert Lost Update
+**Einsatz**
+
+- Berichte und Exporte, die konsistent über mehrere Abfragen sein müssen
+
+## SERIALIZABLE und Wiederholung
+
+![](/vorlesung/bilder/vl08-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+# Python (psycopg)
+def bereitschaft_abmelden(conn, mnr):
+    for versuch in range(5):
+        try:
+            with conn.transaction():
+                conn.execute(
+                  "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+                n = conn.execute(
+                  "SELECT count(*) FROM bereitschaft").fetchone()[0]
+                if n > 1:
+                    conn.execute(
+                      "DELETE FROM bereitschaft WHERE mnr=%s", (mnr,))
+            return True
+        except SerializationFailure:
+            continue          # Wiederholen
+    return False
+```
+
+**Regel**
+
+- Bei SERIALIZABLE **müssen** Transaktionen wiederholt werden können
+- Wiederholbarer Code: keine Nebenwirkungen außerhalb der Datenbank (E-Mail, Zahlung)
+- Begrenzte Versuche, Backoff
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+# Python (psycopg)
+def bereitschaft_abmelden(conn, mnr):
+    for versuch in range(5):
+        try:
+            with conn.transaction():
+                conn.execute(
+                  "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+                n = conn.execute(
+                  "SELECT count(*) FROM bereitschaft").fetchone()[0]
+                if n > 1:
+                    conn.execute(
+                      "DELETE FROM bereitschaft WHERE mnr=%s", (mnr,))
+            return True
+        except SerializationFailure:
+            continue          # Wiederholen
+    return False
+```
+
+**Regel**
+
+- Bei SERIALIZABLE **müssen** Transaktionen wiederholt werden können
+- Wiederholbarer Code: keine Nebenwirkungen außerhalb der Datenbank (E-Mail, Zahlung)
+- Begrenzte Versuche, Backoff
+:::
+:::
+
+## Welche Isolationsebene wofür?
+
+| Anwendungsfall | Empfehlung | Begründung |
+|---|---|---|
+| Einfache Webseite, Katalogabfragen | READ COMMITTED | schnell, einzelne Anweisungen |
+| Report oder Export über mehrere Tabellen | REPEATABLE READ | konsistenter Snapshot |
+| Zähler, Kontostand, Budget | atomare UPDATEs oder FOR UPDATE | Lost Update vermeiden |
+| Regeln über mehrere Zeilen (Bereitschaft, Kontingent) | SERIALIZABLE oder Sperren | Write Skew |
+| Kritische Finanzvorgänge | SERIALIZABLE mit Retry | maximale Sicherheit |
+
+## Medienprojekte: typische Konfliktfälle
+
+| Szenario | Anomalie | Lösung |
+|---|---|---|
+| Like-Zähler eines Videos | Lost Update | UPDATE … SET likes = likes + 1 |
+| Lizenzen: „maximal 100 gleichzeitige Streams“ | Write Skew | Sperre auf Zählerzeile, SERIALIZABLE |
+| Highscore-Eintrag eines Spielers | Lost Update bei Parallelspiel | GREATEST(alt, neu) im UPDATE |
+| Render-Job holen | zwei Worker nehmen denselben Job | FOR UPDATE SKIP LOCKED |
+| Monatsbericht während laufender Buchungen | Non-repeatable Read | REPEATABLE READ, Read-Only |
+
+# Sperrverfahren
+
+## Sperrarten und Verträglichkeit
+
+![](/vorlesung/bilder/vl08-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Gehalten \\ Angefordert | S (shared, lesen) | X (exclusive, schreiben) |
+|---|---|---|
+| S (shared) | verträglich | Konflikt: warten |
+| X (exclusive) | Konflikt: warten | Konflikt: warten |
+
+**Regeln**
+
+
+- Vor dem Lesen eine S-Sperre, vor dem Schreiben eine X-Sperre. Mehrere Leser dürfen gleichzeitig, ein Schreiber ist exklusiv.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Gehalten \\ Angefordert | S (shared, lesen) | X (exclusive, schreiben) |
+|---|---|---|
+| S (shared) | verträglich | Konflikt: warten |
+| X (exclusive) | Konflikt: warten | Konflikt: warten |
+
+**Regeln**
+
+
+- Vor dem Lesen eine S-Sperre, vor dem Schreiben eine X-Sperre. Mehrere Leser dürfen gleichzeitig, ein Schreiber ist exklusiv.
+:::
+:::
+
+## Zwei-Phasen-Sperrprotokoll (2PL)
+
+![](/vorlesung/bilder/vl08-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- **Wachstumsphase**: Sperren anfordern, keine freigeben
+- **Schrumpfphase**: Sperren freigeben, keine mehr anfordern
+- **Satz**: Jeder Schedule, der 2PL einhält, ist konfliktserialisierbar
+- Variante **striktes 2PL**: X-Sperren erst am Transaktionsende freigeben: verhindert Dirty Reads und kaskadierende Abbrüche
+- Variante **rigoroses 2PL**: alle Sperren bis Ende (einfach und üblich)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- **Wachstumsphase**: Sperren anfordern, keine freigeben
+- **Schrumpfphase**: Sperren freigeben, keine mehr anfordern
+- **Satz**: Jeder Schedule, der 2PL einhält, ist konfliktserialisierbar
+- Variante **striktes 2PL**: X-Sperren erst am Transaktionsende freigeben: verhindert Dirty Reads und kaskadierende Abbrüche
+- Variante **rigoroses 2PL**: alle Sperren bis Ende (einfach und üblich)
+:::
+:::
+
+## Pessimistisches Sperren in PostgreSQL
+
+![](/vorlesung/bilder/vl08-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+BEGIN;
+SELECT stunden FROM arbeitet_an
+ WHERE mnr = 2 AND pnr = 1
+   FOR UPDATE;            -- X-Sperre auf die Zeile
+
+UPDATE arbeitet_an
+   SET stunden = stunden + 5
+ WHERE mnr = 2 AND pnr = 1;
+COMMIT;                   -- Sperre wird frei
+```
+
+**Zeilensperren**
+
+- `FOR UPDATE`: lesen **und** zum Ändern sperren
+- `FOR SHARE`: andere am Ändern hindern
+- `NOWAIT`: sofort Fehler statt Warten
+- `SKIP LOCKED`: gesperrte Zeilen überspringen
+- Sperre endet mit COMMIT/ROLLBACK
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+BEGIN;
+SELECT stunden FROM arbeitet_an
+ WHERE mnr = 2 AND pnr = 1
+   FOR UPDATE;            -- X-Sperre auf die Zeile
+
+UPDATE arbeitet_an
+   SET stunden = stunden + 5
+ WHERE mnr = 2 AND pnr = 1;
+COMMIT;                   -- Sperre wird frei
+```
+
+**Zeilensperren**
+
+- `FOR UPDATE`: lesen **und** zum Ändern sperren
+- `FOR SHARE`: andere am Ändern hindern
+- `NOWAIT`: sofort Fehler statt Warten
+- `SKIP LOCKED`: gesperrte Zeilen überspringen
+- Sperre endet mit COMMIT/ROLLBACK
+:::
+:::
+
+## Job-Queue mit SKIP LOCKED
+
+![](/vorlesung/bilder/vl08-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Render-Worker holen sich einen Auftrag
+BEGIN;
+SELECT id, szene FROM render_job
+ WHERE status = 'offen'
+ ORDER BY prioritaet DESC, id
+ LIMIT 1
+   FOR UPDATE SKIP LOCKED;
+
+UPDATE render_job SET status = 'laeuft'
+ WHERE id = :id;
+COMMIT;
+```
+
+**Medienbeispiel**
+
+- Mehrere Render-Worker arbeiten parallel
+- Jeder bekommt einen **anderen** offenen Job
+- Ohne SKIP LOCKED warten alle auf dieselbe Zeile
+- Bewährtes Muster für Queues in PostgreSQL
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Render-Worker holen sich einen Auftrag
+BEGIN;
+SELECT id, szene FROM render_job
+ WHERE status = 'offen'
+ ORDER BY prioritaet DESC, id
+ LIMIT 1
+   FOR UPDATE SKIP LOCKED;
+
+UPDATE render_job SET status = 'laeuft'
+ WHERE id = :id;
+COMMIT;
+```
+
+**Medienbeispiel**
+
+- Mehrere Render-Worker arbeiten parallel
+- Jeder bekommt einen **anderen** offenen Job
+- Ohne SKIP LOCKED warten alle auf dieselbe Zeile
+- Bewährtes Muster für Queues in PostgreSQL
+:::
+:::
+
+## Optimistisches Sperren mit Versionsspalte
+
+![](/vorlesung/bilder/vl08-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+ALTER TABLE projekt ADD COLUMN version INT DEFAULT 0;
+
+-- Anwendung liest: budget = 250000, version = 7
+UPDATE projekt
+   SET budget = 260000,
+       version = version + 1
+ WHERE pnr = 1 AND version = 7;
+
+-- 1 Zeile geändert: Erfolg
+-- 0 Zeilen: jemand war schneller -> neu laden, wiederholen
+```
+
+**Idee**
+
+- Keine Datenbanksperre während der Bearbeitung
+- Konflikt wird beim Speichern erkannt
+- Standard in ORMs (`@Version` in JPA), HTTP mit ETag
+- Ideal für Webformulare mit langer Bearbeitungszeit
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+ALTER TABLE projekt ADD COLUMN version INT DEFAULT 0;
+
+-- Anwendung liest: budget = 250000, version = 7
+UPDATE projekt
+   SET budget = 260000,
+       version = version + 1
+ WHERE pnr = 1 AND version = 7;
+
+-- 1 Zeile geändert: Erfolg
+-- 0 Zeilen: jemand war schneller -> neu laden, wiederholen
+```
+
+**Idee**
+
+- Keine Datenbanksperre während der Bearbeitung
+- Konflikt wird beim Speichern erkannt
+- Standard in ORMs (`@Version` in JPA), HTTP mit ETag
+- Ideal für Webformulare mit langer Bearbeitungszeit
+:::
+:::
+
+# Deadlocks
+
+## Deadlock: Beispiel
+
+| Zeit | Transaktion T1 | Transaktion T2 |
+|---|---|---|
+| 1 | UPDATE Projekt 1 (X-Sperre) |  |
+| 2 |  | UPDATE Projekt 2 (X-Sperre) |
+| 3 | UPDATE Projekt 2: wartet auf T2 |  |
+| 4 |  | UPDATE Projekt 1: wartet auf T1 |
+| 5 | Zyklus: Deadlock |  |
+
+**Problem**
+
+- T1 hält Projekt 1 und will Projekt 2
+- T2 hält Projekt 2 und will Projekt 1
+- Beide warten ewig
+**Medienbeispiel**
+
+- Zwei Nutzer tauschen gleichzeitig Playlist-Plätze
+
+## Wartegraph (wait-for graph)
+
+![](/vorlesung/bilder/vl08-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**T1**
+
+
+**T2**
+
+
+**wartet auf Projekt 2**
+
+
+**wartet auf Projekt 1**
+
+
+**Erkennung**
+
+- Knoten: Transaktionen
+- Kante Ti → Tj: Ti wartet auf eine Sperre von Tj
+**Zyklus = Deadlock**
+
+- Das DBMS prüft den Graphen periodisch (PostgreSQL: nach `deadlock_timeout`, Standard 1 s)
+- Ein Opfer wird abgebrochen: `ERROR 40P01 deadlock detected`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**T1**
+
+
+**T2**
+
+
+**wartet auf Projekt 2**
+
+
+**wartet auf Projekt 1**
+
+
+**Erkennung**
+
+- Knoten: Transaktionen
+- Kante Ti → Tj: Ti wartet auf eine Sperre von Tj
+**Zyklus = Deadlock**
+
+- Das DBMS prüft den Graphen periodisch (PostgreSQL: nach `deadlock_timeout`, Standard 1 s)
+- Ein Opfer wird abgebrochen: `ERROR 40P01 deadlock detected`
+:::
+:::
+
+## Umgang mit Deadlocks
+
+![](/vorlesung/bilder/vl08-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Strategie | Idee | Beispiel |
+|---|---|---|
+| Verhinderung | Alle Sperren in fester Reihenfolge anfordern | immer Projekt mit kleinerer pnr zuerst |
+| Vermeidung | Zeitstempel: Wait-Die, Wound-Wait | jüngere wird abgebrochen |
+| Erkennung | Wartegraph, Zyklus suchen, Opfer abbrechen | PostgreSQL, MariaDB |
+| Timeout | Nach Zeit abbrechen | lock\_timeout |
+
+**Praxis**
+
+
+- Anwendungen müssen mit `40P01` rechnen und die Transaktion **wiederholen**. Kurze Transaktionen und feste Sperrreihenfolgen senken die Wahrscheinlichkeit stark.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Strategie | Idee | Beispiel |
+|---|---|---|
+| Verhinderung | Alle Sperren in fester Reihenfolge anfordern | immer Projekt mit kleinerer pnr zuerst |
+| Vermeidung | Zeitstempel: Wait-Die, Wound-Wait | jüngere wird abgebrochen |
+| Erkennung | Wartegraph, Zyklus suchen, Opfer abbrechen | PostgreSQL, MariaDB |
+| Timeout | Nach Zeit abbrechen | lock\_timeout |
+
+**Praxis**
+
+
+- Anwendungen müssen mit `40P01` rechnen und die Transaktion **wiederholen**. Kurze Transaktionen und feste Sperrreihenfolgen senken die Wahrscheinlichkeit stark.
+:::
+:::
+
+# MVCC
+
+## Multiversion Concurrency Control
+
+![](/vorlesung/bilder/vl08-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Idee: Schreiber **erzeugen neue Versionen**, Leser sehen die zu ihrem Zeitpunkt gültige Version
+- „Readers don’t block writers, writers don’t block readers“
+- Jede Transaktion arbeitet auf einem **Snapshot**
+- Schreiber blockieren sich nur untereinander (auf derselben Zeile)
+- Verwendet von PostgreSQL, Oracle, MariaDB/InnoDB, SQL Server (optional)
+
+**Beispiel**
+
+
+- Das Controlling startet einen langen Bericht, parallel buchen Mitarbeiter Stunden: Weder Bericht noch Buchungen warten.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Idee: Schreiber **erzeugen neue Versionen**, Leser sehen die zu ihrem Zeitpunkt gültige Version
+- „Readers don’t block writers, writers don’t block readers“
+- Jede Transaktion arbeitet auf einem **Snapshot**
+- Schreiber blockieren sich nur untereinander (auf derselben Zeile)
+- Verwendet von PostgreSQL, Oracle, MariaDB/InnoDB, SQL Server (optional)
+
+**Beispiel**
+
+
+- Das Controlling startet einen langen Bericht, parallel buchen Mitarbeiter Stunden: Weder Bericht noch Buchungen warten.
+:::
+:::
+
+## Zeilenversionen in PostgreSQL
+
+![](/vorlesung/bilder/vl08-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Zeile | mnr | gehalt | xmin | xmax | Status |
+|---|---|---|---|---|---|
+| v1 | 2 | 62000 | 100 | 120 | alt (durch UPDATE in 120 beendet) |
+| v2 | 2 | 65000 | 120 | – | aktuell |
+
+**Mechanik**
+
+
+- `xmin`: Transaktion, die die Version erzeugte. `xmax`: Transaktion, die sie löschte/ersetzte. Ein `UPDATE` ist logisch DELETE + INSERT einer neuen Version.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Zeile | mnr | gehalt | xmin | xmax | Status |
+|---|---|---|---|---|---|
+| v1 | 2 | 62000 | 100 | 120 | alt (durch UPDATE in 120 beendet) |
+| v2 | 2 | 65000 | 120 | – | aktuell |
+
+**Mechanik**
+
+
+- `xmin`: Transaktion, die die Version erzeugte. `xmax`: Transaktion, die sie löschte/ersetzte. Ein `UPDATE` ist logisch DELETE + INSERT einer neuen Version.
+:::
+:::
+
+# Logging und Recovery
+
+## Write-Ahead-Logging (WAL)
+
+- **Regel 1**: Log-Eintrag auf stabilen Speicher, **bevor** die geänderte Datenseite geschrieben wird (Undo-Fähigkeit)
+- **Regel 2**: Alle Log-Einträge einer Transaktion auf Platte, **bevor** Commit bestätigt wird (Redo-Fähigkeit)
+- Das Log wird **sequentiell** geschrieben: schnell auch auf Festplatten
+- Datenseiten werden später und gebündelt geschrieben (Checkpoint)
+- Das Log ist die Quelle der Wahrheit für Recovery und Replikation
+
+## Log-Einträge
+
+![](/vorlesung/bilder/vl08-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| LSN | Eintrag | Bedeutung |
+|---|---|---|
+| 101 | ⟨T1, BEGIN⟩ | Transaktion startet |
+| 102 | ⟨T1, arbeitet\_an(2,1).stunden, 20, 15⟩ | Undo: alter Wert 20, Redo: neuer Wert 15 |
+| 103 | ⟨T2, BEGIN⟩ |  |
+| 104 | ⟨T1, arbeitet\_an(2,2).stunden, 15, 20⟩ |  |
+| 105 | ⟨T1, COMMIT⟩ | ab hier dauerhaft (Log auf Platte) |
+| 106 | ⟨T2, projekt(1).budget, 250000, 260000⟩ | T2 noch nicht fertig |
+
+**Begriffe**
+
+
+- LSN = Log Sequence Number, monoton steigend. Jede Datenseite merkt sich die LSN ihrer letzten Änderung.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| LSN | Eintrag | Bedeutung |
+|---|---|---|
+| 101 | ⟨T1, BEGIN⟩ | Transaktion startet |
+| 102 | ⟨T1, arbeitet\_an(2,1).stunden, 20, 15⟩ | Undo: alter Wert 20, Redo: neuer Wert 15 |
+| 103 | ⟨T2, BEGIN⟩ |  |
+| 104 | ⟨T1, arbeitet\_an(2,2).stunden, 15, 20⟩ |  |
+| 105 | ⟨T1, COMMIT⟩ | ab hier dauerhaft (Log auf Platte) |
+| 106 | ⟨T2, projekt(1).budget, 250000, 260000⟩ | T2 noch nicht fertig |
+
+**Begriffe**
+
+
+- LSN = Log Sequence Number, monoton steigend. Jede Datenseite merkt sich die LSN ihrer letzten Änderung.
+:::
+:::
+
+## Recovery nach Absturz (ARIES)
+
+![](/vorlesung/bilder/vl08-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Analyse**
+
+- Log ab letztem Checkpoint lesen: Welche Transaktionen waren aktiv, welche Seiten „dirty“?
+
+**2. Redo**
+
+- Alle Änderungen **wiederholen**, die noch nicht auf der Platte sind (auch von unfertigen Transaktionen)
+
+**3. Undo**
+
+- Unfertige Transaktionen **zurückrollen** (in umgekehrter Reihenfolge, mit Ausgleichseinträgen)
+
+**Prinzip**
+
+
+- Erst den Zustand zum Absturzzeitpunkt rekonstruieren („Geschichte wiederholen“), dann die Verlierer zurücknehmen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Analyse**
+
+- Log ab letztem Checkpoint lesen: Welche Transaktionen waren aktiv, welche Seiten „dirty“?
+
+**2. Redo**
+
+- Alle Änderungen **wiederholen**, die noch nicht auf der Platte sind (auch von unfertigen Transaktionen)
+
+**3. Undo**
+
+- Unfertige Transaktionen **zurückrollen** (in umgekehrter Reihenfolge, mit Ausgleichseinträgen)
+
+**Prinzip**
+
+
+- Erst den Zustand zum Absturzzeitpunkt rekonstruieren („Geschichte wiederholen“), dann die Verlierer zurücknehmen.
+:::
+:::
+
+## Beispiel: Absturz nach dem Log oben
+
+![](/vorlesung/bilder/vl08-s45.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Transaktion | Zustand im Log | Recovery |
+|---|---|---|
+| T1 | COMMIT bei LSN 105 | Redo: Änderungen 102 und 104 werden (falls nötig) wiederholt |
+| T2 | kein COMMIT | Undo: Budget von 260000 zurück auf 250000 |
+
+**Ergebnis**
+
+
+- Nach dem Neustart sind die committeten Stundenbuchungen vorhanden, die unfertige Budgetänderung ist verschwunden: Atomicity und Durability.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Transaktion | Zustand im Log | Recovery |
+|---|---|---|
+| T1 | COMMIT bei LSN 105 | Redo: Änderungen 102 und 104 werden (falls nötig) wiederholt |
+| T2 | kein COMMIT | Undo: Budget von 260000 zurück auf 250000 |
+
+**Ergebnis**
+
+
+- Nach dem Neustart sind die committeten Stundenbuchungen vorhanden, die unfertige Budgetänderung ist verschwunden: Atomicity und Durability.
+:::
+:::
+
+## Backup-Strategien
+
+![](/vorlesung/bilder/vl08-s46.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Strategie | Inhalt | Wiederherstellung |
+|---|---|---|
+| Logisches Backup | pg\_dump: SQL oder Archiv des Schemas und der Daten | portabel, aber langsam bei großen Datenmengen |
+| Physisches Basis-Backup | pg\_basebackup: Kopie der Datenbankdateien | schnell |
+| WAL-Archivierung + PITR | Log kontinuierlich archivieren | Wiederherstellung auf beliebigen Zeitpunkt |
+| Replikation | laufende Kopie auf anderem Server | schneller Failover, ersetzt kein Backup |
+
+**Faustregel**
+
+
+- Ein Backup, das nie wiederhergestellt wurde, ist kein Backup. Wiederherstellung regelmäßig testen. Kennzahlen: RPO (maximaler Datenverlust) und RTO (maximale Ausfallzeit).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Strategie | Inhalt | Wiederherstellung |
+|---|---|---|
+| Logisches Backup | pg\_dump: SQL oder Archiv des Schemas und der Daten | portabel, aber langsam bei großen Datenmengen |
+| Physisches Basis-Backup | pg\_basebackup: Kopie der Datenbankdateien | schnell |
+| WAL-Archivierung + PITR | Log kontinuierlich archivieren | Wiederherstellung auf beliebigen Zeitpunkt |
+| Replikation | laufende Kopie auf anderem Server | schneller Failover, ersetzt kein Backup |
+
+**Faustregel**
+
+
+- Ein Backup, das nie wiederhergestellt wurde, ist kein Backup. Wiederherstellung regelmäßig testen. Kennzahlen: RPO (maximaler Datenverlust) und RTO (maximale Ausfallzeit).
+:::
+:::
+
+## Übung: Isolation, Sperren und Deadlocks
+
+![](/vorlesung/bilder/vl08-s47.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Zwei `psql`-Fenster: Lost Update, Non-repeatable Read und Write Skew selbst erzeugen
+- Isolationsebenen vergleichen, Serialisierungsfehler (40001) behandeln
+- Deadlock erzeugen und mit fester Sperrreihenfolge vermeiden
+- Blockierte Sitzungen mit `pg_stat_activity` analysieren; `SKIP LOCKED` und optimistisches Sperren
+
+**Übungsblatt 8**
+
+
+- Transaktionen: Isolation, Sperren, Deadlocks. Backup und WAL werden in Übungsblatt 13 vertieft.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Zwei `psql`-Fenster: Lost Update, Non-repeatable Read und Write Skew selbst erzeugen
+- Isolationsebenen vergleichen, Serialisierungsfehler (40001) behandeln
+- Deadlock erzeugen und mit fester Sperrreihenfolge vermeiden
+- Blockierte Sitzungen mit `pg_stat_activity` analysieren; `SKIP LOCKED` und optimistisches Sperren
+
+**Übungsblatt 8**
+
+
+- Transaktionen: Isolation, Sperren, Deadlocks. Backup und WAL werden in Übungsblatt 13 vertieft.
+:::
+:::
+
+## Quiz: Welche Anomalie, welche Maßnahme?
+
+![](/vorlesung/bilder/vl08-s48.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- T1 liest die Summe aller Stunden eines Projekts (200). T2 fügt eine Buchung über 10 Stunden ein und committet. T1 liest die Summe erneut (210). Welche Anomalie liegt vor, welche Ebene verhindert sie in PostgreSQL, und was passiert, wenn zwei Transaktionen sich in umgekehrter Reihenfolge auf zwei Zeilen sperren?
+
+- Phantom Read; verhindert ab REPEATABLE READ (Snapshot)
+- Umgekehrte Sperrreihenfolge: Deadlock (Zyklus im Wartegraphen), PostgreSQL bricht eine Transaktion ab (40P01)
+- Abhilfe: feste Sperrreihenfolge, Wiederholung in der Anwendung
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- T1 liest die Summe aller Stunden eines Projekts (200). T2 fügt eine Buchung über 10 Stunden ein und committet. T1 liest die Summe erneut (210). Welche Anomalie liegt vor, welche Ebene verhindert sie in PostgreSQL, und was passiert, wenn zwei Transaktionen sich in umgekehrter Reihenfolge auf zwei Zeilen sperren?
+
+- Phantom Read; verhindert ab REPEATABLE READ (Snapshot)
+- Umgekehrte Sperrreihenfolge: Deadlock (Zyklus im Wartegraphen), PostgreSQL bricht eine Transaktion ab (40P01)
+- Abhilfe: feste Sperrreihenfolge, Wiederholung in der Anwendung
+:::
+:::
+
+## Zusammenfassung
+
+- Transaktionen bündeln Operationen: ACID
+- Parallelität erzeugt Anomalien; Serialisierbarkeit ist das Korrektheitskriterium (Präzedenzgraph)
+- Isolationsebenen verhandeln Korrektheit gegen Leistung; SERIALIZABLE verlangt Wiederholbarkeit
+- Sperren (2PL) und MVCC setzen Isolation um; Deadlocks erkennt man am Wartegraphen
+- WAL, Redo/Undo und Backups sichern Atomicity und Durability
+- Optimistisches Sperren verlagert die Konfliktprüfung in die Anwendung
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: Indexe und Anfrageoptimierung**
+
+- B-Bäume, Indextypen, Kostenmodell, `EXPLAIN`, Tuning
+**Übung 8**
+
+- Isolation, Sperren, Deadlocks
+**Literatur**
+
+- Elmasri/Navathe: Kap. 20 bis 22
+- Kleuker: Grundkurs Datenbankentwicklung, Kap. 10
+- PostgreSQL-Dokumentation: Concurrency Control, WAL

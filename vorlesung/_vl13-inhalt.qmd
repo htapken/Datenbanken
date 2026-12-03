@@ -1,0 +1,1288 @@
+## Agenda
+
+- Replikation, Sharding, verteilte Transaktionen und Konsens
+- NewSQL und Cloud-Datenbanken
+- OLTP vs. OLAP: spaltenorientierte Speicherung, Data Warehouse, Sternschema
+- Data Lake, Lakehouse, Streaming und CDC
+- Trends: KI und Datenbanken, Serverless, Datenräume
+- Auswahl: Welche Datenbank für welches Problem?
+
+## Lernziele
+
+![](/vorlesung/bilder/vl13-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- Replikations- und Partitionierungsverfahren
+- Architekturen für Analytik
+
+**Verstehen**
+
+
+- Konsistenz-, Latenz- und Kostenabwägungen
+- Warum Spaltenformate Analysen beschleunigen
+
+**Anwenden**
+
+
+- Sternschema für PixelWerk entwerfen
+- Datenbankauswahl begründen
+
+**Leitfrage**
+
+
+- PixelWerk wächst auf drei Standorte und ein globales Spiel mit Millionen Spielern. Was ändert sich an der Datenarchitektur?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- Replikations- und Partitionierungsverfahren
+- Architekturen für Analytik
+
+**Verstehen**
+
+
+- Konsistenz-, Latenz- und Kostenabwägungen
+- Warum Spaltenformate Analysen beschleunigen
+
+**Anwenden**
+
+
+- Sternschema für PixelWerk entwerfen
+- Datenbankauswahl begründen
+
+**Leitfrage**
+
+
+- PixelWerk wächst auf drei Standorte und ein globales Spiel mit Millionen Spielern. Was ändert sich an der Datenarchitektur?
+:::
+:::
+
+# Verteilte Datenbanken
+
+## Warum verteilen?
+
+| Ziel | Technik | Beispiel |
+|---|---|---|
+| Skalierbarkeit (Daten, Anfragen) | Sharding | Spieler nach ID auf 10 Server |
+| Verfügbarkeit | Replikation | Ausfall eines Servers bleibt unbemerkt |
+| Geringe Latenz | Georeplikation | Daten in Europa, USA, Asien |
+| Lesedurchsatz | Lesereplikate | Leseanfragen auf Replikate verteilen |
+| Rechtliche Vorgaben | Datenresidenz | EU-Daten in der EU |
+
+## Replikationsarchitekturen
+
+![](/vorlesung/bilder/vl13-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Primary**
+
+
+- Replica
+
+- Replica
+
+**Master 1**
+
+
+**Master 2**
+
+
+- N1
+
+- N2
+
+- N3
+
+**Drei Modelle**
+
+- **Primary/Replica** (Leader/Follower): ein Schreibknoten, mehrere Lesereplikate; PostgreSQL, MySQL
+- **Multi-Master**: mehrere Schreibknoten, Konfliktauflösung nötig
+- **Leaderless**: alle Knoten gleich, Quorum (Cassandra, Dynamo)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Primary**
+
+
+- Replica
+
+- Replica
+
+**Master 1**
+
+
+**Master 2**
+
+
+- N1
+
+- N2
+
+- N3
+
+**Drei Modelle**
+
+- **Primary/Replica** (Leader/Follower): ein Schreibknoten, mehrere Lesereplikate; PostgreSQL, MySQL
+- **Multi-Master**: mehrere Schreibknoten, Konfliktauflösung nötig
+- **Leaderless**: alle Knoten gleich, Quorum (Cassandra, Dynamo)
+:::
+:::
+
+## Synchron oder asynchron?
+
+![](/vorlesung/bilder/vl13-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+|  | Synchron | Asynchron |
+|---|---|---|
+| Commit wartet auf Replikat | ja | nein |
+| Datenverlust bei Primary-Ausfall (RPO) | keiner | letzte Transaktionen können fehlen |
+| Latenz für Schreibzugriffe | höher (Netzwerk) | niedrig |
+| Verfügbarkeit | Ausfall des Replikats blockiert (ggf.) | unabhängig |
+| Lesen vom Replikat | aktuell | kann hinterherhinken (Replikationslag) |
+
+**Praxis**
+
+
+- Häufig: ein synchrones Replikat im selben Rechenzentrum, weitere asynchron an anderen Standorten (`synchronous_standby_names`).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | Synchron | Asynchron |
+|---|---|---|
+| Commit wartet auf Replikat | ja | nein |
+| Datenverlust bei Primary-Ausfall (RPO) | keiner | letzte Transaktionen können fehlen |
+| Latenz für Schreibzugriffe | höher (Netzwerk) | niedrig |
+| Verfügbarkeit | Ausfall des Replikats blockiert (ggf.) | unabhängig |
+| Lesen vom Replikat | aktuell | kann hinterherhinken (Replikationslag) |
+
+**Praxis**
+
+
+- Häufig: ein synchrones Replikat im selben Rechenzentrum, weitere asynchron an anderen Standorten (`synchronous_standby_names`).
+:::
+:::
+
+## Replikation in PostgreSQL
+
+| Thema | Beschreibung |
+|---|---|
+| Streaming Replication | WAL-Datensätze (Vorlesung 8) werden laufend an Standby-Server gesendet und dort abgespielt |
+| Hot Standby | Replikat beantwortet Leseanfragen |
+| Logische Replikation | Änderungen einzelner Tabellen (Publikation/Abonnement), auch zwischen Versionen |
+| Failover | Patroni, repmgr: automatische Beförderung eines Replikats, VIP/Proxy umschalten |
+| Backup bleibt nötig | Replikation kopiert auch Fehler (versehentliches DELETE) |
+
+## Lesen von Replikaten: Fallstricke
+
+- Replikationslag: Der Nutzer speichert sein Profil, lädt die Seite von einem Replikat und sieht den **alten Stand**
+- Lösungen: Lesen nach Schreiben vom Primary (**read-your-writes**), Sitzungs-Affinität, LSN-basiertes Warten
+- Monotonic Reads: Nutzer soll nicht zwischen Replikaten „zurückspringen“
+- Transaktionen mit Schreibzugriffen immer auf den Primary
+- Nicht alle Daten brauchen Aktualität: Katalog ja, Kontostand nein
+
+## Sharding-Strategien
+
+![](/vorlesung/bilder/vl13-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Strategie | Prinzip | Vorteil | Nachteil |
+|---|---|---|---|
+| Bereich (Range) | Schlüsselbereiche je Shard | Bereichsabfragen schnell | Hotspots (z. B. neueste Zeit) |
+| Hash | Hash(Schlüssel) mod N | gleichmäßige Verteilung | Bereichsabfragen teuer, Resharding |
+| Verzeichnis | Lookup-Tabelle Schlüssel → Shard | flexibel | Verzeichnis als Engpass |
+| Konsistentes Hashing | Ring, nur Nachbarn ziehen um | wenig Datenbewegung bei Änderung | Komplexität |
+
+**Medienbeispiel**
+
+
+- Spieler-ID als Hash-Shard-Schlüssel verteilt Spieler gleichmäßig, aber „alle Spieler in Köln“ muss alle Shards fragen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Strategie | Prinzip | Vorteil | Nachteil |
+|---|---|---|---|
+| Bereich (Range) | Schlüsselbereiche je Shard | Bereichsabfragen schnell | Hotspots (z. B. neueste Zeit) |
+| Hash | Hash(Schlüssel) mod N | gleichmäßige Verteilung | Bereichsabfragen teuer, Resharding |
+| Verzeichnis | Lookup-Tabelle Schlüssel → Shard | flexibel | Verzeichnis als Engpass |
+| Konsistentes Hashing | Ring, nur Nachbarn ziehen um | wenig Datenbewegung bei Änderung | Komplexität |
+
+**Medienbeispiel**
+
+
+- Spieler-ID als Hash-Shard-Schlüssel verteilt Spieler gleichmäßig, aber „alle Spieler in Köln“ muss alle Shards fragen.
+:::
+:::
+
+## Konsistentes Hashing
+
+![](/vorlesung/bilder/vl13-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Knoten A
+
+- Knoten B
+
+- Knoten C
+
+- Knoten D
+
+- Schlüssel
+
+**nächster im Uhrzeigersinn**
+
+
+**Idee**
+
+- Knoten und Schlüssel liegen auf einem **Ring**
+- Ein Schlüssel gehört zum nächsten Knoten im Uhrzeigersinn
+- Knoten hinzufügen/entfernen verschiebt nur **benachbarte** Schlüssel
+- Virtuelle Knoten gleichen die Last aus
+- Einsatz: Cassandra, DynamoDB, Redis Cluster (Hash-Slots)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Knoten A
+
+- Knoten B
+
+- Knoten C
+
+- Knoten D
+
+- Schlüssel
+
+**nächster im Uhrzeigersinn**
+
+
+**Idee**
+
+- Knoten und Schlüssel liegen auf einem **Ring**
+- Ein Schlüssel gehört zum nächsten Knoten im Uhrzeigersinn
+- Knoten hinzufügen/entfernen verschiebt nur **benachbarte** Schlüssel
+- Virtuelle Knoten gleichen die Last aus
+- Einsatz: Cassandra, DynamoDB, Redis Cluster (Hash-Slots)
+:::
+:::
+
+## Cross-Shard: Abfragen und Transaktionen
+
+| Problem | Folge | Lösung |
+|---|---|---|
+| Abfrage ohne Shard-Schlüssel | Scatter-Gather über alle Shards | Sekundäre Strukturen, Aggregate vorberechnen |
+| Join über Shards | sehr teuer | Daten co-locieren (gleicher Schlüssel) |
+| Transaktion über Shards | verteilte Transaktion nötig | 2PC oder Sagas, besser vermeiden |
+| Neue Shards | Resharding, Datenbewegung | konsistentes Hashing, viele kleine Partitionen |
+
+## Saga-Muster statt verteilter Transaktion
+
+![](/vorlesung/bilder/vl13-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Schritt 1**
+
+- Lizenz reservieren (Dienst A)
+
+**2. Schritt 2**
+
+- Zahlung belasten (Dienst B)
+
+**3. Schritt 3**
+
+- Download freischalten (Dienst C)
+
+**4. Fehler**
+
+- Kompensation: Zahlung erstatten, Lizenz freigeben
+
+**Prinzip**
+
+
+- Eine Saga zerlegt den Vorgang in **lokale Transaktionen** mit Ausgleichsaktionen. Kein globaler Sperrzustand, dafür vorübergehende Inkonsistenz (BASE).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Schritt 1**
+
+- Lizenz reservieren (Dienst A)
+
+**2. Schritt 2**
+
+- Zahlung belasten (Dienst B)
+
+**3. Schritt 3**
+
+- Download freischalten (Dienst C)
+
+**4. Fehler**
+
+- Kompensation: Zahlung erstatten, Lizenz freigeben
+
+**Prinzip**
+
+
+- Eine Saga zerlegt den Vorgang in **lokale Transaktionen** mit Ausgleichsaktionen. Kein globaler Sperrzustand, dafür vorübergehende Inkonsistenz (BASE).
+:::
+:::
+
+## Konsens mit Raft
+
+![](/vorlesung/bilder/vl13-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Leader**
+
+
+- Follower 1
+
+- Follower 2
+
+- Follower 3
+
+- Client
+
+**Schreibanfrage**
+
+
+**Log-Eintrag**
+
+
+**Konsens in Kürze**
+
+- Ziel: mehrere Knoten einigen sich auf **dieselbe Log-Reihenfolge**
+- **Leader** nimmt Schreibzugriffe an und repliziert
+- **Commit**, sobald die **Mehrheit** bestätigt hat
+- Fällt der Leader aus: neue Wahl (Mehrheit nötig)
+- Raft (etcd, CockroachDB), Paxos (Spanner, Chubby)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Leader**
+
+
+- Follower 1
+
+- Follower 2
+
+- Follower 3
+
+- Client
+
+**Schreibanfrage**
+
+
+**Log-Eintrag**
+
+
+**Konsens in Kürze**
+
+- Ziel: mehrere Knoten einigen sich auf **dieselbe Log-Reihenfolge**
+- **Leader** nimmt Schreibzugriffe an und repliziert
+- **Commit**, sobald die **Mehrheit** bestätigt hat
+- Fällt der Leader aus: neue Wahl (Mehrheit nötig)
+- Raft (etcd, CockroachDB), Paxos (Spanner, Chubby)
+:::
+:::
+
+## Konflikte bei Multi-Master
+
+![](/vorlesung/bilder/vl13-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Strategie | Prinzip | Eignung |
+|---|---|---|
+| Last Write Wins (LWW) | neuester Zeitstempel gewinnt | einfach, verliert Updates |
+| Vector Clocks | Ursächlichkeit verfolgen, Konflikte erkennen, Anwendung löst | Dynamo-Stil |
+| CRDT | Datenstrukturen, die konfliktfrei zusammengeführt werden (Zähler, Mengen) | Zähler, kollaborative Editoren |
+| Anwendungslogik | manuelle Auflösung | komplexe Fälle |
+
+**Beispiel Medieninformatik**
+
+
+- Gemeinsames Bearbeiten eines Level-Designs: CRDTs (wie in Figma, Google Docs oder Yjs) lassen gleichzeitige Änderungen automatisch verschmelzen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Strategie | Prinzip | Eignung |
+|---|---|---|
+| Last Write Wins (LWW) | neuester Zeitstempel gewinnt | einfach, verliert Updates |
+| Vector Clocks | Ursächlichkeit verfolgen, Konflikte erkennen, Anwendung löst | Dynamo-Stil |
+| CRDT | Datenstrukturen, die konfliktfrei zusammengeführt werden (Zähler, Mengen) | Zähler, kollaborative Editoren |
+| Anwendungslogik | manuelle Auflösung | komplexe Fälle |
+
+**Beispiel Medieninformatik**
+
+
+- Gemeinsames Bearbeiten eines Level-Designs: CRDTs (wie in Figma, Google Docs oder Yjs) lassen gleichzeitige Änderungen automatisch verschmelzen.
+:::
+:::
+
+## NewSQL und Cloud-Datenbanken
+
+![](/vorlesung/bilder/vl13-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| System | Merkmale |
+|---|---|
+| Google Spanner | global verteilt, SQL, starke Konsistenz mit synchronisierten Uhren (TrueTime) |
+| CockroachDB, YugabyteDB | PostgreSQL-kompatibel, Raft, automatisches Sharding und Georeplikation |
+| TiDB | MySQL-kompatibel, horizontale Skalierung, HTAP |
+| Amazon Aurora | MySQL/PostgreSQL-kompatibel, Storage getrennt von Compute, 6 Kopien über 3 Zonen |
+| Cloud SQL, Azure Database | verwaltetes PostgreSQL/MySQL |
+
+**Idee**
+
+
+- NewSQL: SQL und ACID **plus** horizontale Skalierung. Preis: Latenz für verteilte Commits, Komplexität, Kosten.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| System | Merkmale |
+|---|---|
+| Google Spanner | global verteilt, SQL, starke Konsistenz mit synchronisierten Uhren (TrueTime) |
+| CockroachDB, YugabyteDB | PostgreSQL-kompatibel, Raft, automatisches Sharding und Georeplikation |
+| TiDB | MySQL-kompatibel, horizontale Skalierung, HTAP |
+| Amazon Aurora | MySQL/PostgreSQL-kompatibel, Storage getrennt von Compute, 6 Kopien über 3 Zonen |
+| Cloud SQL, Azure Database | verwaltetes PostgreSQL/MySQL |
+
+**Idee**
+
+
+- NewSQL: SQL und ACID **plus** horizontale Skalierung. Preis: Latenz für verteilte Commits, Komplexität, Kosten.
+:::
+:::
+
+## Cloud-Datenbanken: Betriebsmodelle
+
+![](/vorlesung/bilder/vl13-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Modell | Was der Anbieter übernimmt | Beispiele |
+|---|---|---|
+| Selbstbetrieb (VM, Container) | nichts | PostgreSQL in Docker/Kubernetes |
+| Verwaltet (DBaaS) | Installation, Backup, Updates, HA | RDS, Cloud SQL, Supabase, Neon |
+| Serverless | Skalierung bis auf Null, Abrechnung nach Nutzung | Aurora Serverless, DynamoDB, PlanetScale |
+| Multi-Cloud/Hybrid | Daten über Anbieter und Standorte | Datenresidenz, Ausfallsicherheit |
+
+**Bewertung**
+
+
+- Vorteil: Betrieb, Backup, Hochverfügbarkeit ausgelagert. Risiken: Kosten, Anbieterbindung, Datenschutz (Standort, Drittlandübermittlung).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Modell | Was der Anbieter übernimmt | Beispiele |
+|---|---|---|
+| Selbstbetrieb (VM, Container) | nichts | PostgreSQL in Docker/Kubernetes |
+| Verwaltet (DBaaS) | Installation, Backup, Updates, HA | RDS, Cloud SQL, Supabase, Neon |
+| Serverless | Skalierung bis auf Null, Abrechnung nach Nutzung | Aurora Serverless, DynamoDB, PlanetScale |
+| Multi-Cloud/Hybrid | Daten über Anbieter und Standorte | Datenresidenz, Ausfallsicherheit |
+
+**Bewertung**
+
+
+- Vorteil: Betrieb, Backup, Hochverfügbarkeit ausgelagert. Risiken: Kosten, Anbieterbindung, Datenschutz (Standort, Drittlandübermittlung).
+:::
+:::
+
+## Betrieb und Kennzahlen
+
+| Kennzahl | Bedeutung | Beispiel PixelWerk |
+|---|---|---|
+| RPO (Recovery Point Objective) | maximal tolerierter Datenverlust | Stundenbuchungen: 5 Minuten |
+| RTO (Recovery Time Objective) | maximal tolerierte Ausfallzeit | Zeiterfassung: 1 Stunde |
+| Verfügbarkeit | 99,9 % ≈ 8,8 h Ausfall pro Jahr, 99,99 % ≈ 53 min | Spieleserver: 99,95 % |
+| Durchsatz, Latenz (P95) | Anfragen pro Sekunde, Antwortzeit | Login \< 200 ms |
+
+# OLTP und OLAP
+
+## OLTP vs. OLAP
+
+| Merkmal | OLTP | OLAP |
+|---|---|---|
+| Zweck | Tagesgeschäft | Analyse, Entscheidung |
+| Zugriff | viele kurze Transaktionen, einzelne Zeilen | wenige lange Abfragen über Millionen Zeilen |
+| Daten | aktuell, normalisiert (3NF) | historisch, denormalisiert (Sternschema) |
+| Speicherung | zeilenorientiert | spaltenorientiert |
+| Nutzer | Anwendungen, viele gleichzeitig | Analysten, BI-Werkzeuge |
+| Optimierung | Latenz, Durchsatz, Konsistenz | Scan-Durchsatz, Aggregation |
+
+## Zeilen- vs. spaltenorientierte Speicherung
+
+![](/vorlesung/bilder/vl13-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Zeilenorientiert
+
+- 2 \| Ben \| 62000 \| 1
+
+- 3 \| Clara \| 70000 \| 1
+
+- 4 \| David \| 54000 \| 2
+
+- Spaltenorientiert
+
+- mnr
+- 2
+- 3
+- 4
+
+- name
+- Ben
+- Clara
+- David
+
+- gehalt
+- 62000
+- 70000
+- 54000
+
+- abt
+- 1
+- 1
+- 2
+
+**Unterschied**
+
+- **Zeilen**: alle Felder einer Zeile zusammen: ideal für OLTP (eine ganze Zeile lesen/schreiben)
+- **Spalten**: Werte einer Spalte zusammen: ideal für OLAP
+- `SELECT AVG(gehalt)` liest nur **eine** Spalte
+- Gleichartige Werte komprimieren sehr gut
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Zeilenorientiert
+
+- 2 \| Ben \| 62000 \| 1
+
+- 3 \| Clara \| 70000 \| 1
+
+- 4 \| David \| 54000 \| 2
+
+- Spaltenorientiert
+
+- mnr
+- 2
+- 3
+- 4
+
+- name
+- Ben
+- Clara
+- David
+
+- gehalt
+- 62000
+- 70000
+- 54000
+
+- abt
+- 1
+- 1
+- 2
+
+**Unterschied**
+
+- **Zeilen**: alle Felder einer Zeile zusammen: ideal für OLTP (eine ganze Zeile lesen/schreiben)
+- **Spalten**: Werte einer Spalte zusammen: ideal für OLAP
+- `SELECT AVG(gehalt)` liest nur **eine** Spalte
+- Gleichartige Werte komprimieren sehr gut
+:::
+:::
+
+## Warum Spaltenformate schnell sind
+
+| Mechanismus | Wirkung |
+|---|---|
+| Nur benötigte Spalten lesen | weniger I/O (bei 50 Spalten oft Faktor 10 und mehr) |
+| Kompression | gleichartige Werte: Run-Length, Dictionary, Delta → Faktor 5 bis 20 |
+| Vektorisierte Ausführung | SIMD, ganze Blöcke statt Einzelzeilen |
+| Zonenkarten (Min/Max) | ganze Blöcke überspringen |
+| Nachteil | einzelne Zeilen ändern oder einfügen ist teuer |
+
+## Architektur eines Data Warehouse
+
+![](/vorlesung/bilder/vl13-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- PostgreSQL (OLTP)
+
+- Telemetrie
+
+- CSV, APIs
+
+**ETL / ELT**
+
+**Pipeline**
+
+
+**Data Warehouse**
+
+**Sternschema**
+
+
+**BI**
+
+- Dashboards
+
+**Prinzip**
+
+- Daten aus vielen Quellen zusammenführen
+- **Trennung** vom OLTP: Analysen bremsen das Tagesgeschäft nicht
+- Historisierung, einheitliche Definitionen („eine Wahrheit“)
+- ETL: transformieren **vor** dem Laden; ELT: **nach** dem Laden (im Warehouse)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- PostgreSQL (OLTP)
+
+- Telemetrie
+
+- CSV, APIs
+
+**ETL / ELT**
+
+**Pipeline**
+
+
+**Data Warehouse**
+
+**Sternschema**
+
+
+**BI**
+
+- Dashboards
+
+**Prinzip**
+
+- Daten aus vielen Quellen zusammenführen
+- **Trennung** vom OLTP: Analysen bremsen das Tagesgeschäft nicht
+- Historisierung, einheitliche Definitionen („eine Wahrheit“)
+- ETL: transformieren **vor** dem Laden; ELT: **nach** dem Laden (im Warehouse)
+:::
+:::
+
+## Sternschema für PixelWerk
+
+![](/vorlesung/bilder/vl13-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**fakt\_stunden**
+
+**mnr, pnr, datum\_id**
+
+**stunden, kosten**
+
+
+**dim\_mitarbeiter**
+
+- name, abteilung
+
+**dim\_projekt**
+
+- titel, typ, budget
+
+**dim\_datum**
+
+- tag, woche, quartal
+
+**dim\_abteilung**
+
+- name, standort
+
+**Sternschema**
+
+- **Faktentabelle**: Messgrößen (Stunden, Kosten) und Fremdschlüssel
+- **Dimensionstabellen**: beschreibende Attribute zum Filtern und Gruppieren
+- Dimensionen **denormalisiert** (wenige Joins)
+- Schneeflocke: Dimensionen normalisiert
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**fakt\_stunden**
+
+**mnr, pnr, datum\_id**
+
+**stunden, kosten**
+
+
+**dim\_mitarbeiter**
+
+- name, abteilung
+
+**dim\_projekt**
+
+- titel, typ, budget
+
+**dim\_datum**
+
+- tag, woche, quartal
+
+**dim\_abteilung**
+
+- name, standort
+
+**Sternschema**
+
+- **Faktentabelle**: Messgrößen (Stunden, Kosten) und Fremdschlüssel
+- **Dimensionstabellen**: beschreibende Attribute zum Filtern und Gruppieren
+- Dimensionen **denormalisiert** (wenige Joins)
+- Schneeflocke: Dimensionen normalisiert
+:::
+:::
+
+## Slowly Changing Dimensions
+
+![](/vorlesung/bilder/vl13-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Typ | Vorgehen | Beispiel: Ben wechselt Abteilung |
+|---|---|---|
+| Typ 1 | überschreiben, keine Historie | alte Zuordnung verschwindet |
+| Typ 2 | neue Zeile mit Gültigkeitszeitraum | zwei Zeilen: bis 2025 Grafik, ab 2026 Entwicklung |
+| Typ 3 | zusätzliche Spalte „vorherige Abteilung“ | nur ein Vorgänger |
+
+**Warum wichtig?**
+
+
+- Auswertungen über die Vergangenheit (Stunden 2025 je Abteilung) brauchen die damals gültige Zuordnung. Typ 2 ist der Standard für belastbare Historie.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Typ | Vorgehen | Beispiel: Ben wechselt Abteilung |
+|---|---|---|
+| Typ 1 | überschreiben, keine Historie | alte Zuordnung verschwindet |
+| Typ 2 | neue Zeile mit Gültigkeitszeitraum | zwei Zeilen: bis 2025 Grafik, ab 2026 Entwicklung |
+| Typ 3 | zusätzliche Spalte „vorherige Abteilung“ | nur ein Vorgänger |
+
+**Warum wichtig?**
+
+
+- Auswertungen über die Vergangenheit (Stunden 2025 je Abteilung) brauchen die damals gültige Zuordnung. Typ 2 ist der Standard für belastbare Historie.
+:::
+:::
+
+## OLAP in SQL: ROLLUP
+
+![](/vorlesung/bilder/vl13-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT a.aname, p.ptitel, SUM(f.stunden) AS stunden
+  FROM fakt_stunden f
+  JOIN dim_mitarbeiter m ON m.mnr = f.mnr
+  JOIN dim_abteilung a   ON a.abtnr = m.abt
+  JOIN dim_projekt p     ON p.pnr = f.pnr
+ GROUP BY ROLLUP (a.aname, p.ptitel);
+```
+
+**Ergebnis (Teilsummen mit NULL)**
+
+
+| aname | ptitel | stunden |
+|---|---|---|
+| Audio | Dungeon Dash | 6 |
+| Audio | Soundlogo Relaunch | 32 |
+| Audio | NULL | 38 |
+| Entwicklung | AR-Museumsführer | 30 |
+| Entwicklung | Dungeon Dash | 60 |
+| Entwicklung | NULL | 90 |
+| Grafik | Dungeon Dash | 8 |
+| Grafik | Imagefilm Stadtwerke | 65 |
+| Grafik | NULL | 73 |
+| NULL | NULL | 201 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT a.aname, p.ptitel, SUM(f.stunden) AS stunden
+  FROM fakt_stunden f
+  JOIN dim_mitarbeiter m ON m.mnr = f.mnr
+  JOIN dim_abteilung a   ON a.abtnr = m.abt
+  JOIN dim_projekt p     ON p.pnr = f.pnr
+ GROUP BY ROLLUP (a.aname, p.ptitel);
+```
+
+**Ergebnis (Teilsummen mit NULL)**
+
+
+| aname | ptitel | stunden |
+|---|---|---|
+| Audio | Dungeon Dash | 6 |
+| Audio | Soundlogo Relaunch | 32 |
+| Audio | NULL | 38 |
+| Entwicklung | AR-Museumsführer | 30 |
+| Entwicklung | Dungeon Dash | 60 |
+| Entwicklung | NULL | 90 |
+| Grafik | Dungeon Dash | 8 |
+| Grafik | Imagefilm Stadtwerke | 65 |
+| Grafik | NULL | 73 |
+| NULL | NULL | 201 |
+:::
+:::
+
+## OLAP-Operationen
+
+| Operation | Bedeutung | Beispiel |
+|---|---|---|
+| Roll-up | Aggregieren auf höhere Ebene | Projekt → Abteilung → Gesamt |
+| Drill-down | Verfeinern | Quartal → Monat → Woche |
+| Slice | eine Dimension festlegen | nur Abteilung Grafik |
+| Dice | mehrere Dimensionen einschränken | Grafik und Audio, 2026 |
+| Pivot | Achsen drehen | Abteilungen als Spalten, Quartale als Zeilen |
+
+## Spaltenorientierte Analysesysteme
+
+| System | Charakter | Einsatz |
+|---|---|---|
+| DuckDB | eingebettet, in-process, SQL auf Dateien | lokale Analytik, Data Science |
+| ClickHouse | sehr schnelles OLAP, Open Source | Echtzeit-Analytik, Logs, Telemetrie |
+| BigQuery, Snowflake, Redshift | Cloud-Warehouses, Compute/Storage getrennt | Enterprise-BI |
+| PostgreSQL + Citus / Timescale | Erweiterungen für Analytik | kleinere Workloads |
+
+## DuckDB: Analytik direkt auf Dateien
+
+![](/vorlesung/bilder/vl13-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Telemetrie als Parquet-Dateien auf dem Laptop
+SELECT geraet,
+       COUNT(*)            AS sitzungen,
+       AVG(fps)            AS fps,
+       QUANTILE_CONT(latenz_ms, 0.95) AS p95
+  FROM read_parquet('telemetrie/2026-*.parquet')
+ WHERE zeit >= DATE '2026-06-01'
+ GROUP BY geraet
+ ORDER BY sitzungen DESC;
+```
+
+**Einsatz**
+
+- kein Server, nur eine Bibliothek
+- liest CSV, JSON, Parquet, auch aus S3
+- Spaltenorientiert, vektorisiert: Milliarden Zeilen auf dem Laptop
+- Ideal für Datenexploration, Prototypen und Lehre
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Telemetrie als Parquet-Dateien auf dem Laptop
+SELECT geraet,
+       COUNT(*)            AS sitzungen,
+       AVG(fps)            AS fps,
+       QUANTILE_CONT(latenz_ms, 0.95) AS p95
+  FROM read_parquet('telemetrie/2026-*.parquet')
+ WHERE zeit >= DATE '2026-06-01'
+ GROUP BY geraet
+ ORDER BY sitzungen DESC;
+```
+
+**Einsatz**
+
+- kein Server, nur eine Bibliothek
+- liest CSV, JSON, Parquet, auch aus S3
+- Spaltenorientiert, vektorisiert: Milliarden Zeilen auf dem Laptop
+- Ideal für Datenexploration, Prototypen und Lehre
+:::
+:::
+
+## Dateiformate für Daten
+
+| Format | Art | Schema | Eignung |
+|---|---|---|---|
+| CSV | Text, zeilenweise | keins | Austausch, einfach, fehleranfällig |
+| JSON / JSON Lines | Text, verschachtelt | implizit | APIs, Logs |
+| Avro | binär, zeilenweise | eingebettet | Streaming (Kafka), Schemaevolution |
+| Parquet, ORC | binär, spaltenweise | eingebettet | Analytik, Data Lake |
+
+## Data Lake und Lakehouse
+
+![](/vorlesung/bilder/vl13-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Konzept | Idee | Probleme / Lösung |
+|---|---|---|
+| Data Lake | Rohdaten beliebiger Art in Objektspeicher (S3), Schema-on-read | Chaos („Data Swamp“), keine Transaktionen |
+| Data Warehouse | kuratierte, modellierte Daten, Schema-on-write | teuer, starr |
+| Lakehouse | Tabellenformat auf Dateien mit ACID: Delta Lake, Apache Iceberg, Hudi | vereint Lake und Warehouse, Time Travel, Schemaevolution |
+
+**Medaillon-Architektur**
+
+
+- Bronze (Rohdaten) → Silber (bereinigt, verknüpft) → Gold (fachliche Aggregate für BI und KI). Qualitätsregeln aus Vorlesung 6 gelten pro Stufe.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Konzept | Idee | Probleme / Lösung |
+|---|---|---|
+| Data Lake | Rohdaten beliebiger Art in Objektspeicher (S3), Schema-on-read | Chaos („Data Swamp“), keine Transaktionen |
+| Data Warehouse | kuratierte, modellierte Daten, Schema-on-write | teuer, starr |
+| Lakehouse | Tabellenformat auf Dateien mit ACID: Delta Lake, Apache Iceberg, Hudi | vereint Lake und Warehouse, Time Travel, Schemaevolution |
+
+**Medaillon-Architektur**
+
+
+- Bronze (Rohdaten) → Silber (bereinigt, verknüpft) → Gold (fachliche Aggregate für BI und KI). Qualitätsregeln aus Vorlesung 6 gelten pro Stufe.
+:::
+:::
+
+## Streaming und Change Data Capture
+
+![](/vorlesung/bilder/vl13-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**PostgreSQL
+(WAL)**
+
+
+**CDC
+(Debezium)**
+
+
+- Kafka
+
+- Warehouse
+
+- Suchindex
+
+- Cache
+
+**WAL**
+
+
+**Änderungsereignisse**
+
+
+**CDC**
+
+- Änderungen aus dem **Transaktionslog** (WAL) lesen
+- Als Ereignisstrom weiterverteilen
+- Warehouse, Suche, Caches bleiben **nahezu in Echtzeit** synchron
+- Kein Zusatzaufwand in der Anwendung
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**PostgreSQL
+(WAL)**
+
+
+**CDC
+(Debezium)**
+
+
+- Kafka
+
+- Warehouse
+
+- Suchindex
+
+- Cache
+
+**WAL**
+
+
+**Änderungsereignisse**
+
+
+**CDC**
+
+- Änderungen aus dem **Transaktionslog** (WAL) lesen
+- Als Ereignisstrom weiterverteilen
+- Warehouse, Suche, Caches bleiben **nahezu in Echtzeit** synchron
+- Kein Zusatzaufwand in der Anwendung
+:::
+:::
+
+# Trends und Auswahl
+
+## Datenbanken und KI
+
+| Thema | Beschreibung | Status |
+|---|---|---|
+| Vektorsuche und RAG | Datenbanken als Wissensspeicher für Sprachmodelle | etabliert (Vorlesung 12) |
+| Text-to-SQL | Sprachmodell erzeugt SQL aus Fragen | nützlich mit Prüfung |
+| Autonome Datenbanken | automatisches Tuning, Indexempfehlung | Cloud-Angebote |
+| Lernende Indexe, Optimierer | Modelle schätzen Kardinalitäten | Forschung, erste Systeme |
+| Feature Stores, ML in der DB | Merkmale für Modelle verwalten, Training nahe an den Daten | wachsend |
+
+## Text-to-SQL: Chancen und Risiken
+
+![](/vorlesung/bilder/vl13-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Chance | Risiko | Maßnahme |
+|---|---|---|
+| Analysen ohne SQL-Kenntnisse | falsche, aber plausible Abfragen | Ergebnisse prüfen, Beispielabfragen, Tests |
+| Schnelle Exploration | Zugriff auf zu viele Daten | nur-lesende Rolle, RLS, Views (Vorlesung 7) |
+| Lernhilfe | Performance-Fallen (Cross Join, fehlende Filter) | Limits, Timeouts, EXPLAIN-Prüfung |
+|  | Prompt Injection in Daten | Eingaben und Daten als untrusted behandeln |
+
+**Merke**
+
+
+- Ein Sprachmodell ersetzt das Verständnis des Schemas nicht: Wer nicht beurteilen kann, ob die SQL-Abfrage richtig ist, kann dem Ergebnis nicht trauen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Chance | Risiko | Maßnahme |
+|---|---|---|
+| Analysen ohne SQL-Kenntnisse | falsche, aber plausible Abfragen | Ergebnisse prüfen, Beispielabfragen, Tests |
+| Schnelle Exploration | Zugriff auf zu viele Daten | nur-lesende Rolle, RLS, Views (Vorlesung 7) |
+| Lernhilfe | Performance-Fallen (Cross Join, fehlende Filter) | Limits, Timeouts, EXPLAIN-Prüfung |
+|  | Prompt Injection in Daten | Eingaben und Daten als untrusted behandeln |
+
+**Merke**
+
+
+- Ein Sprachmodell ersetzt das Verständnis des Schemas nicht: Wer nicht beurteilen kann, ob die SQL-Abfrage richtig ist, kann dem Ergebnis nicht trauen.
+:::
+:::
+
+## Weitere Entwicklungen
+
+| Trend | Kernidee |
+|---|---|
+| Serverless und Edge | Datenbank skaliert auf Null, SQLite-Replikate nahe am Nutzer (Turso, Cloudflare D1) |
+| Multi-Modell-Systeme | ein System für relational, Dokument, Graph, Vektor (PostgreSQL-Erweiterungen) |
+| SQL/PGQ und GQL | Graphabfragen als Standard (ISO) |
+| Datenräume und Data Mesh | souveräner Datenaustausch zwischen Organisationen, fachliche Datenprodukte statt zentralem Warehouse |
+| Datenschutz-Technik | Verschlüsselung in Benutzung, Differential Privacy, Föderiertes Lernen |
+| Nachhaltigkeit | Energieverbrauch von Rechenzentren, effiziente Speicherformate |
+
+## Datenbankauswahl: Leitfragen
+
+![](/vorlesung/bilder/vl13-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Frage | Hinweis |
+|---|---|
+| Wie sind die Zugriffsmuster? (Punkt, Bereich, Beziehungen, Aggregation, Ähnlichkeit) | bestimmt das Datenmodell |
+| Welche Konsistenz ist nötig? | ACID vs. Eventual Consistency |
+| Wie groß wird es, wie schnell wächst es? | Skalierung, Sharding |
+| Wie flexibel ist das Schema? | Dokument/JSONB vs. relational |
+| Welche Fähigkeiten hat das Team? | Betriebsaufwand, Know-how |
+| Welche Rechts- und Sicherheitsanforderungen? | Datenschutz, Standort, Rechte |
+
+**Faustregel**
+
+
+- Beginne mit PostgreSQL. Ein weiteres System nur mit klarer Begründung aus Messwerten oder Anforderungen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Frage | Hinweis |
+|---|---|
+| Wie sind die Zugriffsmuster? (Punkt, Bereich, Beziehungen, Aggregation, Ähnlichkeit) | bestimmt das Datenmodell |
+| Welche Konsistenz ist nötig? | ACID vs. Eventual Consistency |
+| Wie groß wird es, wie schnell wächst es? | Skalierung, Sharding |
+| Wie flexibel ist das Schema? | Dokument/JSONB vs. relational |
+| Welche Fähigkeiten hat das Team? | Betriebsaufwand, Know-how |
+| Welche Rechts- und Sicherheitsanforderungen? | Datenschutz, Standort, Rechte |
+
+**Faustregel**
+
+
+- Beginne mit PostgreSQL. Ein weiteres System nur mit klarer Begründung aus Messwerten oder Anforderungen.
+:::
+:::
+
+## Fallstudie: Spiel mit 5 Millionen Spielern
+
+| Anforderung | Lösung |
+|---|---|
+| Konten, Käufe | PostgreSQL (Primary + Replikate), ACID |
+| Spielstände | JSONB oder Redis mit Persistenz, Sharding nach Spieler-ID |
+| Rangliste | Redis Sorted Set |
+| Telemetrie | Kafka → ClickHouse oder TimescaleDB, Retention 90 Tage |
+| Analysen und Reports | Data Warehouse, nächtlicher ELT-Lauf |
+| Empfehlungen, Support-Assistent | pgvector, RAG, Rechte beachten |
+| Globale Verteilung | Regionen mit eigenen Replikaten, EU-Daten in der EU |
+
+## Übung/Diskussion: Architektur entwerfen
+
+![](/vorlesung/bilder/vl13-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- PixelWerk wächst: Zeiterfassung für 400 Mitarbeiter an 3 Standorten, Online-Spiel mit 1 Million Spielern
+- Skizzieren Sie eine Datenarchitektur: Systeme, Datenflüsse, Replikation, Analyse
+- Begründen Sie jede Komponente mit Zugriffsmuster und Konsistenzbedarf
+- Identifizieren Sie mindestens drei Risiken (Konsistenz, Datenschutz, Kosten)
+- Präsentation in 5 Minuten
+
+**Gruppenarbeit**
+
+
+- 20 Minuten Arbeit, 4 Gruppen präsentieren. Diskussion: Welche Systeme sind verzichtbar?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- PixelWerk wächst: Zeiterfassung für 400 Mitarbeiter an 3 Standorten, Online-Spiel mit 1 Million Spielern
+- Skizzieren Sie eine Datenarchitektur: Systeme, Datenflüsse, Replikation, Analyse
+- Begründen Sie jede Komponente mit Zugriffsmuster und Konsistenzbedarf
+- Identifizieren Sie mindestens drei Risiken (Konsistenz, Datenschutz, Kosten)
+- Präsentation in 5 Minuten
+
+**Gruppenarbeit**
+
+
+- 20 Minuten Arbeit, 4 Gruppen präsentieren. Diskussion: Welche Systeme sind verzichtbar?
+:::
+:::
+
+## Quiz: Replikation und Konsistenz
+
+![](/vorlesung/bilder/vl13-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Der Primary ist asynchron mit einem Replikat verbunden und fällt aus. Ein Failover befördert das Replikat. Welche Daten können fehlen, und wie ließe sich das verhindern?
+
+- Fehlen können die letzten bestätigten Transaktionen (Replikationslag)
+- Verhindern: synchrone Replikation (`synchronous_commit`) für kritische Daten
+- Kosten: höhere Commit-Latenz, ggf. Blockade bei Replikatausfall
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Der Primary ist asynchron mit einem Replikat verbunden und fällt aus. Ein Failover befördert das Replikat. Welche Daten können fehlen, und wie ließe sich das verhindern?
+
+- Fehlen können die letzten bestätigten Transaktionen (Replikationslag)
+- Verhindern: synchrone Replikation (`synchronous_commit`) für kritische Daten
+- Kosten: höhere Commit-Latenz, ggf. Blockade bei Replikatausfall
+:::
+:::
+
+## Zusammenfassung
+
+- Replikation sichert Verfügbarkeit, Sharding skaliert; beide haben Konsistenz- und Betriebskosten
+- Verteilte Transaktionen sind teuer: Sagas, Co-Location, Konsens (Raft, Paxos)
+- NewSQL und Cloud-Datenbanken verbinden SQL mit horizontaler Skalierung
+- OLAP: Spaltenorientierung, Data Warehouse, Sternschema, ROLLUP
+- Lakehouse und CDC verbinden Rohdaten, Streaming und Analyse
+- Trends: KI-Anbindung, Serverless, Multi-Modell; Auswahl nach Zugriffsmustern und Anforderungen
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: Zusammenfassung**
+
+- Roter Faden des Moduls
+- Wiederholung der Kernkonzepte und Klausurvorbereitung
+**Literatur**
+
+- Kleppmann: Designing Data-Intensive Applications, Kap. 5, 6, 7, 9, 10, 11
+- Kimball/Ross: The Data Warehouse Toolkit

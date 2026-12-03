@@ -1,0 +1,2310 @@
+## Agenda
+
+- Phasenmodell des Datenbankentwurfs
+- Vom Text zum Modell: Anforderungsanalyse für PixelWerk Studio
+- ER-Modell nach Elmasri/Navathe: Entitäten, Attribute, Beziehungen
+- Kardinalitäten, Partizipation, rekursive und schwache Entitätstypen
+- Erweitertes ER-Modell (EER): Spezialisierung, Generalisierung, Kategorien
+- Abgrenzung zu UML-Klassendiagrammen und anderen Notationen
+
+## Lernziele
+
+![](/vorlesung/bilder/vl02-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- Phasen des Datenbankentwurfs
+- Bausteine und Notation des ER-/EER-Modells
+
+**Verstehen**
+
+
+- Kardinalität und Partizipation unterscheiden
+- Entwurfsalternativen begründen
+
+**Anwenden**
+
+
+- Aus einem Anforderungstext ein ER-Diagramm entwickeln
+- EER-Konstrukte gezielt einsetzen
+
+**Leitfrage**
+
+
+- Wie halten wir fest, welche Daten ein Medienstudio braucht, bevor die erste Tabelle existiert?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- Phasen des Datenbankentwurfs
+- Bausteine und Notation des ER-/EER-Modells
+
+**Verstehen**
+
+
+- Kardinalität und Partizipation unterscheiden
+- Entwurfsalternativen begründen
+
+**Anwenden**
+
+
+- Aus einem Anforderungstext ein ER-Diagramm entwickeln
+- EER-Konstrukte gezielt einsetzen
+
+**Leitfrage**
+
+
+- Wie halten wir fest, welche Daten ein Medienstudio braucht, bevor die erste Tabelle existiert?
+:::
+:::
+
+# Phasenmodell des Datenbankentwurfs
+
+## Phasenmodell des Datenbankentwurfs
+
+![](/vorlesung/bilder/vl02-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Anforderungs-analyse**
+
+- informelle Beschreibung
+
+**2. Konzeptioneller Entwurf**
+
+- ER-/EER-Diagramm
+
+**3. Logischer Entwurf**
+
+- Relationenschema
+
+**4. Datendefinition**
+
+- SQL DDL
+
+**5. Physischer Entwurf**
+
+- Indexe, Partitionen
+
+**6. Implementierung, Wartung**
+
+- Betrieb, Tuning
+
+**Heute**
+
+
+- Phase 2: Konzeptioneller Entwurf. In Vorlesung 3 und 5 folgt die Überführung in Relationen (Phase 3), danach SQL.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Anforderungs-analyse**
+
+- informelle Beschreibung
+
+**2. Konzeptioneller Entwurf**
+
+- ER-/EER-Diagramm
+
+**3. Logischer Entwurf**
+
+- Relationenschema
+
+**4. Datendefinition**
+
+- SQL DDL
+
+**5. Physischer Entwurf**
+
+- Indexe, Partitionen
+
+**6. Implementierung, Wartung**
+
+- Betrieb, Tuning
+
+**Heute**
+
+
+- Phase 2: Konzeptioneller Entwurf. In Vorlesung 3 und 5 folgt die Überführung in Relationen (Phase 3), danach SQL.
+:::
+:::
+
+## Warum erst konzeptionell modellieren?
+
+![](/vorlesung/bilder/vl02-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Unabhängig vom DBMS: dasselbe Modell lässt sich relational, als Dokument oder als Graph umsetzen
+- Verständigung mit der Fachseite: Skizzen statt Tabellen und Fremdschlüssel
+- Frühe Fehler sind billig, späte Strukturänderungen teuer
+- Dokumentation: das ER-Diagramm bleibt Referenz für Jahre
+- Ziel: vollständig, korrekt, minimal (nicht redundant), lesbar
+
+**Praxis**
+
+
+- In Medienprojekten werden Datenmodelle oft „nebenbei“ in Code gegossen. Ein kurzer ER-Entwurf spart später Migrationen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Unabhängig vom DBMS: dasselbe Modell lässt sich relational, als Dokument oder als Graph umsetzen
+- Verständigung mit der Fachseite: Skizzen statt Tabellen und Fremdschlüssel
+- Frühe Fehler sind billig, späte Strukturänderungen teuer
+- Dokumentation: das ER-Diagramm bleibt Referenz für Jahre
+- Ziel: vollständig, korrekt, minimal (nicht redundant), lesbar
+
+**Praxis**
+
+
+- In Medienprojekten werden Datenmodelle oft „nebenbei“ in Code gegossen. Ein kurzer ER-Entwurf spart später Migrationen.
+:::
+:::
+
+## Anforderungsanalyse: PixelWerk Studio (1/2)
+
+- Das Studio ist in **Abteilungen** organisiert. Jede Abteilung hat eine eindeutige Bezeichnung, eine eindeutige Nummer und einen Mitarbeiter, der sie leitet. Das Datum des Leitungsantritts wird festgehalten. Eine Abteilung verfügt über mehrere Standorte.
+- Eine Abteilung kontrolliert mehrere **Projekte** (Spiele, Apps, Filme, Soundlogos). Jedes Projekt hat einen eindeutigen Titel, eine eindeutige Nummer, einen Standort und ein Budget.
+- Jedes Projekt hat **Meilensteine** (Prototyp, Beta, Release) mit Bezeichnung und Fälligkeitsdatum, die innerhalb des Projekts nummeriert sind.
+
+## Anforderungsanalyse: PixelWerk Studio (2/2)
+
+![](/vorlesung/bilder/vl02-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Zu jedem **Mitarbeiter** werden Name, Personalnummer, Adresse, Gehalt, Geschlecht und Geburtsdatum gespeichert.
+- Ein Mitarbeiter gehört zu einer Abteilung, kann aber an mehreren Projekten arbeiten, auch abteilungsübergreifend. Erfasst werden die Wochenstunden je Projekt.
+- Der unmittelbare Vorgesetzte eines Mitarbeiters wird gespeichert.
+- Mitarbeiter haben beliebig viele Kompetenzen (z. B. C#, Blender, FMOD).
+
+**Hinweis**
+
+
+- Der Text ist an das klassische Firmenbeispiel von Elmasri/Navathe angelehnt, spielt aber in der Medienbranche.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Zu jedem **Mitarbeiter** werden Name, Personalnummer, Adresse, Gehalt, Geschlecht und Geburtsdatum gespeichert.
+- Ein Mitarbeiter gehört zu einer Abteilung, kann aber an mehreren Projekten arbeiten, auch abteilungsübergreifend. Erfasst werden die Wochenstunden je Projekt.
+- Der unmittelbare Vorgesetzte eines Mitarbeiters wird gespeichert.
+- Mitarbeiter haben beliebig viele Kompetenzen (z. B. C#, Blender, FMOD).
+
+**Hinweis**
+
+
+- Der Text ist an das klassische Firmenbeispiel von Elmasri/Navathe angelehnt, spielt aber in der Medienbranche.
+:::
+:::
+
+## Textanalyse zur Modellfindung
+
+| Sprachelement | Deutet hin auf | Beispiel im Text |
+|---|---|---|
+| Nomen | Entitätstyp oder Attribut | Abteilung, Projekt, Meilenstein, Gehalt |
+| Adjektiv, Eigenschaft | Attribut | eindeutige Nummer, Geburtsdatum |
+| Verb | Beziehungstyp | leitet, kontrolliert, arbeitet an |
+| „mehrere“, „beliebig viele“ | N-Seite einer Beziehung oder mehrwertiges Attribut | mehrere Standorte, mehrere Projekte |
+| „eindeutig“ | Schlüsselattribut | eindeutige Nummer |
+| „jeder … hat“ | totale Partizipation | jedes Projekt hat einen Standort |
+
+## Typische Probleme in Anforderungstexten
+
+![](/vorlesung/bilder/vl02-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Problem | Beispiel | Folge |
+|---|---|---|
+| Synonyme | Mitarbeiter, Angestellter, Beschäftigter | doppelte Entitätstypen |
+| Homonyme | „Projekt“ als Auftrag und als Spielprojekt in Entwicklung | vermischte Bedeutungen |
+| Implizites Wissen | „Standort“ ist eine Stadt, kein Gebäude | falsche Granularität |
+| Widersprüche | Abteilung A sagt „ein Projekt, ein Leiter“, B sagt „mehrere“ | Strukturkonflikte |
+
+**Methodik**
+
+
+- Konflikte werden beim Zusammenführen der Sichten (Sichtenintegration) aufgelöst, nicht erst in der Implementierung.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Problem | Beispiel | Folge |
+|---|---|---|
+| Synonyme | Mitarbeiter, Angestellter, Beschäftigter | doppelte Entitätstypen |
+| Homonyme | „Projekt“ als Auftrag und als Spielprojekt in Entwicklung | vermischte Bedeutungen |
+| Implizites Wissen | „Standort“ ist eine Stadt, kein Gebäude | falsche Granularität |
+| Widersprüche | Abteilung A sagt „ein Projekt, ein Leiter“, B sagt „mehrere“ | Strukturkonflikte |
+
+**Methodik**
+
+
+- Konflikte werden beim Zusammenführen der Sichten (Sichtenintegration) aufgelöst, nicht erst in der Implementierung.
+:::
+:::
+
+# Das ER-Modell nach Elmasri/Navathe
+
+## Notation im Überblick
+
+![](/vorlesung/bilder/vl02-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+- Entitätstyp
+
+**MEILENSTEIN**
+
+
+- schwacher Entitätstyp
+
+**gehört zu**
+
+
+- Beziehungstyp
+
+**hat**
+
+
+- identifizierende Beziehung
+
+- gehalt
+
+- Attribut
+
+- mnr
+
+- Schlüsselattribut (unterstrichen)
+
+- msnr
+
+- partieller Schlüssel (gestrichelt unterstrichen)
+
+- standort
+
+- mehrwertiges Attribut
+
+- alter
+
+- abgeleitetes Attribut
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- Entitätstyp
+
+**MEILENSTEIN**
+
+
+- schwacher Entitätstyp
+
+**gehört zu**
+
+
+- Beziehungstyp
+
+**hat**
+
+
+- identifizierende Beziehung
+
+- gehalt
+
+- Attribut
+
+- mnr
+
+- Schlüsselattribut (unterstrichen)
+
+- msnr
+
+- partieller Schlüssel (gestrichelt unterstrichen)
+
+- standort
+
+- mehrwertiges Attribut
+
+- alter
+
+- abgeleitetes Attribut
+:::
+:::
+
+## Entitäten und Entitätstypen
+
+![](/vorlesung/bilder/vl02-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+- mnr 3: Clara Wolf
+
+- mnr 2: Ben Krause
+
+- mnr 8: Hannes Vogel
+
+**Begriffe**
+
+- **Entität**: ein konkretes Ding der Miniwelt (Clara Wolf)
+- **Entitätstyp**: Klasse gleichartiger Entitäten (MITARBEITER)
+- **Entitätsmenge**: alle aktuellen Entitäten eines Typs
+- Entitätstypen werden als **Rechteck** mit Namen gezeichnet
+- Namen im Singular und in Großbuchstaben
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- mnr 3: Clara Wolf
+
+- mnr 2: Ben Krause
+
+- mnr 8: Hannes Vogel
+
+**Begriffe**
+
+- **Entität**: ein konkretes Ding der Miniwelt (Clara Wolf)
+- **Entitätstyp**: Klasse gleichartiger Entitäten (MITARBEITER)
+- **Entitätsmenge**: alle aktuellen Entitäten eines Typs
+- Entitätstypen werden als **Rechteck** mit Namen gezeichnet
+- Namen im Singular und in Großbuchstaben
+:::
+:::
+
+## Attribute eines Entitätstyps
+
+![](/vorlesung/bilder/vl02-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+- mnr
+
+- geschlecht
+
+- gehalt
+
+- gebdatum
+
+- Name
+
+- vname
+
+- nname
+
+- alter
+
+- kompetenzen
+
+- Adresse
+
+**Attributarten**
+
+- einfach: `gehalt`
+- zusammengesetzt: `Name`
+- mehrwertig: `kompetenzen`
+- abgeleitet: `alter`
+- Schlüssel: `mnr`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- mnr
+
+- geschlecht
+
+- gehalt
+
+- gebdatum
+
+- Name
+
+- vname
+
+- nname
+
+- alter
+
+- kompetenzen
+
+- Adresse
+
+**Attributarten**
+
+- einfach: `gehalt`
+- zusammengesetzt: `Name`
+- mehrwertig: `kompetenzen`
+- abgeleitet: `alter`
+- Schlüssel: `mnr`
+:::
+:::
+
+## Zusammengesetzte Attribute
+
+![](/vorlesung/bilder/vl02-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+- Adresse
+
+- strasse
+
+- plz
+
+- ort
+
+**Zusammengesetzt**
+
+- besteht aus Teilattributen mit eigener Bedeutung
+- Teile verzweigen als Baum
+- Entscheidung: **Wird der Teil einzeln gebraucht?**
+- Ja: Teilattribute modellieren (PLZ-Suche)
+- Nein: ein atomares Attribut genügt
+
+**Beispiel**
+
+
+- Für Lieferungen reicht „Adresse“, für Auswertungen nach Region braucht man `plz` und `ort` einzeln.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- Adresse
+
+- strasse
+
+- plz
+
+- ort
+
+**Zusammengesetzt**
+
+- besteht aus Teilattributen mit eigener Bedeutung
+- Teile verzweigen als Baum
+- Entscheidung: **Wird der Teil einzeln gebraucht?**
+- Ja: Teilattribute modellieren (PLZ-Suche)
+- Nein: ein atomares Attribut genügt
+
+**Beispiel**
+
+
+- Für Lieferungen reicht „Adresse“, für Auswertungen nach Region braucht man `plz` und `ort` einzeln.
+:::
+:::
+
+## Mehrwertige Attribute
+
+![](/vorlesung/bilder/vl02-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**ABTEILUNG**
+
+
+- standorte
+
+- abtnr
+
+**Ausprägung (Ausschnitt)**
+
+
+| aname | standort |
+|---|---|
+| Entwicklung | Berlin |
+| Entwicklung | Osnabrück |
+| Produktion | Köln |
+| Produktion | Osnabrück |
+
+**Merke**
+
+
+- Doppelte Ellipse: mehrere Werte je Entität. Später wird daraus meist eine eigene Tabelle (Vorlesung 3 und 5).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+- standorte
+
+- abtnr
+
+**Ausprägung (Ausschnitt)**
+
+
+| aname | standort |
+|---|---|
+| Entwicklung | Berlin |
+| Entwicklung | Osnabrück |
+| Produktion | Köln |
+| Produktion | Osnabrück |
+
+**Merke**
+
+
+- Doppelte Ellipse: mehrere Werte je Entität. Später wird daraus meist eine eigene Tabelle (Vorlesung 3 und 5).
+:::
+:::
+
+## Abgeleitete Attribute
+
+![](/vorlesung/bilder/vl02-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+- gebdatum
+
+- alter
+
+**Abgeleitet (gestrichelte Ellipse)**
+
+- Wert aus anderen Attributen berechenbar
+- `alter` aus `gebdatum` und dem heutigen Datum
+- speichern wäre redundant und veraltet täglich
+- Weitere Beispiele: Anzahl Mitarbeiter je Abteilung, Gesamtstunden je Projekt
+- In SQL: Views oder berechnete Spalten
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- gebdatum
+
+- alter
+
+**Abgeleitet (gestrichelte Ellipse)**
+
+- Wert aus anderen Attributen berechenbar
+- `alter` aus `gebdatum` und dem heutigen Datum
+- speichern wäre redundant und veraltet täglich
+- Weitere Beispiele: Anzahl Mitarbeiter je Abteilung, Gesamtstunden je Projekt
+- In SQL: Views oder berechnete Spalten
+:::
+:::
+
+## Schlüsselattribute
+
+![](/vorlesung/bilder/vl02-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Begriff | Bedeutung | Beispiel PixelWerk |
+|---|---|---|
+| Superschlüssel | Attributmenge, die Entitäten eindeutig identifiziert | {mnr}, {mnr, nname} |
+| Schlüsselkandidat | minimaler Superschlüssel | {mnr}; {abtnr}; {aname} bei ABTEILUNG |
+| Primärschlüssel | ein gewählter Schlüsselkandidat | mnr, abtnr, pnr (unterstrichen) |
+| Zusammengesetzter Schlüssel | mehrere Attribute gemeinsam | {pnr, msnr} bei MEILENSTEIN |
+| Künstlicher Schlüssel | Nummer ohne Fachbedeutung | mnr statt „Vorname + Nachname“ |
+
+**Faustregel**
+
+
+- Namen, E-Mail-Adressen und Titel ändern sich. Stabile künstliche Schlüssel sind für Beziehungen zuverlässiger.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Begriff | Bedeutung | Beispiel PixelWerk |
+|---|---|---|
+| Superschlüssel | Attributmenge, die Entitäten eindeutig identifiziert | {mnr}, {mnr, nname} |
+| Schlüsselkandidat | minimaler Superschlüssel | {mnr}; {abtnr}; {aname} bei ABTEILUNG |
+| Primärschlüssel | ein gewählter Schlüsselkandidat | mnr, abtnr, pnr (unterstrichen) |
+| Zusammengesetzter Schlüssel | mehrere Attribute gemeinsam | {pnr, msnr} bei MEILENSTEIN |
+| Künstlicher Schlüssel | Nummer ohne Fachbedeutung | mnr statt „Vorname + Nachname“ |
+
+**Faustregel**
+
+
+- Namen, E-Mail-Adressen und Titel ändern sich. Stabile künstliche Schlüssel sind für Beziehungen zuverlässiger.
+:::
+:::
+
+## Wertebereiche und NULL
+
+![](/vorlesung/bilder/vl02-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Attribut | Wertebereich (Domäne) | Hinweis |
+|---|---|---|
+| mnr | positive ganze Zahl | Schlüssel, nie NULL |
+| geschlecht | {W, M, D} | feste Wertemenge |
+| gehalt | Dezimalzahl ≥ 0 | Einheit: Euro pro Jahr |
+| gebdatum | Datum | plausibler Bereich |
+| homeoffice | {ja, nein} | NULL = unbekannt, nicht „nein“ |
+
+**NULL**
+
+
+- NULL bedeutet „kein Wert“: unbekannt, nicht anwendbar oder noch nicht vorhanden. Die Bedeutung muss in der Modellierung klar sein.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Attribut | Wertebereich (Domäne) | Hinweis |
+|---|---|---|
+| mnr | positive ganze Zahl | Schlüssel, nie NULL |
+| geschlecht | {W, M, D} | feste Wertemenge |
+| gehalt | Dezimalzahl ≥ 0 | Einheit: Euro pro Jahr |
+| gebdatum | Datum | plausibler Bereich |
+| homeoffice | {ja, nein} | NULL = unbekannt, nicht „nein“ |
+
+**NULL**
+
+
+- NULL bedeutet „kein Wert“: unbekannt, nicht anwendbar oder noch nicht vorhanden. Die Bedeutung muss in der Modellierung klar sein.
+:::
+:::
+
+# Beziehungen
+
+## Beziehungstypen
+
+![](/vorlesung/bilder/vl02-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**ABTEILUNG**
+
+
+**gehört zu**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Grafik
+
+- Audio
+
+- Ben Krause
+
+- Eva Lang
+
+- Gina Roth
+
+**1**
+
+
+**N**
+
+
+**Beziehungstyp**
+
+- Raute, verbindet Entitätstypen
+- Name als Verb: „gehört zu“
+- **Beziehung**: konkretes Paar, z. B. (Entwicklung, Ben Krause)
+- Lesbar in beide Richtungen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**gehört zu**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Grafik
+
+- Audio
+
+- Ben Krause
+
+- Eva Lang
+
+- Gina Roth
+
+**1**
+
+
+**N**
+
+
+**Beziehungstyp**
+
+- Raute, verbindet Entitätstypen
+- Name als Verb: „gehört zu“
+- **Beziehung**: konkretes Paar, z. B. (Entwicklung, Ben Krause)
+- Lesbar in beide Richtungen
+:::
+:::
+
+## Kardinalitätsverhältnis 1:1
+
+![](/vorlesung/bilder/vl02-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**ABTEILUNG**
+
+
+**leitet**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Grafik
+
+- Marketing
+
+- Clara Wolf
+
+- Eva Lang
+
+- Ben Krause
+
+**1**
+
+
+**1**
+
+
+**1:1**
+
+- Jede Abteilung hat höchstens einen Leiter
+- Jeder Mitarbeiter leitet höchstens eine Abteilung
+- Marketing hat aktuell keinen Leiter: **partiell**
+- Ben leitet nichts: **partiell**
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**leitet**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Grafik
+
+- Marketing
+
+- Clara Wolf
+
+- Eva Lang
+
+- Ben Krause
+
+**1**
+
+
+**1**
+
+
+**1:1**
+
+- Jede Abteilung hat höchstens einen Leiter
+- Jeder Mitarbeiter leitet höchstens eine Abteilung
+- Marketing hat aktuell keinen Leiter: **partiell**
+- Ben leitet nichts: **partiell**
+:::
+:::
+
+## Kardinalitätsverhältnis 1:N
+
+![](/vorlesung/bilder/vl02-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**ABTEILUNG**
+
+
+**gehört zu**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Grafik
+
+- Ben Krause
+
+- Clara Wolf
+
+- Hannes Vogel
+
+- Eva Lang
+
+**1**
+
+
+**N**
+
+
+**1:N**
+
+- Eine Abteilung hat viele Mitarbeiter
+- Ein Mitarbeiter gehört zu höchstens einer Abteilung
+- Die „viele“-Seite trägt später den Fremdschlüssel
+- Typischste Beziehung im Modell
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**gehört zu**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Grafik
+
+- Ben Krause
+
+- Clara Wolf
+
+- Hannes Vogel
+
+- Eva Lang
+
+**1**
+
+
+**N**
+
+
+**1:N**
+
+- Eine Abteilung hat viele Mitarbeiter
+- Ein Mitarbeiter gehört zu höchstens einer Abteilung
+- Die „viele“-Seite trägt später den Fremdschlüssel
+- Typischste Beziehung im Modell
+:::
+:::
+
+## Kardinalitätsverhältnis N:M
+
+![](/vorlesung/bilder/vl02-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+**arbeitet an**
+
+
+**PROJEKT**
+
+
+- Ben Krause
+
+- Clara Wolf
+
+- Eva Lang
+
+- Dungeon Dash
+
+- AR-Museum
+
+- Imagefilm
+
+**M**
+
+
+**N**
+
+
+**N:M**
+
+- Ein Mitarbeiter arbeitet an mehreren Projekten
+- Ein Projekt hat mehrere Mitarbeiter
+- Relational nur über eine **eigene Tabelle** abbildbar
+- Typisch mit Beziehungsattribut (Stunden)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**arbeitet an**
+
+
+**PROJEKT**
+
+
+- Ben Krause
+
+- Clara Wolf
+
+- Eva Lang
+
+- Dungeon Dash
+
+- AR-Museum
+
+- Imagefilm
+
+**M**
+
+
+**N**
+
+
+**N:M**
+
+- Ein Mitarbeiter arbeitet an mehreren Projekten
+- Ein Projekt hat mehrere Mitarbeiter
+- Relational nur über eine **eigene Tabelle** abbildbar
+- Typisch mit Beziehungsattribut (Stunden)
+:::
+:::
+
+## Attribute an Beziehungen
+
+![](/vorlesung/bilder/vl02-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+**arbeitet an**
+
+
+**PROJEKT**
+
+
+- stunden
+
+**M**
+
+
+**N**
+
+
+**Warum an der Beziehung?**
+
+- Stunden gehören weder dem Mitarbeiter noch dem Projekt allein
+- Sie beschreiben das **Paar** (Ben, Dungeon Dash)
+- Gleiches gilt für `seit` bei LEITET
+
+**Ausprägung**
+
+
+- Ben arbeitet 20 Std. an Dungeon Dash und 15 Std. am AR-Museumsführer. Bei einer 1:N-Beziehung kann das Attribut auf die N-Seite wandern.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**arbeitet an**
+
+
+**PROJEKT**
+
+
+- stunden
+
+**M**
+
+
+**N**
+
+
+**Warum an der Beziehung?**
+
+- Stunden gehören weder dem Mitarbeiter noch dem Projekt allein
+- Sie beschreiben das **Paar** (Ben, Dungeon Dash)
+- Gleiches gilt für `seit` bei LEITET
+
+**Ausprägung**
+
+
+- Ben arbeitet 20 Std. an Dungeon Dash und 15 Std. am AR-Museumsführer. Bei einer 1:N-Beziehung kann das Attribut auf die N-Seite wandern.
+:::
+:::
+
+## Partizipation: total und partiell
+
+![](/vorlesung/bilder/vl02-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**ABTEILUNG**
+
+
+**gehört zu**
+
+
+**MITARBEITER**
+
+
+**1**
+
+
+**N**
+
+
+**Doppelte Linie = total**
+
+- **total**: jede Entität nimmt teil (Existenzabhängigkeit)
+- **partiell**: Teilnahme optional (einfache Linie)
+**Beispiel**
+
+- Jeder Mitarbeiter gehört zu einer Abteilung: total
+- Nicht jede Abteilung hat Mitarbeiter: partiell
+
+**Achtung bei den Daten**
+
+
+- Mitarbeiter 10 (Jonas Berg) hat noch keine Abteilung: Die Modellierung „total“ wäre für ihn verletzt. Fachliche Regeln klären!
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**gehört zu**
+
+
+**MITARBEITER**
+
+
+**1**
+
+
+**N**
+
+
+**Doppelte Linie = total**
+
+- **total**: jede Entität nimmt teil (Existenzabhängigkeit)
+- **partiell**: Teilnahme optional (einfache Linie)
+**Beispiel**
+
+- Jeder Mitarbeiter gehört zu einer Abteilung: total
+- Nicht jede Abteilung hat Mitarbeiter: partiell
+
+**Achtung bei den Daten**
+
+
+- Mitarbeiter 10 (Jonas Berg) hat noch keine Abteilung: Die Modellierung „total“ wäre für ihn verletzt. Fachliche Regeln klären!
+:::
+:::
+
+## Alternative: (min,max)-Notation
+
+![](/vorlesung/bilder/vl02-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Kardinalitätsverhältnis | Partizipation | (min,max) an MITARBEITER | (min,max) an ABTEILUNG |
+|---|---|---|---|
+| ABTEILUNG 1 : N MITARBEITER | MITARBEITER total, ABTEILUNG partiell | (1,1) | (0,N) |
+| ABTEILUNG 1 : 1 MITARBEITER (leitet) | beide partiell | (0,1) | (0,1) |
+| MITARBEITER M : N PROJEKT | MITARBEITER total, PROJEKT partiell | (1,N) | (0,N) an PROJEKT |
+
+**Lesen**
+
+
+- (min,max) an einem Entitätstyp: Wie oft kommt eine Entität dieses Typs mindestens und höchstens in der Beziehung vor? Der Ansatz ist feiner als 1:N und wird in UML ähnlich genutzt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Kardinalitätsverhältnis | Partizipation | (min,max) an MITARBEITER | (min,max) an ABTEILUNG |
+|---|---|---|---|
+| ABTEILUNG 1 : N MITARBEITER | MITARBEITER total, ABTEILUNG partiell | (1,1) | (0,N) |
+| ABTEILUNG 1 : 1 MITARBEITER (leitet) | beide partiell | (0,1) | (0,1) |
+| MITARBEITER M : N PROJEKT | MITARBEITER total, PROJEKT partiell | (1,N) | (0,N) an PROJEKT |
+
+**Lesen**
+
+
+- (min,max) an einem Entitätstyp: Wie oft kommt eine Entität dieses Typs mindestens und höchstens in der Beziehung vor? Der Ansatz ist feiner als 1:N und wird in UML ähnlich genutzt.
+:::
+:::
+
+## Rekursive Beziehung: Aufsicht
+
+![](/vorlesung/bilder/vl02-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+**Aufsicht**
+
+
+**Untergebener**
+
+
+**N**
+
+
+**Vorgesetzter**
+
+
+**1**
+
+
+**Ausprägung**
+
+
+| untergebener | vorgesetzter |
+|---|---|
+| Ben | Clara |
+| David | Eva |
+| Hannes | Clara |
+| Ida | Eva |
+
+**Rollen**
+
+
+- Derselbe Entitätstyp nimmt zwei **Rollen** ein. Rollennamen an den Linien machen die Richtung eindeutig: Anna (Geschäftsführung) hat keinen Vorgesetzten.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**Aufsicht**
+
+
+**Untergebener**
+
+
+**N**
+
+
+**Vorgesetzter**
+
+
+**1**
+
+
+**Ausprägung**
+
+
+| untergebener | vorgesetzter |
+|---|---|
+| Ben | Clara |
+| David | Eva |
+| Hannes | Clara |
+| Ida | Eva |
+
+**Rollen**
+
+
+- Derselbe Entitätstyp nimmt zwei **Rollen** ein. Rollennamen an den Linien machen die Richtung eindeutig: Anna (Geschäftsführung) hat keinen Vorgesetzten.
+:::
+:::
+
+## Ternäre Beziehung
+
+![](/vorlesung/bilder/vl02-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+**PROJEKT**
+
+
+**setzt ein**
+
+
+**KOMPETENZ**
+
+
+**M**
+
+
+**N**
+
+
+**K**
+
+
+**Grad einer Beziehung**
+
+- binär: zwei Entitätstypen (Regelfall)
+- ternär: drei, z. B. „Wer setzt welche Kompetenz in welchem Projekt ein?“
+- Eine ternäre Beziehung ist **nicht** immer in drei binäre zerlegbar, ohne Semantik zu verlieren
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**PROJEKT**
+
+
+**setzt ein**
+
+
+**KOMPETENZ**
+
+
+**M**
+
+
+**N**
+
+
+**K**
+
+
+**Grad einer Beziehung**
+
+- binär: zwei Entitätstypen (Regelfall)
+- ternär: drei, z. B. „Wer setzt welche Kompetenz in welchem Projekt ein?“
+- Eine ternäre Beziehung ist **nicht** immer in drei binäre zerlegbar, ohne Semantik zu verlieren
+:::
+:::
+
+# Schwache Entitätstypen
+
+## Schwacher Entitätstyp: MEILENSTEIN
+
+![](/vorlesung/bilder/vl02-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**PROJEKT**
+
+
+**hat**
+
+
+**MEILENSTEIN**
+
+
+- pnr
+
+- msnr
+
+- bezeichnung
+
+- faellig
+
+**1**
+
+
+**N**
+
+
+**Merkmale**
+
+- hat **keinen eigenen Schlüssel**
+- identifiziert über den Besitzer (PROJEKT) und einen **partiellen Schlüssel** `msnr`
+- Existenzabhängig: Projekt weg, Meilensteine weg
+- Doppeltes Rechteck, doppelte Raute, totale Teilnahme
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**PROJEKT**
+
+
+**hat**
+
+
+**MEILENSTEIN**
+
+
+- pnr
+
+- msnr
+
+- bezeichnung
+
+- faellig
+
+**1**
+
+
+**N**
+
+
+**Merkmale**
+
+- hat **keinen eigenen Schlüssel**
+- identifiziert über den Besitzer (PROJEKT) und einen **partiellen Schlüssel** `msnr`
+- Existenzabhängig: Projekt weg, Meilensteine weg
+- Doppeltes Rechteck, doppelte Raute, totale Teilnahme
+:::
+:::
+
+## Schwacher Entitätstyp: Ausprägung
+
+![](/vorlesung/bilder/vl02-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| pnr | msnr | bezeichnung | faellig |
+|---|---|---|---|
+| 1 | 1 | Prototyp | 2026-03-01 |
+| 1 | 2 | Beta | 2026-06-15 |
+| 1 | 3 | Release | 2026-09-01 |
+| 2 | 1 | Konzept | 2026-02-10 |
+| 3 | 1 | Rohschnitt | 2026-04-01 |
+
+**Identifikation**
+
+
+- Der Meilenstein „Beta“ ist erst durch das Paar (pnr = 1, msnr = 2) eindeutig, denn „msnr = 1“ gibt es in jedem Projekt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| pnr | msnr | bezeichnung | faellig |
+|---|---|---|---|
+| 1 | 1 | Prototyp | 2026-03-01 |
+| 1 | 2 | Beta | 2026-06-15 |
+| 1 | 3 | Release | 2026-09-01 |
+| 2 | 1 | Konzept | 2026-02-10 |
+| 3 | 1 | Rohschnitt | 2026-04-01 |
+
+**Identifikation**
+
+
+- Der Meilenstein „Beta“ ist erst durch das Paar (pnr = 1, msnr = 2) eindeutig, denn „msnr = 1“ gibt es in jedem Projekt.
+:::
+:::
+
+## Das ER-Diagramm von PixelWerk (Strukturen)
+
+![](/vorlesung/bilder/vl02-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**ABTEILUNG**
+
+
+**PROJEKT**
+
+
+**MITARBEITER**
+
+
+**MEILENSTEIN**
+
+
+**kontrolliert**
+
+
+**gehört zu**
+
+
+**leitet**
+
+
+**arbeitet an**
+
+
+**hat**
+
+
+**Aufsicht**
+
+
+- abtnr
+
+- pnr
+
+- mnr
+
+- msnr
+
+- stunden
+
+- seit
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**1**
+
+
+**M**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**PROJEKT**
+
+
+**MITARBEITER**
+
+
+**MEILENSTEIN**
+
+
+**kontrolliert**
+
+
+**gehört zu**
+
+
+**leitet**
+
+
+**arbeitet an**
+
+
+**hat**
+
+
+**Aufsicht**
+
+
+- abtnr
+
+- pnr
+
+- mnr
+
+- msnr
+
+- stunden
+
+- seit
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**1**
+
+
+**M**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+:::
+:::
+
+## Lesen eines ER-Diagramms: fünf Fragen
+
+![](/vorlesung/bilder/vl02-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Entitätstypen**
+
+
+- Welche Dinge sind relevant, und wie werden sie identifiziert?
+
+**2. Beziehungen**
+
+
+- Welche Verben verbinden sie, wie heißen die Rollen?
+
+**3. Kardinalität**
+
+
+- Wie viele auf jeder Seite: 1, N oder M?
+
+**4. Partizipation**
+
+
+- Muss jede Entität teilnehmen (Doppellinie)?
+
+**5. Attribute**
+
+
+- Welche sind einfach, mehrwertig, abgeleitet, Beziehungsattribute?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Entitätstypen**
+
+
+- Welche Dinge sind relevant, und wie werden sie identifiziert?
+
+**2. Beziehungen**
+
+
+- Welche Verben verbinden sie, wie heißen die Rollen?
+
+**3. Kardinalität**
+
+
+- Wie viele auf jeder Seite: 1, N oder M?
+
+**4. Partizipation**
+
+
+- Muss jede Entität teilnehmen (Doppellinie)?
+
+**5. Attribute**
+
+
+- Welche sind einfach, mehrwertig, abgeleitet, Beziehungsattribute?
+:::
+:::
+
+## Entwurfsentscheidung: Attribut, Entität oder Beziehung?
+
+| Frage | Variante A | Variante B | Entscheidungshilfe |
+|---|---|---|---|
+| Standort einer Abteilung | mehrwertiges Attribut | eigener Entitätstyp STANDORT | B, sobald der Standort selbst Attribute oder Beziehungen hat |
+| Leitet | Attribut leiter bei ABTEILUNG | Beziehung LEITET | B im ER-Modell: Beziehungen sind keine Fremdschlüssel |
+| Kompetenz | mehrwertiges Attribut | Entität KOMPETENZ + Beziehung | B, wenn man „wer kann Blender?“ abfragen will |
+
+## Typische Modellierungsfehler
+
+![](/vorlesung/bilder/vl02-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Fremdschlüssel im ER-Modell**
+
+
+- Beziehungen werden als Linien modelliert, nicht als Attribute `abt_id`.
+
+**Redundante Beziehungen**
+
+
+- Zyklen prüfen: Ist eine Beziehung aus anderen herleitbar (z. B. „Mitarbeiter–Abteilung über Projekt“)?
+
+**Verwechslung Kardinalität**
+
+
+- „1“ steht an der Seite des Objekts, nicht der Beziehung: mehrfach gegenprüfen!
+
+**Alles Entität**
+
+
+- Zu feine Granularität: Hausnummer als eigene Entität ist übertrieben.
+
+**Attribute vergessen**
+
+
+- Beziehungsattribute (stunden) und Rollen fehlen.
+
+**Falscher Schlüssel**
+
+
+- Name als Primärschlüssel: Namen sind nicht eindeutig.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Fremdschlüssel im ER-Modell**
+
+
+- Beziehungen werden als Linien modelliert, nicht als Attribute `abt_id`.
+
+**Redundante Beziehungen**
+
+
+- Zyklen prüfen: Ist eine Beziehung aus anderen herleitbar (z. B. „Mitarbeiter–Abteilung über Projekt“)?
+
+**Verwechslung Kardinalität**
+
+
+- „1“ steht an der Seite des Objekts, nicht der Beziehung: mehrfach gegenprüfen!
+
+**Alles Entität**
+
+
+- Zu feine Granularität: Hausnummer als eigene Entität ist übertrieben.
+
+**Attribute vergessen**
+
+
+- Beziehungsattribute (stunden) und Rollen fehlen.
+
+**Falscher Schlüssel**
+
+
+- Name als Primärschlüssel: Namen sind nicht eindeutig.
+:::
+:::
+
+# Erweitertes ER-Modell (EER)
+
+## Motivation für das EER-Modell
+
+- Das ER-Modell kennt nur gleichrangige Entitätstypen
+- Reale Welt: **Untergruppen** mit eigenen Attributen und Beziehungen
+- PixelWerk: Mitarbeiter sind Entwickler, Grafiker oder Sounddesigner, jeweils mit speziellen Eigenschaften
+- EER ergänzt: **Spezialisierung, Generalisierung, Vererbung, Kategorien**
+- Ziel: weniger NULL-Werte, präzisere Beziehungen, objektorientierter Entwurf
+
+## Spezialisierung: Notation
+
+![](/vorlesung/bilder/vl02-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**MITARBEITER**
+
+
+**o**
+
+
+**ENTWICKLER**
+
+
+**GRAFIKER**
+
+
+**SOUNDDESIGNER**
+
+
+- sprachen
+
+- werkzeuge
+
+- daw
+
+- mnr
+
+**⊂**
+
+
+**⊂**
+
+
+**⊂**
+
+
+**Bestandteile**
+
+- **Superklasse** MITARBEITER
+- **Subklassen** mit lokalen Attributen
+- Kreis mit `o` (overlapping) oder `d` (disjoint)
+- ⊂ zeigt zur Subklasse
+- Doppelte Linie: totale Spezialisierung
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**o**
+
+
+**ENTWICKLER**
+
+
+**GRAFIKER**
+
+
+**SOUNDDESIGNER**
+
+
+- sprachen
+
+- werkzeuge
+
+- daw
+
+- mnr
+
+**⊂**
+
+
+**⊂**
+
+
+**⊂**
+
+
+**Bestandteile**
+
+- **Superklasse** MITARBEITER
+- **Subklassen** mit lokalen Attributen
+- Kreis mit `o` (overlapping) oder `d` (disjoint)
+- ⊂ zeigt zur Subklasse
+- Doppelte Linie: totale Spezialisierung
+:::
+:::
+
+## Disjunkt/überlappend und total/partiell
+
+![](/vorlesung/bilder/vl02-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+|  | disjunkt (d) | überlappend (o) |
+|---|---|---|
+| total (Doppellinie) | jeder Mitarbeiter in genau einer Unterklasse | jeder in mindestens einer |
+| partiell (Einfachlinie) | höchstens in einer | beliebig viele, auch keine |
+| Beispiel PixelWerk | Arbeitsvertrag: Festangestellter oder Freelancer | Mitarbeiter: Entwickler und/oder Grafiker (Technical Artist) |
+
+**Entscheidung**
+
+
+- Technical Artists arbeiten in Entwicklung und Grafik: Die Spezialisierung ist also **überlappend** und partiell, da Produzenten in keiner Subklasse stehen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | disjunkt (d) | überlappend (o) |
+|---|---|---|
+| total (Doppellinie) | jeder Mitarbeiter in genau einer Unterklasse | jeder in mindestens einer |
+| partiell (Einfachlinie) | höchstens in einer | beliebig viele, auch keine |
+| Beispiel PixelWerk | Arbeitsvertrag: Festangestellter oder Freelancer | Mitarbeiter: Entwickler und/oder Grafiker (Technical Artist) |
+
+**Entscheidung**
+
+
+- Technical Artists arbeiten in Entwicklung und Grafik: Die Spezialisierung ist also **überlappend** und partiell, da Produzenten in keiner Subklasse stehen.
+:::
+:::
+
+## Vererbung
+
+![](/vorlesung/bilder/vl02-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Subklassen erben **alle Attribute und Beziehungen** der Superklasse
+- Jede Subklassenentität ist zugleich Entität der Superklasse (IS-A-Beziehung)
+- Subklassen können eigene Attribute haben: ENTWICKLER `sprachen`
+- Subklassen können an eigenen Beziehungen teilnehmen: GRAFIKER \_nutzt\_ SOFTWARE
+- Mehrfachvererbung (Technical Artist) ist im EER-Modell möglich
+
+**Beispiel**
+
+
+- Ein Entwickler hat `mnr`, `gehalt`, `abt` (geerbt) und zusätzlich `sprachen`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Subklassen erben **alle Attribute und Beziehungen** der Superklasse
+- Jede Subklassenentität ist zugleich Entität der Superklasse (IS-A-Beziehung)
+- Subklassen können eigene Attribute haben: ENTWICKLER `sprachen`
+- Subklassen können an eigenen Beziehungen teilnehmen: GRAFIKER \_nutzt\_ SOFTWARE
+- Mehrfachvererbung (Technical Artist) ist im EER-Modell möglich
+
+**Beispiel**
+
+
+- Ein Entwickler hat `mnr`, `gehalt`, `abt` (geerbt) und zusätzlich `sprachen`.
+:::
+:::
+
+## Spezialisierung und Generalisierung
+
+![](/vorlesung/bilder/vl02-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+|  | Spezialisierung (top-down) | Generalisierung (bottom-up) |
+|---|---|---|
+| Ausgangspunkt | ein Entitätstyp mit Untergruppen | mehrere ähnliche Entitätstypen |
+| Vorgehen | Subklassen definieren | gemeinsame Attribute zur Superklasse zusammenführen |
+| Beispiel | MITARBEITER → ENTWICKLER, GRAFIKER | SPIEL und FILM → PROJEKT |
+
+**Merke**
+
+
+- Beide Wege führen zum selben Schema; der Unterschied ist die Denkrichtung beim Entwurf.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | Spezialisierung (top-down) | Generalisierung (bottom-up) |
+|---|---|---|
+| Ausgangspunkt | ein Entitätstyp mit Untergruppen | mehrere ähnliche Entitätstypen |
+| Vorgehen | Subklassen definieren | gemeinsame Attribute zur Superklasse zusammenführen |
+| Beispiel | MITARBEITER → ENTWICKLER, GRAFIKER | SPIEL und FILM → PROJEKT |
+
+**Merke**
+
+
+- Beide Wege führen zum selben Schema; der Unterschied ist die Denkrichtung beim Entwurf.
+:::
+:::
+
+## Attributbasierte Spezialisierung
+
+![](/vorlesung/bilder/vl02-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**PROJEKT**
+
+
+**d**
+
+
+**SPIEL**
+
+
+**FILM**
+
+
+**SOUNDPROJEKT**
+
+
+- typ
+
+**⊂**
+
+
+**⊂**
+
+
+**⊂**
+
+
+**Definierendes Attribut**
+
+- Zugehörigkeit steht im Attribut `typ`
+- `typ = "spiel"` → SPIEL
+- disjunkt und total
+- Alternative: **benutzerdefiniert**, wenn keine Regel das Attribut festlegt
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**PROJEKT**
+
+
+**d**
+
+
+**SPIEL**
+
+
+**FILM**
+
+
+**SOUNDPROJEKT**
+
+
+- typ
+
+**⊂**
+
+
+**⊂**
+
+
+**⊂**
+
+
+**Definierendes Attribut**
+
+- Zugehörigkeit steht im Attribut `typ`
+- `typ = "spiel"` → SPIEL
+- disjunkt und total
+- Alternative: **benutzerdefiniert**, wenn keine Regel das Attribut festlegt
+:::
+:::
+
+## Kategorie (Union-Typ)
+
+![](/vorlesung/bilder/vl02-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**AUFTRAGGEBER**
+
+
+**U**
+
+
+**KUNDENFIRMA**
+
+
+**BEHÖRDE**
+
+
+**VEREIN**
+
+
+**⊂**
+
+
+**Kategorie**
+
+- Subklasse mit **mehreren Superklassen** unterschiedlicher Typen
+- Jede Entität gehört zu **einer** davon
+- Beispiel: Auftraggeber eines Projekts sind Firmen, Behörden oder Vereine
+- Eigener Schlüssel nötig (`auftraggeber_nr`)
+- Unterschied zu Mehrfachvererbung: Vereinigung statt Schnitt
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**AUFTRAGGEBER**
+
+
+**U**
+
+
+**KUNDENFIRMA**
+
+
+**BEHÖRDE**
+
+
+**VEREIN**
+
+
+**⊂**
+
+
+**Kategorie**
+
+- Subklasse mit **mehreren Superklassen** unterschiedlicher Typen
+- Jede Entität gehört zu **einer** davon
+- Beispiel: Auftraggeber eines Projekts sind Firmen, Behörden oder Vereine
+- Eigener Schlüssel nötig (`auftraggeber_nr`)
+- Unterschied zu Mehrfachvererbung: Vereinigung statt Schnitt
+:::
+:::
+
+## EER und UML-Klassendiagramm im Vergleich
+
+| EER (Elmasri) | UML-Klassendiagramm | Hinweis |
+|---|---|---|
+| Entitätstyp | Klasse | Methoden entfallen im ER-Modell |
+| Attribut | Attribut | ER: grafisch als Ellipse, UML in der Klasse |
+| Beziehung (Raute) | Assoziation (Linie) | Beziehungsattribute: Assoziationsklasse |
+| (min,max) / 1:N | Multiplizität 0..1, 1..\* | ähnlich zur (min,max)-Notation |
+| Spezialisierung | Vererbung | EER: d/o und total/partiell, UML: {disjoint, complete} |
+| Schwacher Entitätstyp | Komposition | existenzabhängiger Teil |
+
+## Weitere Notationen
+
+![](/vorlesung/bilder/vl02-s46.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Notation | Kennzeichen | Verbreitung |
+|---|---|---|
+| Chen / Elmasri | Rechtecke, Rauten, Ellipsen | Lehre, Fachbücher |
+| Krähenfuß | Linien mit Gabel für „viele“, Beziehung als Linie | Datenbankwerkzeuge, Praxis |
+| UML | Klassen, Multiplizitäten | Softwareentwicklung |
+| IDEF1X | Rechtecke mit Identifikation | Behörden, Großprojekte |
+
+**Konsequenz**
+
+
+- Die Kernideen sind gleich. Wer eine Notation sicher beherrscht, liest die anderen schnell.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Notation | Kennzeichen | Verbreitung |
+|---|---|---|
+| Chen / Elmasri | Rechtecke, Rauten, Ellipsen | Lehre, Fachbücher |
+| Krähenfuß | Linien mit Gabel für „viele“, Beziehung als Linie | Datenbankwerkzeuge, Praxis |
+| UML | Klassen, Multiplizitäten | Softwareentwicklung |
+| IDEF1X | Rechtecke mit Identifikation | Behörden, Großprojekte |
+
+**Konsequenz**
+
+
+- Die Kernideen sind gleich. Wer eine Notation sicher beherrscht, liest die anderen schnell.
+:::
+:::
+
+## Qualitätskriterien für das konzeptionelle Schema
+
+- **Vollständigkeit**: alle Anforderungen aus dem Text sind abgebildet
+- **Korrektheit**: Syntax (Notation) und Semantik (Fachlichkeit) stimmen
+- **Minimalität**: keine redundanten Elemente, keine herleitbaren Beziehungen
+- **Lesbarkeit**: überschneidungsarme Anordnung, sprechende Namen
+- **Erweiterbarkeit**: neue Anforderungen führen nicht zu Umbau des Kerns
+- **Normalisierungsnähe**: spätere Redundanzen sind bereits vermieden (Vorlesung 6)
+
+## Quiz: Was gehört in das Modell?
+
+![](/vorlesung/bilder/vl02-s48.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Das Studio will zusätzlich Kunden verwalten: Ein Kunde gibt mehrere Projekte in Auftrag, ein Projekt hat genau einen Kunden. Zu jedem Auftrag gibt es einen Preis.
+
+- Entitätstyp KUNDE, Beziehung `beauftragt`
+- Kardinalität: KUNDE 1 : N PROJEKT
+- Partizipation: PROJEKT total, KUNDE partiell
+- Wohin mit dem Preis? Hängt am Projekt oder an der Beziehung (bei 1:N gleichwertig)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Das Studio will zusätzlich Kunden verwalten: Ein Kunde gibt mehrere Projekte in Auftrag, ein Projekt hat genau einen Kunden. Zu jedem Auftrag gibt es einen Preis.
+
+- Entitätstyp KUNDE, Beziehung `beauftragt`
+- Kardinalität: KUNDE 1 : N PROJEKT
+- Partizipation: PROJEKT total, KUNDE partiell
+- Wohin mit dem Preis? Hängt am Projekt oder an der Beziehung (bei 1:N gleichwertig)
+:::
+:::
+
+## Übung: Medienbibliothek modellieren
+
+![](/vorlesung/bilder/vl02-s49.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Eine Stadtbibliothek verleiht Bücher, DVDs und Spiele
+- Medien haben Titel, Signatur, Anschaffungsdatum; Bücher zusätzlich ISBN, DVDs Laufzeit und FSK
+- Leser haben Ausweisnummer, Adresse, mehrere Telefonnummern
+- Jede Ausleihe hat Datum und Rückgabefrist; ein Exemplar kann nur einmal gleichzeitig ausgeliehen sein
+- **Aufgabe**: Zeichnen Sie ein EER-Diagramm in Elmasri-Notation inklusive Kardinalitäten und Partizipation
+
+**Zeit**
+
+
+- 20 Minuten in Paaren; anschließend Vergleich an der Tafel. Übungsblatt 2 vertieft die Aufgabe.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Eine Stadtbibliothek verleiht Bücher, DVDs und Spiele
+- Medien haben Titel, Signatur, Anschaffungsdatum; Bücher zusätzlich ISBN, DVDs Laufzeit und FSK
+- Leser haben Ausweisnummer, Adresse, mehrere Telefonnummern
+- Jede Ausleihe hat Datum und Rückgabefrist; ein Exemplar kann nur einmal gleichzeitig ausgeliehen sein
+- **Aufgabe**: Zeichnen Sie ein EER-Diagramm in Elmasri-Notation inklusive Kardinalitäten und Partizipation
+
+**Zeit**
+
+
+- 20 Minuten in Paaren; anschließend Vergleich an der Tafel. Übungsblatt 2 vertieft die Aufgabe.
+:::
+:::
+
+## Zusammenfassung
+
+- Der konzeptionelle Entwurf klärt Struktur und Regeln unabhängig vom DBMS
+- ER-Bausteine: Entitätstypen, Attribute (einfach, zusammengesetzt, mehrwertig, abgeleitet), Beziehungen
+- Kardinalität (1:1, 1:N, N:M) und Partizipation (total/partiell) präzisieren Beziehungen
+- Rekursive Beziehungen benötigen Rollen; schwache Entitätstypen hängen an einem Besitzer
+- EER ergänzt Spezialisierung, Generalisierung, Vererbung und Kategorien
+- Notationen unterscheiden sich, die Konzepte nicht
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: Relationales Modell**
+
+- Relationen, Schlüssel, relationale Algebra
+- Überführung ER/EER → Relationen (Regeln 1 bis 7)
+**Übung 2**
+
+- ER/EER-Modellierung eines Fallbeispiels
+**Literatur**
+
+- Elmasri/Navathe: Kap. 3 und 4 (ER, EER)
+- Kleuker: Grundkurs Datenbankentwicklung, Kap. 2

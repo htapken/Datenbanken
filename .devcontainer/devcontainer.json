@@ -1,0 +1,8 @@
+{
+  "name": "Datenbanken 11B0077",
+  "dockerComposeFile": "../compose.yml",
+  "service": "workspace",
+  "workspaceFolder": "/workspace",
+  "customizations": { "vscode": { "extensions": ["quarto.quarto", "ms-ossdata.vscode-postgresql", "mtxr.sqltools"] } },
+  "forwardPorts": [5432, 4200]
+}

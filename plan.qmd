@@ -1,0 +1,25 @@
+---
+title: "Ablaufplan"
+format:
+  html:
+    include-before-body: assets/header-root.html
+---
+
+Der vollständige Plan inkl. Kalenderwochen und Terminen liegt in `plan.csv` (Quelle: Ablaufplan_Datenbanken.xlsx).
+
+| Woche | Vorlesung | Thema | Übungsinhalt |
+|---|---|---|---|
+| 1 | VL 1 | Einführung und Architektur | Setup (Docker, PostgreSQL), erste Abfragen |
+| 2 | VL 2 | Konzeptionelle Modellierung | ER/EER-Modellierung (Equipment-Verleih) |
+| 3 | VL 3 | Relationales Modell | Relationales Schema, SQL DDL, Algebra |
+| 4 | VL 4 | SQL I | SQL-Abfragen mit Selektion und Joins |
+| 5 | VL 5 | SQL II | Fortgeschrittenes SQL (CTE, Window Functions, Views) |
+| 6 | VL 6 | Normalisierung und Datenqualität | Normalisierung, Entwurfskritik, Datenqualität |
+| 7 | VL 7 | Integrität, Rechte und Datenschutz | Trigger, Rechtekonzept, Löschkonzept |
+| 8 | VL 8 | Transaktionen | Isolation, Sperren, Deadlocks (zwei bis drei Sitzungen) |
+| 9 | VL 9 | Indexe und Anfrageoptimierung | Indexe und EXPLAIN: Performance messen |
+| 10 | VL 10 | Datenbankzugriff aus Programmen | Anwendung mit Datenbankanbindung, SQL-Injection |
+| 11 | VL 11 | NoSQL I | Redis, MongoDB, PostgreSQL JSONB |
+| 12 | VL 12 | NoSQL II und KI | Graph (Neo4j), Vektorsuche (pgvector), Technologieentscheidung |
+| 13 | VL 13 | Verteilte Datenbanken, Analytik, Trends | Sternschema, OLAP, Quorum, Backup und WAL, Architektur |
+| 14 | VL 14 | Zusammenfassung | (kein neues Blatt; Abgabe Blatt 13) |

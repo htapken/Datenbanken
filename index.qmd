@@ -1,0 +1,145 @@
+---
+pagetitle: "Datenbanken · HS Osnabrück"
+page-layout: custom
+format:
+  html:
+    theme: none
+    toc: false
+    css: assets/site.css
+---
+
+```{=html}
+<header class="hero"><div class="wrap">
+<div class="top"><a class="logo" href="https://www.hs-osnabrueck.de"><img src="assets/hs-logo.png" alt="Hochschule Osnabrück"></a></div>
+<p class="eyebrow">Modul 11B0077 · Bachelor Informatik</p>
+<h1>Datenbanken</h1>
+<p class="lead">Folien, Lernskripte und Übungen von den ersten Tabellen bis zu Transaktionen, NoSQL und verteilten Systemen – mit durchgängigem Beispiel aus der Medieninformatik (PixelWerk Studio). Prof. Dr. Heiko Tapken, Hochschule Osnabrück.</p>
+<div class="badges"><span>🗄️ PostgreSQL 16</span><span>🎬 Beispiele aus der Medieninformatik</span><span>📄 Folien · Lernskript · PDF/PPTX</span><span>👥 Übungen in Zweiergruppen</span></div>
+<p><a class="btn hero-btn" href="plan.html">📅 Ablaufplan ansehen</a></p>
+</div></header>
+<main class="wrap">
+<section class="grid">
+<article class="card">
+<div class="ch"><div class="ico">🗄️</div><div><div class="kap">Vorlesung 1 · Woche 1</div><h2>Einführung und Architektur</h2></div></div>
+<p>Datenbankbegriffe, DBMS-Architektur, Drei-Ebenen-Modell, Überblick Datenmodelle, ACID/BASE</p>
+<div class="tags"><span>46 Folien</span><span>Übung: Setup (Docker, PostgreSQL), erste Abfragen</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl01.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl01.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl01.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl01.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub01.html">Blatt 1</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🧩</div><div><div class="kap">Vorlesung 2 · Woche 2</div><h2>Konzeptionelle Modellierung</h2></div></div>
+<p>ER/EER-Modell nach Elmasri, Kardinalität, Partizipation, schwache Entitätstypen, Spezialisierung</p>
+<div class="tags"><span>51 Folien</span><span>Übung: ER/EER-Modellierung (Equipment-Verleih)</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl02.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl02.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl02.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl02.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub02.html">Blatt 2</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🔗</div><div><div class="kap">Vorlesung 3 · Woche 3</div><h2>Relationales Modell</h2></div></div>
+<p>Relationen, Schlüssel, Integrität, relationale Algebra, Überführung ER/EER → relational</p>
+<div class="tags"><span>42 Folien</span><span>Übung: Relationales Schema, SQL DDL, Algebra</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl03.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl03.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl03.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl03.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub03.html">Blatt 3</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🔎</div><div><div class="kap">Vorlesung 4 · Woche 4</div><h2>SQL I</h2></div></div>
+<p>DDL, DML, SELECT, NULL, Joins, Mengenoperationen</p>
+<div class="tags"><span>47 Folien</span><span>Übung: SQL-Abfragen mit Selektion und Joins</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl04.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl04.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl04.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl04.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub04.html">Blatt 4</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🧮</div><div><div class="kap">Vorlesung 5 · Woche 5</div><h2>SQL II</h2></div></div>
+<p>Aggregation, Unteranfragen, CTEs, Window Functions, Views</p>
+<div class="tags"><span>49 Folien</span><span>Übung: Fortgeschrittenes SQL (CTE, Window Functions, Views)</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl05.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl05.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl05.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl05.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub05.html">Blatt 5</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🧱</div><div><div class="kap">Vorlesung 6 · Woche 6</div><h2>Normalisierung und Datenqualität</h2></div></div>
+<p>Anomalien, funktionale Abhängigkeiten, 1NF bis BCNF, Denormalisierung, Datenqualität</p>
+<div class="tags"><span>44 Folien</span><span>Übung: Normalisierung, Entwurfskritik, Datenqualität</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl06.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl06.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl06.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl06.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub06.html">Blatt 6</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🛡️</div><div><div class="kap">Vorlesung 7 · Woche 7</div><h2>Integrität, Rechte und Datenschutz</h2></div></div>
+<p>Constraints, Trigger, Prozeduren, Rollen, GRANT, Row-Level-Security, DSGVO</p>
+<div class="tags"><span>44 Folien</span><span>Übung: Trigger, Rechtekonzept, Löschkonzept</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl07.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl07.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl07.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl07.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub07.html">Blatt 7</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🔄</div><div><div class="kap">Vorlesung 8 · Woche 8</div><h2>Transaktionen</h2></div></div>
+<p>ACID, Anomalien, Serialisierbarkeit, Isolationsebenen, Sperren, Deadlocks, MVCC, WAL, Recovery</p>
+<div class="tags"><span>50 Folien</span><span>Übung: Isolation, Sperren, Deadlocks (zwei bis drei Sitzungen)</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl08.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl08.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl08.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl08.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub08.html">Blatt 8</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">⚡</div><div><div class="kap">Vorlesung 9 · Woche 9</div><h2>Indexe und Anfrageoptimierung</h2></div></div>
+<p>B+-Bäume, Indextypen, Join-Verfahren, EXPLAIN, Tuning</p>
+<div class="tags"><span>47 Folien</span><span>Übung: Indexe und EXPLAIN: Performance messen</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl09.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl09.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl09.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl09.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub09.html">Blatt 9</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🔌</div><div><div class="kap">Vorlesung 10 · Woche 10</div><h2>Datenbankzugriff aus Programmen</h2></div></div>
+<p>JDBC, Python, Prepared Statements, SQL-Injection, ORM, Connection Pooling</p>
+<div class="tags"><span>46 Folien</span><span>Übung: Anwendung mit Datenbankanbindung, SQL-Injection</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl10.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl10.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl10.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl10.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub10.html">Blatt 10</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">📦</div><div><div class="kap">Vorlesung 11 · Woche 11</div><h2>NoSQL I</h2></div></div>
+<p>CAP, Konsistenzmodelle, Key-Value (Redis), Dokument (MongoDB), JSONB</p>
+<div class="tags"><span>46 Folien</span><span>Übung: Redis, MongoDB, PostgreSQL JSONB</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl11.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl11.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl11.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl11.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub11.html">Blatt 11</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🕸️</div><div><div class="kap">Vorlesung 12 · Woche 12</div><h2>NoSQL II und KI</h2></div></div>
+<p>Graph (Cypher), Wide-Column, Time-Series, Vektordatenbanken, RAG</p>
+<div class="tags"><span>46 Folien</span><span>Übung: Graph (Neo4j), Vektorsuche (pgvector), Technologieentscheidung</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl12.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl12.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl12.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl12.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub12.html">Blatt 12</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🌐</div><div><div class="kap">Vorlesung 13 · Woche 13</div><h2>Verteilte Datenbanken, Analytik, Trends</h2></div></div>
+<p>Replikation, Sharding, Konsens, NewSQL, OLAP, Data Warehouse, Lakehouse, Trends</p>
+<div class="tags"><span>42 Folien</span><span>Übung: Sternschema, OLAP, Quorum, Backup und WAL, Architektur</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl13.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl13.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl13.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl13.pptx">⬇ PPTX</a></div><div class="lbl">Übung</div><div class="lnk"><a class="btn" href="uebung/ub13.html">Blatt 13</a></div></div>
+</article>
+<article class="card">
+<div class="ch"><div class="ico">🏁</div><div><div class="kap">Vorlesung 14 · Woche 14</div><h2>Zusammenfassung</h2></div></div>
+<p>Wiederholung aller Themen, Spickzettel, Klausurvorbereitung</p>
+<div class="tags"><span>35 Folien</span><span>Übung: (kein neues Blatt; Abgabe Blatt 13)</span></div>
+<div class="links"><div class="lbl">Folien</div><div class="lnk"><a class="btn pri" href="vorlesung/vl14.html">▶ Öffnen</a></div>
+<div class="lbl">Lernskript</div><div class="lnk"><a class="btn" href="skript/vl14.html">Lesen</a></div>
+<div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl14.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl14.pptx">⬇ PPTX</a></div></div>
+</article>
+</section>
+<section class="uebs"><h3>Übungsblätter</h3><p class="uhint">Ausgabe in Woche <em>x</em>, Abgabe in Woche <em>x</em>+1, Gruppen mit zwei Studierenden. Datenbasis: <a href="uebung/daten/pw_schema.sql">pw_schema.sql</a> und <a href="uebung/daten/pw_daten.sql">pw_daten.sql</a>.</p>
+<table><thead><tr><th>Blatt</th><th>Thema</th><th>Ausgabe → Abgabe</th><th></th></tr></thead><tbody><tr><td><strong>Blatt 1</strong></td><td>Setup und erste Abfragen</td><td>Woche 1 → 2</td><td><a class="btn pri" href="uebung/ub01.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung01_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 2</strong></td><td>ER- und EER-Modellierung: Equipment-Verleih</td><td>Woche 2 → 3</td><td><a class="btn pri" href="uebung/ub02.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung02_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 3</strong></td><td>Relationales Modell und SQL-DDL</td><td>Woche 3 → 4</td><td><a class="btn pri" href="uebung/ub03.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung03_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 4</strong></td><td>SQL I: DDL, DML, Selektion und Joins</td><td>Woche 4 → 5</td><td><a class="btn pri" href="uebung/ub04.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung04_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 5</strong></td><td>SQL II: Aggregation, Unteranfragen, CTEs, Window Functions, Views</td><td>Woche 5 → 6</td><td><a class="btn pri" href="uebung/ub05.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung05_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 6</strong></td><td>Normalisierung, Entwurfskritik und Datenqualität</td><td>Woche 6 → 7</td><td><a class="btn pri" href="uebung/ub06.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung06_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 7</strong></td><td>Integrität, Trigger, Rechte und Datenschutz</td><td>Woche 7 → 8</td><td><a class="btn pri" href="uebung/ub07.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung07_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 8</strong></td><td>Transaktionen: Isolation, Sperren und Deadlocks</td><td>Woche 8 → 9</td><td><a class="btn pri" href="uebung/ub08.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung08_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 9</strong></td><td>Indexe und EXPLAIN: Performance messen und verbessern</td><td>Woche 9 → 10</td><td><a class="btn pri" href="uebung/ub09.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung09_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 10</strong></td><td>Anwendung mit Datenbankanbindung und SQL-Injection</td><td>Woche 10 → 11</td><td><a class="btn pri" href="uebung/ub10.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung10_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 11</strong></td><td>NoSQL I: Redis, MongoDB und PostgreSQL JSONB</td><td>Woche 11 → 12</td><td><a class="btn pri" href="uebung/ub11.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung11_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 12</strong></td><td>NoSQL II: Graph (Cypher), Vektorsuche (pgvector) und Technologieentscheidung</td><td>Woche 12 → 13</td><td><a class="btn pri" href="uebung/ub12.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung12_Aufgabenblatt.docx">⬇ DOCX</a></td></tr><tr><td><strong>Blatt 13</strong></td><td>Verteilte Datenbanken, Analytik und Betrieb: Sternschema, OLAP, Quorum, Backup</td><td>Woche 13 → 14</td><td><a class="btn pri" href="uebung/ub13.html">Aufgaben</a><a class="btn" href="uebung/downloads/Uebung13_Aufgabenblatt.docx">⬇ DOCX</a></td></tr></tbody></table></section>
+<section class="howto"><h3>So arbeiten Sie mit den Folien</h3>
+<div class="how"><div><strong>Navigieren</strong><p><kbd>→</kbd> <kbd>Leertaste</kbd> weiter · <kbd>F</kbd> Vollbild · <kbd>O</kbd> Übersicht · <kbd>M</kbd> Menü</p></div>
+<div><strong>📄 Lernskript</strong><p>Alle Folien als eine lange Seite – zum Nachlesen, Durchsuchen (<kbd>Strg</kbd>+<kbd>F</kbd>) und Drucken.</p></div>
+<div><strong>🧪 Übungen</strong><p>Ausgabe in Woche <em>x</em>, Abgabe in Woche <em>x</em>+1, in Gruppen von zwei Studierenden.</p></div></div></section>
+<section class="feedback"><div><h3>✏️ Fehler gefunden? Eine Idee?</h3><p>Hinweise zu Folien und Übungen erscheinen als Issue im GitHub-Repository der Vorlesung. Dafür brauchen Sie ein kostenloses GitHub-Konto – bitte keine persönlichen Daten eintragen.</p></div>
+<div><a class="btn pri" href="https://github.com/htapken/Datenbanken/issues/new/choose">✏️ Hinweis geben</a></div></section>
+</main>
+<footer class="foot"><div class="wrap">© 2026 Prof. Dr. Heiko Tapken, Hochschule Osnabrück · <a href="https://github.com/htapken/Datenbanken">Quellcode auf GitHub</a></div></footer>
+```

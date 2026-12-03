@@ -1,0 +1,73 @@
+---
+title: "Übungsblatt 3: Relationales Modell und SQL-DDL"
+subtitle: "Ausgabe Woche 3 · Abgabe Woche 4 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung03_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 3 (Relationales Modell), VL 4 (DDL) | Woche 3 → Woche 4 | 90 Minuten Übung + ca. 2 bis 3 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- ER/EER-Diagramme nach den Regeln 1 bis 8 in ein relationales Schema überführen
+- Das Schema mit CREATE TABLE und Constraints umsetzen
+- Integritätsverletzungen provozieren und Fehlermeldungen deuten
+- Anfragen in relationaler Algebra und SQL formulieren
+
+## Vorbereitung und Hilfsmittel
+
+- Ihre Lösung von Übungsblatt 2 (oder die Musterlösung) als Ausgangspunkt
+- Datenbank `pixelwerk` mit `pw_schema.sql` und `pw_daten.sql` (Übungsblatt 1)
+
+## Ausgangslage
+
+Die Equipment-Verwaltung aus Übungsblatt 2 soll in die bestehende PixelWerk-Datenbank integriert werden. Grundlage ist das ER-Diagramm mit AUSLEIHE, WARTUNG (schwach) und der EER-Spezialisierung KAMERA, MIKROFON, DROHNE sowie ZERTIFIKAT.
+
+## Aufgabe 1: Überführung ins Relationenschema (25 Punkte)
+
+Überführen Sie das EER-Modell (Equipment, Ausleihe, Wartung, Zertifikat, Spezialisierung) in ein relationales Schema. Geben Sie je Relation Primärschlüssel (unterstrichen oder `PK`) und Fremdschlüssel (`FK → Relation`) an und nennen Sie die angewandte Regel (1 bis 8).
+
+Entscheiden Sie bei der Spezialisierung (Regel 8) begründet für eine Variante.
+
+## Aufgabe 2: DDL: Tabellen anlegen (30 Punkte)
+
+Schreiben Sie die CREATE TABLE-Befehle für das Schema aus Aufgabe 1. Setzen Sie sinnvolle Datentypen, NOT NULL, UNIQUE, CHECK (Preis ≥ 0, Zustand aus {neu, gut, defekt}, Rückgabedatum nicht vor Ausleihdatum) und Fremdschlüsselaktionen (ON DELETE) mit Begründung um.
+
+## Aufgabe 3: Testdaten und Integrität (20 Punkte)
+
+Fügen Sie Testdaten ein: drei Geräte (eine Kamera, ein Mikrofon, eine Drohne), ein Zertifikat „Drohnenführerschein“, eine Zertifikatszuordnung und zwei Ausleihen. Provozieren Sie anschließend je einen Fehler durch: (a) Verletzung eines Fremdschlüssels, (b) Verletzung des CHECK-Constraints beim Zustand, (c) doppelter Primärschlüssel. Dokumentieren Sie die Fehlermeldungen.
+
+## Aufgabe 4: Relationale Algebra und SQL (20 Punkte)
+
+Formulieren Sie in relationaler Algebra **und** in SQL (Datenbank PixelWerk):
+
+1. Namen aller Mitarbeiter der Abteilung „Audio“
+2. Projekttitel und Name der kontrollierenden Abteilung
+3. Mitarbeiter (mnr), die an keinem Projekt arbeiten
+4. Mitarbeiter, die an **allen** Projekten der Abteilung 1 arbeiten (Division)
+
+## Aufgabe 5: Entwurfsfragen (5 Punkte)
+
+Warum wird `zeitwert` nicht als Spalte gespeichert? Wie könnte man ihn trotzdem abfragbar machen?
+
+## Abgabe
+
+- Dokument mit Relationenschema (Aufgabe 1) und Algebra-Ausdrücken (Aufgabe 4)
+- Skript `uebung03.sql` mit allen CREATE TABLE-Befehlen, Testdaten und den Abfragen; es muss auf einer frischen Datenbank (nach `pw_schema.sql`, `pw_daten.sql`) durchlaufen
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Überführung ins Relationenschema | 25 |  |
+| 2 | DDL: Tabellen anlegen | 30 |  |
+| 3 | Testdaten und Integrität | 20 |  |
+| 4 | Relationale Algebra und SQL | 20 |  |
+| 5 | Entwurfsfragen | 5 |  |
+|  | Summe | 100 |  |
+

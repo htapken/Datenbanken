@@ -1,0 +1,10 @@
+---
+title: "Indexe und Anfrageoptimierung"
+subtitle: "Vorlesung 9 · Modul Datenbanken (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Hochschule Osnabrück · Fakultät IuI"
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl09.html">📖 Lernskript</a> · <a href="../index.html">Übersicht</a>'
+---
+
+{{< include _vl09-inhalt.qmd >}}

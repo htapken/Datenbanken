@@ -1,0 +1,81 @@
+---
+title: "Übungsblatt 5: SQL II: Aggregation, Unteranfragen, CTEs, Window Functions, Views"
+subtitle: "Ausgabe Woche 5 · Abgabe Woche 6 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung05_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 5 (SQL II) | Woche 5 → Woche 6 | 90 Minuten Übung + ca. 3 bis 4 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Gruppierte Auswertungen mit GROUP BY und HAVING erstellen
+- Unteranfragen (skalar, IN, EXISTS, korreliert) sicher einsetzen
+- Anfragen mit CTEs strukturieren und Hierarchien rekursiv auflösen
+- Rankings und laufende Summen mit Window Functions berechnen
+- Views und Materialized Views anlegen
+
+## Vorbereitung und Hilfsmittel
+
+- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`)
+- Vorlesung 5, PostgreSQL-Dokumentation „Window Functions“ und „WITH Queries“
+
+## Aufgabe 1: Aggregation (20 Punkte)
+
+1. Gesamtstunden und Anzahl Beteiligte je Projekt (Titel), absteigend nach Gesamtstunden
+2. Anzahl Mitarbeiter und Durchschnittsgehalt je Abteilung. **Auch** Abteilungen ohne Mitarbeiter sollen erscheinen (Anzahl 0)
+3. Abteilungen, deren Durchschnittsgehalt über 55 000 liegt
+4. Mitarbeiter (Name), die insgesamt mehr als 30 Wochenstunden gebucht haben
+
+## Aufgabe 2: Unteranfragen (25 Punkte)
+
+1. Mitarbeiter, die mehr als der Durchschnitt aller verdienen
+2. Mitarbeiter ohne Projektzuordnung (mit `NOT EXISTS`)
+3. Mitarbeiter, die mehr verdienen als der Durchschnitt **ihrer** Abteilung (korrelierte Unteranfrage)
+4. Projekte, an denen **kein** Mitarbeiter der Abteilung 3 mitarbeitet
+5. Mitarbeiter, die an **allen** Projekten der Abteilung 1 arbeiten (doppeltes `NOT EXISTS`)
+
+## Aufgabe 3: CTEs und Rekursion (15 Punkte)
+
+1. Mit einer CTE: Budget je gebuchter Stunde (`budget / gesamtstunden`) für jedes Projekt, absteigend sortiert
+2. Rekursiv: Alle direkten und indirekten Untergebenen von Clara Wolf (mnr 3) mit Ebene (1 = direkt)
+
+## Aufgabe 4: Window Functions (20 Punkte)
+
+1. Rang jedes Mitarbeiters nach Gehalt innerhalb seiner Abteilung (`RANK`)
+2. Der Mitarbeiter mit dem höchsten Gehalt je Abteilung (Top-1 je Gruppe)
+3. Abweichung des Gehalts vom Durchschnitt der Abteilung (ohne Unteranfrage, mit `OVER`)
+4. Laufende Summe der Stunden je Projekt, sortiert nach `mnr`
+
+## Aufgabe 5: Views (15 Punkte)
+
+1. Legen Sie die View `mitarbeiter_intern` mit `mnr`, `vname`, `nname`, `abteilung` (Name) an: ohne Gehalt und Geburtsdatum. Auch Mitarbeiter ohne Abteilung sollen enthalten sein.
+2. Legen Sie die View `abt_statistik` (Abteilung, Anzahl, Durchschnittsgehalt) an.
+3. Legen Sie die Materialized View `projekt_stunden` (Projekttitel, Gesamtstunden) an. Ändern Sie eine Buchung, vergleichen Sie View und Materialized View vor und nach `REFRESH`.
+
+## Aufgabe 6: Eigene Fragestellung (5 Punkte)
+
+Geben Sie für jedes Projekt den nächsten fälligen Meilenstein ab dem Stichtag 1.3.2026 aus (Projekttitel, Bezeichnung, Datum). Projekte ohne späteren Meilenstein entfallen.
+
+## Abgabe
+
+- SQL-Skript `uebung05.sql` mit Kommentar je Aufgabe
+- Zu den Aufgaben 2c und 4b: je zwei Sätze, welche Formulierung Sie bevorzugen und warum
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Aggregation | 20 |  |
+| 2 | Unteranfragen | 25 |  |
+| 3 | CTEs und Rekursion | 15 |  |
+| 4 | Window Functions | 20 |  |
+| 5 | Views | 15 |  |
+| 6 | Eigene Fragestellung | 5 |  |
+|  | Summe | 100 |  |
+

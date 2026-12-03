@@ -1,0 +1,20 @@
+services:
+  workspace:
+    build: {context: .devcontainer}
+    volumes: [".:/workspace:cached"]
+    command: sleep infinity
+    environment:
+      PGHOST: db
+      PGUSER: pixelwerk
+      PGPASSWORD: pixelwerk
+      PGDATABASE: pixelwerk
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: pixelwerk
+      POSTGRES_PASSWORD: pixelwerk      # nur lokal/Übung, nie produktiv
+      POSTGRES_DB: pixelwerk
+    ports: ["5432:5432"]
+    volumes:
+      - ./uebung/daten/pw_schema.sql:/docker-entrypoint-initdb.d/1_schema.sql:ro
+      - ./uebung/daten/pw_daten.sql:/docker-entrypoint-initdb.d/2_daten.sql:ro

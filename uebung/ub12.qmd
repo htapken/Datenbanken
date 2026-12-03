@@ -1,0 +1,68 @@
+---
+title: "Übungsblatt 12: NoSQL II: Graph (Cypher), Vektorsuche (pgvector) und Technologieentscheidung"
+subtitle: "Ausgabe Woche 12 · Abgabe Woche 13 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung12_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 12 (NoSQL II und KI) | Woche 12 → Woche 13 | 90 Minuten Übung + ca. 2 bis 3 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Beziehungsdaten als Graph modellieren und mit Cypher abfragen
+- Ähnlichkeitssuche mit Embeddings und pgvector umsetzen
+- Eine begründete Technologieentscheidung (Polyglot Persistence) treffen
+
+## Vorbereitung und Hilfsmittel
+
+- Docker-Container: `neo4j` (Community) und `pgvector/pgvector:pg16`
+- Dateien: `uebung12_graph.cypher`, `uebung12_vektor.sql`
+- Aufteilung in der Gruppe: je eine Person beginnt mit Neo4j bzw. pgvector
+
+## Ausgangslage
+
+Aufbauend auf Übungsblatt 11 prüft PixelWerk ein Wissensnetz der Mitarbeiter (Graph) und eine Ähnlichkeitssuche für Sprites (Vektoren). Am Ende steht eine Empfehlung für die Gesamtarchitektur.
+
+## Aufgabe 1: Graph (Neo4j) und Cypher (40 Punkte)
+
+Laden Sie den Graphen mit `uebung12_graph.cypher` (Mitarbeiter, Projekte, Kompetenzen und die Beziehungen `ARBEITET_AN`, `BERICHTET_AN`, `KANN`). Formulieren Sie in Cypher:
+
+1. Alle Kollegen, die mit Ben (mnr 2) an mindestens einem gemeinsamen Projekt arbeiten (ohne Ben selbst, ohne Duplikate)
+2. Alle direkten und indirekten Vorgesetzten von Hannes (mnr 8)
+3. Der kürzeste Weg zwischen Ben und Ida über gemeinsame Projekte
+4. Mitarbeiter, die mindestens eine Kompetenz mit Eva (mnr 5) teilen, mit Anzahl und Kompetenzen
+5. Vergleichen Sie 2 mit der rekursiven CTE aus Übungsblatt 5: Wann ist Cypher im Vorteil?
+
+## Aufgabe 2: Vektorsuche mit pgvector (40 Punkte)
+
+Laden Sie `uebung12_vektor.sql` (5 Sprites mit 3-dimensionalen Embeddings, `pgvector`). Lösen Sie:
+
+1. Die zwei dem „Ritter“ ähnlichsten Sprites (Kosinus-Distanz, Operator `<=>`)
+2. Dasselbe mit euklidischem Abstand (`<->`): Unterscheiden sich die Ergebnisse?
+3. Hybride Suche: ähnlichste Sprites zum „Ritter“, aber nur im Stil „scifi“
+4. Legen Sie einen HNSW-Index für die Kosinus-Distanz an. Warum ist er bei 5 Zeilen unnötig, bei 5 Millionen aber wichtig?
+
+## Aufgabe 3: Technologieentscheidung (20 Punkte)
+
+Erstellen Sie eine Tabelle „Anforderung → System → Begründung“ für: Sessions und Ranglisten, Asset-Katalog, Mitarbeiter-Netzwerk, Ähnlichkeitssuche, Stundenbuchung und Abrechnung. Gehen Sie auf Konsistenzbedarf und Betriebsaufwand ein.
+
+## Abgabe
+
+- Protokoll (PDF, max. 4 Seiten) mit allen Befehlen und Ausgaben
+- Tabelle „Anforderung → System → Begründung“ (Aufgabe 3)
+- Eine Abgabe je Gruppe (siehe Kopf des Blattes)
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Graph (Neo4j) und Cypher | 40 |  |
+| 2 | Vektorsuche mit pgvector | 40 |  |
+| 3 | Technologieentscheidung | 20 |  |
+|  | Summe | 100 |  |
+

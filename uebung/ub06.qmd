@@ -1,0 +1,94 @@
+---
+title: "Übungsblatt 6: Normalisierung, Entwurfskritik und Datenqualität"
+subtitle: "Ausgabe Woche 6 · Abgabe Woche 7 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung06_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 6 (Normalisierung und Datenqualität) | Woche 6 → Woche 7 | 90 Minuten Übung + ca. 3 bis 4 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Funktionale Abhängigkeiten notieren, Hüllen und Schlüssel bestimmen
+- Normalformen (1NF bis BCNF) prüfen und Relationen verlustfrei zerlegen
+- Anomalien an einem schlechten Entwurf zeigen
+- Datenqualitätsregeln als SQL formulieren und Daten bereinigen
+
+## Vorbereitung und Hilfsmittel
+
+- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`)
+- Für Aufgabe 5: `uebung06_kunde_import.sql` (Tabelle `kunde_import`)
+- Papier für die formalen Aufgaben 1 bis 3
+
+## Ausgangslage
+
+Ein Praktikant hat die Stundenerfassung des Studios in **einer** Tabelle entworfen: `R(mnr, vname, abt, aname, pnr, ptitel, kw, stunden)` (Mitarbeiter, Abteilung, Projekt, Kalenderwoche, Stunden). Es gelten die folgenden funktionalen Abhängigkeiten:
+
+- mnr → vname, abt
+- abt → aname
+- pnr → ptitel
+- {mnr, pnr, kw} → stunden
+
+## Aufgabe 1: Hüllen, Schlüssel, Ableitung (20 Punkte)
+
+1. Berechnen Sie die Attributhülle von {mnr} und von {mnr, pnr, kw}. Geben Sie jeden Schritt an.
+2. Bestimmen Sie alle Schlüsselkandidaten von R. Begründen Sie, warum es keine weiteren gibt.
+3. Leiten Sie mit den Armstrong-Axiomen die FD mnr → aname ab.
+4. Gilt {mnr, pnr} → stunden? Begründen Sie.
+
+## Aufgabe 2: Normalformen und 3NF-Zerlegung (25 Punkte)
+
+1. In welcher Normalform befindet sich R? Begründen Sie (1NF, 2NF, 3NF).
+2. Bestimmen Sie die kanonische Überdeckung der gegebenen FDs.
+3. Zerlegen Sie R mit dem Synthesealgorithmus in 3NF. Nennen Sie die Schlüssel der Teilrelationen.
+4. Ist Ihre Zerlegung verlustfrei und abhängigkeitserhaltend? Begründen Sie kurz.
+
+## Aufgabe 3: BCNF: Schulungen (15 Punkte)
+
+Das Studio verwaltet Schulungen in `schulung(mnr, thema, trainer)`. Ein Mitarbeiter hat pro Thema genau einen Trainer: {mnr, thema} → trainer. Ein Trainer unterrichtet genau ein Thema: trainer → thema.
+
+1. Bestimmen Sie die Schlüsselkandidaten.
+2. Ist die Relation in 3NF? In BCNF?
+3. Zerlegen Sie sie verlustfrei in BCNF. Welche FD geht dabei verloren?
+
+## Aufgabe 4: Anomalien in SQL zeigen (20 Punkte)
+
+Legen Sie aus PixelWerk die Tabelle `stunden_alles` an (Join von Mitarbeiter, Abteilung, Projekt, Buchung). Demonstrieren Sie jeweils mit SQL:
+
+1. eine **Änderungsanomalie** (Umbenennung einer Abteilung in nur einer Zeile, dann Abfrage der inkonsistenten Namen)
+2. eine **Einfügeanomalie** (neue Abteilung „Support“ ohne Mitarbeiter eintragen)
+3. eine **Löschanomalie** (Löschen der einzigen Buchung einer Mitarbeiterin: Welche Information geht verloren?)
+
+Zeigen Sie abschließend, dass im normalisierten Schema aus Vorlesung 3 alle drei Probleme nicht auftreten.
+
+## Aufgabe 5: Datenqualität: Profiling und Bereinigung (20 Punkte)
+
+Die Tabelle `kunde_import` enthält importierte Kundendaten. Bearbeiten Sie:
+
+1. Profiling: Anzahl Zeilen und Anteil NULL je Spalte (zumindest `email` und `plz`)
+2. Gültigkeit: Finden Sie ungültige Postleitzahlen (genau fünf Ziffern) und ungültige E-Mail-Adressen (Muster `x@y.z`)
+3. Eindeutigkeit: Finden Sie Duplikate (Name nach Normalisierung: Leerzeichen entfernen, Kleinschreibung)
+4. Bereinigung: Namen trimmen, E-Mail klein schreiben, Land vereinheitlichen (`DE`)
+5. Prävention: Welche Constraints verhindern künftig die gefundenen Probleme? Setzen Sie zwei um.
+
+## Abgabe
+
+- Dokument mit den Lösungen zu Aufgabe 1 bis 3 (handschriftlich als Scan möglich)
+- Skript `uebung06.sql` mit den Lösungen zu Aufgabe 4 und 5
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Hüllen, Schlüssel, Ableitung | 20 |  |
+| 2 | Normalformen und 3NF-Zerlegung | 25 |  |
+| 3 | BCNF: Schulungen | 15 |  |
+| 4 | Anomalien in SQL zeigen | 20 |  |
+| 5 | Datenqualität: Profiling und Bereinigung | 20 |  |
+|  | Summe | 100 |  |
+

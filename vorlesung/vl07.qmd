@@ -1,0 +1,10 @@
+---
+title: "Integrität, Rechte und Datenschutz"
+subtitle: "Vorlesung 7 · Modul Datenbanken (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Hochschule Osnabrück · Fakultät IuI"
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl07.html">📖 Lernskript</a> · <a href="../index.html">Übersicht</a>'
+---
+
+{{< include _vl07-inhalt.qmd >}}

@@ -1,0 +1,2 @@
+uebung07_loesung.sql
+uebung12_loesung.sql

@@ -1,0 +1,1605 @@
+## Agenda
+
+- Warum schlechte Entwürfe Anomalien erzeugen
+- Funktionale Abhängigkeiten, Hülle, kanonische Überdeckung
+- Normalformen 1NF, 2NF, 3NF, BCNF (kurz 4NF)
+- Zerlegung: Verlustfreiheit und Abhängigkeitserhaltung
+- Bewusste Denormalisierung
+- Datenqualität: Dimensionen, Regeln, Bereinigung
+
+## Lernziele
+
+![](/vorlesung/bilder/vl06-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- Anomalien und Normalformen
+- Dimensionen der Datenqualität
+
+**Verstehen**
+
+
+- Funktionale Abhängigkeiten lesen und ableiten
+- Wann Denormalisierung sinnvoll ist
+
+**Anwenden**
+
+
+- Relationen bis BCNF zerlegen
+- Datenqualitätsregeln in SQL formulieren
+
+**Leitfrage**
+
+
+- Wenn die Abteilung „Audio“ in die Grafik umbenannt wird: an wie vielen Stellen muss man ändern, und was geht schief?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- Anomalien und Normalformen
+- Dimensionen der Datenqualität
+
+**Verstehen**
+
+
+- Funktionale Abhängigkeiten lesen und ableiten
+- Wann Denormalisierung sinnvoll ist
+
+**Anwenden**
+
+
+- Relationen bis BCNF zerlegen
+- Datenqualitätsregeln in SQL formulieren
+
+**Leitfrage**
+
+
+- Wenn die Abteilung „Audio“ in die Grafik umbenannt wird: an wie vielen Stellen muss man ändern, und was geht schief?
+:::
+:::
+
+# Motivation: Redundanz und Anomalien
+
+## Die „Alles-in-einer-Tabelle“-Relation
+
+![](/vorlesung/bilder/vl06-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Entwurf eines Praktikanten
+CREATE TABLE stunden_alles AS
+SELECT m.mnr, m.vname, m.abt, a.aname,
+       p.pnr, p.ptitel, w.stunden
+  FROM mitarbeiter m
+  JOIN abteilung a ON a.abtnr = m.abt
+  JOIN arbeitet_an w ON w.mnr = m.mnr
+  JOIN projekt p ON p.pnr = w.pnr;
+```
+
+**Ausschnitt**
+
+
+| mnr | vname | abt | aname | pnr | ptitel | stunden |
+|---|---|---|---|---|---|---|
+| 2 | Ben | 1 | Entwicklung | 1 | Dungeon Dash | 20 |
+| 2 | Ben | 1 | Entwicklung | 2 | AR-Museumsführer | 15 |
+| 3 | Clara | 1 | Entwicklung | 1 | Dungeon Dash | 10 |
+| 3 | Clara | 1 | Entwicklung | 2 | AR-Museumsführer | 15 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Entwurf eines Praktikanten
+CREATE TABLE stunden_alles AS
+SELECT m.mnr, m.vname, m.abt, a.aname,
+       p.pnr, p.ptitel, w.stunden
+  FROM mitarbeiter m
+  JOIN abteilung a ON a.abtnr = m.abt
+  JOIN arbeitet_an w ON w.mnr = m.mnr
+  JOIN projekt p ON p.pnr = w.pnr;
+```
+
+**Ausschnitt**
+
+
+| mnr | vname | abt | aname | pnr | ptitel | stunden |
+|---|---|---|---|---|---|---|
+| 2 | Ben | 1 | Entwicklung | 1 | Dungeon Dash | 20 |
+| 2 | Ben | 1 | Entwicklung | 2 | AR-Museumsführer | 15 |
+| 3 | Clara | 1 | Entwicklung | 1 | Dungeon Dash | 10 |
+| 3 | Clara | 1 | Entwicklung | 2 | AR-Museumsführer | 15 |
+:::
+:::
+
+## Drei Anomalien
+
+![](/vorlesung/bilder/vl06-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Anomalie | Beispiel in der Universalrelation | Folge |
+|---|---|---|
+| Änderungsanomalie | Abteilung „Entwicklung“ wird in „Software“ umbenannt: 7 Zeilen anpassen | vergessene Zeilen: inkonsistente Namen |
+| Einfügeanomalie | Neue Abteilung „Marketing“ ohne Mitarbeiter und Projekt | unmöglich ohne künstliche NULL-Zeilen |
+| Löschanomalie | Letzte Stundenbuchung von Eva (Grafik) löschen | Informationen über Eva und Abteilung verschwinden |
+
+**Ursache**
+
+
+- In einer Relation stecken **mehrere Sachverhalte** (Mitarbeiter, Abteilung, Projekt, Buchung). Normalisierung trennt sie.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Anomalie | Beispiel in der Universalrelation | Folge |
+|---|---|---|
+| Änderungsanomalie | Abteilung „Entwicklung“ wird in „Software“ umbenannt: 7 Zeilen anpassen | vergessene Zeilen: inkonsistente Namen |
+| Einfügeanomalie | Neue Abteilung „Marketing“ ohne Mitarbeiter und Projekt | unmöglich ohne künstliche NULL-Zeilen |
+| Löschanomalie | Letzte Stundenbuchung von Eva (Grafik) löschen | Informationen über Eva und Abteilung verschwinden |
+
+**Ursache**
+
+
+- In einer Relation stecken **mehrere Sachverhalte** (Mitarbeiter, Abteilung, Projekt, Buchung). Normalisierung trennt sie.
+:::
+:::
+
+## Ziele und Preis der Normalisierung
+
+![](/vorlesung/bilder/vl06-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Gewinn**
+
+
+- Redundanz sinkt
+- keine Änderungs-, Einfüge-, Löschanomalien
+- Integrität lässt sich durch Schlüssel sichern
+
+**Preis**
+
+
+- mehr Tabellen, mehr Joins
+- komplexere Anfragen
+- ggf. langsamere Lesezugriffe
+
+**Entscheidung**
+
+
+- OLTP: normalisieren (3NF/BCNF)
+- Analytik: bewusst denormalisieren
+- Wissen vor Performance-Trick
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Gewinn**
+
+
+- Redundanz sinkt
+- keine Änderungs-, Einfüge-, Löschanomalien
+- Integrität lässt sich durch Schlüssel sichern
+
+**Preis**
+
+
+- mehr Tabellen, mehr Joins
+- komplexere Anfragen
+- ggf. langsamere Lesezugriffe
+
+**Entscheidung**
+
+
+- OLTP: normalisieren (3NF/BCNF)
+- Analytik: bewusst denormalisieren
+- Wissen vor Performance-Trick
+:::
+:::
+
+# Funktionale Abhängigkeiten
+
+## Funktionale Abhängigkeit (FD)
+
+![](/vorlesung/bilder/vl06-s09.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- **X → Y**: Wenn zwei Tupel in X übereinstimmen, stimmen sie auch in Y überein
+- „X bestimmt Y“; formal: t₁\[X\] = t₂\[X\] ⟹ t₁\[Y\] = t₂\[Y\]
+- FDs sind **semantische Aussagen** über die Miniwelt, nicht über den aktuellen Datenbestand
+- Trivial: Y ⊆ X (z. B. {mnr, vname} → mnr)
+- Schlüssel: K → alle Attribute von R; K minimal = Schlüsselkandidat
+
+**Beispiel**
+
+
+- `mnr → vname, nname, gehalt, abt` gilt immer. `vname → nname` gilt **nicht**: Es könnte zwei Ben geben.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- **X → Y**: Wenn zwei Tupel in X übereinstimmen, stimmen sie auch in Y überein
+- „X bestimmt Y“; formal: t₁\[X\] = t₂\[X\] ⟹ t₁\[Y\] = t₂\[Y\]
+- FDs sind **semantische Aussagen** über die Miniwelt, nicht über den aktuellen Datenbestand
+- Trivial: Y ⊆ X (z. B. {mnr, vname} → mnr)
+- Schlüssel: K → alle Attribute von R; K minimal = Schlüsselkandidat
+
+**Beispiel**
+
+
+- `mnr → vname, nname, gehalt, abt` gilt immer. `vname → nname` gilt **nicht**: Es könnte zwei Ben geben.
+:::
+:::
+
+## FDs in der Universalrelation
+
+| FD | Bedeutung | Gilt? |
+|---|---|---|
+| mnr → vname, abt | Mitarbeiter bestimmt Name und Abteilung | ja |
+| abt → aname | Abteilungsnummer bestimmt Abteilungsnamen | ja |
+| pnr → ptitel | Projektnummer bestimmt den Titel | ja |
+| {mnr, pnr} → stunden | Mitarbeiter und Projekt bestimmen die Stunden | ja |
+| abt → mnr | Abteilung bestimmt den Mitarbeiter | nein (mehrere je Abteilung) |
+| ptitel → pnr | Titel bestimmt Nummer (Titel ist eindeutig) | ja, wenn UNIQUE |
+
+## Armstrong-Axiome
+
+![](/vorlesung/bilder/vl06-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Regel | Aussage | Beispiel |
+|---|---|---|
+| Reflexivität | Y ⊆ X ⟹ X → Y | {mnr, vname} → vname |
+| Augmentation | X → Y ⟹ XZ → YZ | abt → aname ⟹ {abt, mnr} → {aname, mnr} |
+| Transitivität | X → Y, Y → Z ⟹ X → Z | mnr → abt, abt → aname ⟹ mnr → aname |
+| Vereinigung (abgeleitet) | X → Y, X → Z ⟹ X → YZ | mnr → vname, mnr → abt ⟹ mnr → {vname, abt} |
+| Zerlegung (abgeleitet) | X → YZ ⟹ X → Y, X → Z |  |
+
+**Eigenschaft**
+
+
+- Die Axiome sind **korrekt** (leiten nur gültige FDs ab) und **vollständig** (leiten alle ab).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Regel | Aussage | Beispiel |
+|---|---|---|
+| Reflexivität | Y ⊆ X ⟹ X → Y | {mnr, vname} → vname |
+| Augmentation | X → Y ⟹ XZ → YZ | abt → aname ⟹ {abt, mnr} → {aname, mnr} |
+| Transitivität | X → Y, Y → Z ⟹ X → Z | mnr → abt, abt → aname ⟹ mnr → aname |
+| Vereinigung (abgeleitet) | X → Y, X → Z ⟹ X → YZ | mnr → vname, mnr → abt ⟹ mnr → {vname, abt} |
+| Zerlegung (abgeleitet) | X → YZ ⟹ X → Y, X → Z |  |
+
+**Eigenschaft**
+
+
+- Die Axiome sind **korrekt** (leiten nur gültige FDs ab) und **vollständig** (leiten alle ab).
+:::
+:::
+
+## Attributhülle X⁺ berechnen
+
+![](/vorlesung/bilder/vl06-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Start**
+
+- Hülle := X
+
+**2. Erweitern**
+
+- Gibt es A → B mit A ⊆ Hülle? Dann B zur Hülle hinzufügen
+
+**3. Wiederholen**
+
+- bis sich nichts mehr ändert
+
+**4. Nutzen**
+
+- X → Y gilt, wenn Y ⊆ X⁺; X ist Schlüssel, wenn X⁺ = alle Attribute
+
+**Anwendung**
+
+
+- Mit der Hülle prüft man Schlüssel, findet Schlüsselkandidaten und testet, ob eine FD aus anderen folgt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Start**
+
+- Hülle := X
+
+**2. Erweitern**
+
+- Gibt es A → B mit A ⊆ Hülle? Dann B zur Hülle hinzufügen
+
+**3. Wiederholen**
+
+- bis sich nichts mehr ändert
+
+**4. Nutzen**
+
+- X → Y gilt, wenn Y ⊆ X⁺; X ist Schlüssel, wenn X⁺ = alle Attribute
+
+**Anwendung**
+
+
+- Mit der Hülle prüft man Schlüssel, findet Schlüsselkandidaten und testet, ob eine FD aus anderen folgt.
+:::
+:::
+
+## Beispiel: Hülle in der Universalrelation
+
+![](/vorlesung/bilder/vl06-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Schritt | Hülle | verwendete FD |
+|---|---|---|
+| Start | {mnr, pnr} |  |
+| 1 | {mnr, pnr, vname, abt} | mnr → vname, abt |
+| 2 | … + aname | abt → aname |
+| 3 | … + ptitel | pnr → ptitel |
+| 4 | … + stunden | {mnr, pnr} → stunden |
+
+**Ergebnis**
+
+
+- {mnr, pnr}⁺ enthält alle Attribute: {mnr, pnr} ist **Schlüssel** der Universalrelation. Das erklärt die Redundanz: Abteilungsnamen hängen nur an mnr.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Schritt | Hülle | verwendete FD |
+|---|---|---|
+| Start | {mnr, pnr} |  |
+| 1 | {mnr, pnr, vname, abt} | mnr → vname, abt |
+| 2 | … + aname | abt → aname |
+| 3 | … + ptitel | pnr → ptitel |
+| 4 | … + stunden | {mnr, pnr} → stunden |
+
+**Ergebnis**
+
+
+- {mnr, pnr}⁺ enthält alle Attribute: {mnr, pnr} ist **Schlüssel** der Universalrelation. Das erklärt die Redundanz: Abteilungsnamen hängen nur an mnr.
+:::
+:::
+
+## Kanonische Überdeckung
+
+![](/vorlesung/bilder/vl06-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Kleinste äquivalente Menge F\_c von FDs, aus der sich dieselben FDs ableiten lassen
+- **Schritt 1**: Linksreduktion: überflüssige Attribute links entfernen
+- **Schritt 2**: Rechtsreduktion: überflüssige Attribute rechts entfernen
+- **Schritt 3**: leere FDs (X → ∅) streichen
+- **Schritt 4**: FDs mit gleicher linker Seite zusammenfassen
+- Wird für den Synthesealgorithmus (3NF) benötigt
+
+**Beispiel**
+
+
+- {mnr, abt} → aname lässt sich links auf abt reduzieren, wenn abt → aname gilt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Kleinste äquivalente Menge F\_c von FDs, aus der sich dieselben FDs ableiten lassen
+- **Schritt 1**: Linksreduktion: überflüssige Attribute links entfernen
+- **Schritt 2**: Rechtsreduktion: überflüssige Attribute rechts entfernen
+- **Schritt 3**: leere FDs (X → ∅) streichen
+- **Schritt 4**: FDs mit gleicher linker Seite zusammenfassen
+- Wird für den Synthesealgorithmus (3NF) benötigt
+
+**Beispiel**
+
+
+- {mnr, abt} → aname lässt sich links auf abt reduzieren, wenn abt → aname gilt.
+:::
+:::
+
+# Normalformen
+
+## Hierarchie der Normalformen
+
+![](/vorlesung/bilder/vl06-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- 1NF
+
+- 2NF
+
+- 3NF
+
+**BCNF**
+
+**Jede FD hat links einen Superschlüssel**
+
+
+**Je höher, desto weniger Redundanz**
+
+- **1NF**: atomare Werte
+- **2NF**: keine partiellen Abhängigkeiten
+- **3NF**: keine transitiven Abhängigkeiten
+- **BCNF**: nur Superschlüssel bestimmen
+- Praxis: Ziel ist **3NF/BCNF**
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- 1NF
+
+- 2NF
+
+- 3NF
+
+**BCNF**
+
+**Jede FD hat links einen Superschlüssel**
+
+
+**Je höher, desto weniger Redundanz**
+
+- **1NF**: atomare Werte
+- **2NF**: keine partiellen Abhängigkeiten
+- **3NF**: keine transitiven Abhängigkeiten
+- **BCNF**: nur Superschlüssel bestimmen
+- Praxis: Ziel ist **3NF/BCNF**
+:::
+:::
+
+## 1NF: atomare Werte
+
+![](/vorlesung/bilder/vl06-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- verletzt 1NF
+mnr | vname | kompetenzen
+ 2  | Ben   | C#, Unity, Blender
+ 3  | Clara | C++, Vulkan
+
+-- in 1NF
+mit_kompetenz (mnr, kompetenz)
+ 2 | C#
+ 2 | Unity
+ 2 | Blender
+ 3 | C++
+ 3 | Vulkan
+```
+
+**1. Normalform**
+
+- Alle Attributwerte **atomar**
+- Keine Listen, keine geschachtelten Relationen
+- Keine „Wiederholgruppen“ wie `kompetenz1`, `kompetenz2`, `kompetenz3`
+- Entspricht der Regel 6 der ER-Überführung (mehrwertige Attribute)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- verletzt 1NF
+mnr | vname | kompetenzen
+ 2  | Ben   | C#, Unity, Blender
+ 3  | Clara | C++, Vulkan
+
+-- in 1NF
+mit_kompetenz (mnr, kompetenz)
+ 2 | C#
+ 2 | Unity
+ 2 | Blender
+ 3 | C++
+ 3 | Vulkan
+```
+
+**1. Normalform**
+
+- Alle Attributwerte **atomar**
+- Keine Listen, keine geschachtelten Relationen
+- Keine „Wiederholgruppen“ wie `kompetenz1`, `kompetenz2`, `kompetenz3`
+- Entspricht der Regel 6 der ER-Überführung (mehrwertige Attribute)
+:::
+:::
+
+## 2NF: partielle Abhängigkeit
+
+![](/vorlesung/bilder/vl06-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Relation | FDs | Problem |
+|---|---|---|
+| arbeitet\_an(mnr, pnr, stunden, ptitel) | {mnr, pnr} → stunden<br>pnr → ptitel | ptitel hängt nur von einem Teil des Schlüssels ab |
+| Zerlegung | arbeitet\_an(mnr, pnr, stunden)<br>projekt(pnr, ptitel) | jedes Nichtschlüsselattribut hängt vom ganzen Schlüssel ab |
+
+**2NF**
+
+
+- Eine Relation ist in 2NF, wenn sie in 1NF ist und jedes **Nichtschlüsselattribut** voll funktional vom Schlüssel abhängt. Bei einfachem Schlüssel (nur `mnr`) ist 2NF automatisch erfüllt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Relation | FDs | Problem |
+|---|---|---|
+| arbeitet\_an(mnr, pnr, stunden, ptitel) | {mnr, pnr} → stunden<br>pnr → ptitel | ptitel hängt nur von einem Teil des Schlüssels ab |
+| Zerlegung | arbeitet\_an(mnr, pnr, stunden)<br>projekt(pnr, ptitel) | jedes Nichtschlüsselattribut hängt vom ganzen Schlüssel ab |
+
+**2NF**
+
+
+- Eine Relation ist in 2NF, wenn sie in 1NF ist und jedes **Nichtschlüsselattribut** voll funktional vom Schlüssel abhängt. Bei einfachem Schlüssel (nur `mnr`) ist 2NF automatisch erfüllt.
+:::
+:::
+
+## 3NF: transitive Abhängigkeit
+
+![](/vorlesung/bilder/vl06-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```text
+mitarbeiter (mnr, vname, abt, aname)
+
+mnr → abt          -- direkt
+abt → aname        -- aname hängt über abt von mnr ab
+=> mnr → aname     -- transitiv
+
+-- Zerlegung in 3NF
+mitarbeiter (mnr, vname, abt)
+abteilung   (abt, aname)
+```
+
+**3. Normalform**
+
+- 2NF und **keine transitive Abhängigkeit** eines Nichtschlüsselattributs vom Schlüssel
+- Formal: für jede FD X → A gilt: X Superschlüssel **oder** A Schlüsselattribut
+- „Jedes Attribut hängt vom Schlüssel, vom ganzen Schlüssel und von nichts als dem Schlüssel“
+
+**Merkspruch**
+
+
+- The key, the whole key, and nothing but the key (so help me Codd).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+mitarbeiter (mnr, vname, abt, aname)
+
+mnr → abt          -- direkt
+abt → aname        -- aname hängt über abt von mnr ab
+=> mnr → aname     -- transitiv
+
+-- Zerlegung in 3NF
+mitarbeiter (mnr, vname, abt)
+abteilung   (abt, aname)
+```
+
+**3. Normalform**
+
+- 2NF und **keine transitive Abhängigkeit** eines Nichtschlüsselattributs vom Schlüssel
+- Formal: für jede FD X → A gilt: X Superschlüssel **oder** A Schlüsselattribut
+- „Jedes Attribut hängt vom Schlüssel, vom ganzen Schlüssel und von nichts als dem Schlüssel“
+
+**Merkspruch**
+
+
+- The key, the whole key, and nothing but the key (so help me Codd).
+:::
+:::
+
+## Normalisierung der Universalrelation
+
+![](/vorlesung/bilder/vl06-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**stunden\_alles**
+
+- mnr, vname, abt, aname, pnr, ptitel, stunden
+
+**mitarbeiter**
+
+- mnr, vname, abt
+
+**abteilung**
+
+- abt, aname
+
+**projekt**
+
+- pnr, ptitel
+
+**arbeitet\_an**
+
+- mnr, pnr, stunden
+
+**Ergebnis**
+
+- vier Relationen in 3NF
+- genau das Schema, das wir schon aus dem ER-Modell abgeleitet haben
+- Ein sauberes ER-Modell führt meist direkt zu 3NF
+- Normalisierung dient als **Kontrolle**
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**stunden\_alles**
+
+- mnr, vname, abt, aname, pnr, ptitel, stunden
+
+**mitarbeiter**
+
+- mnr, vname, abt
+
+**abteilung**
+
+- abt, aname
+
+**projekt**
+
+- pnr, ptitel
+
+**arbeitet\_an**
+
+- mnr, pnr, stunden
+
+**Ergebnis**
+
+- vier Relationen in 3NF
+- genau das Schema, das wir schon aus dem ER-Modell abgeleitet haben
+- Ein sauberes ER-Modell führt meist direkt zu 3NF
+- Normalisierung dient als **Kontrolle**
+:::
+:::
+
+## BCNF: Boyce-Codd-Normalform
+
+- Für jede nichttriviale FD X → A gilt: X ist **Superschlüssel**
+- strenger als 3NF: 3NF erlaubt A als Schlüsselattribut (prim)
+- Jede BCNF-Relation ist in 3NF, aber nicht umgekehrt
+- Unterschied tritt bei **überlappenden Schlüsselkandidaten** auf
+- Nachteil: BCNF-Zerlegung kann FDs **nicht erhalten**, 3NF-Synthese erhält sie immer
+
+## 3NF, aber nicht BCNF: Schulungen
+
+![](/vorlesung/bilder/vl06-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Relation**
+
+`schulung(mnr, thema, trainer)`
+
+**Regeln**
+
+- Ein Mitarbeiter hat pro Thema genau einen Trainer: {mnr, thema} → trainer
+- Ein Trainer unterrichtet nur ein Thema: **trainer → thema**
+**Schlüssel**
+
+- {mnr, thema} und {mnr, trainer}
+- `trainer → thema` verletzt BCNF, weil `trainer` kein Superschlüssel ist (thema ist aber Schlüsselattribut → 3NF ok)
+
+**Ausprägung**
+
+
+| mnr | thema | trainer |
+|---|---|---|
+| 2 | FMOD | Gina |
+| 3 | FMOD | Felix |
+| 4 | Blender | Eva |
+| 6 | FMOD | Gina |
+
+**Redundanz**
+
+
+- Dass Gina FMOD unterrichtet, steht zweimal. Wird sie auf Wwise umgestellt, muss man beide Zeilen ändern.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Relation**
+
+`schulung(mnr, thema, trainer)`
+
+**Regeln**
+
+- Ein Mitarbeiter hat pro Thema genau einen Trainer: {mnr, thema} → trainer
+- Ein Trainer unterrichtet nur ein Thema: **trainer → thema**
+**Schlüssel**
+
+- {mnr, thema} und {mnr, trainer}
+- `trainer → thema` verletzt BCNF, weil `trainer` kein Superschlüssel ist (thema ist aber Schlüsselattribut → 3NF ok)
+
+**Ausprägung**
+
+
+| mnr | thema | trainer |
+|---|---|---|
+| 2 | FMOD | Gina |
+| 3 | FMOD | Felix |
+| 4 | Blender | Eva |
+| 6 | FMOD | Gina |
+
+**Redundanz**
+
+
+- Dass Gina FMOD unterrichtet, steht zweimal. Wird sie auf Wwise umgestellt, muss man beide Zeilen ändern.
+:::
+:::
+
+## BCNF-Zerlegung der Schulungen
+
+**trainer\_thema**
+
+
+| trainer | thema |
+|---|---|
+| Gina | FMOD |
+| Felix | FMOD |
+| Eva | Blender |
+
+**mitarbeiter\_trainer**
+
+
+| mnr | trainer |
+|---|---|
+| 2 | Gina |
+| 3 | Felix |
+| 4 | Eva |
+| 6 | Gina |
+
+**Ergebnis**
+
+- Redundanz verschwunden
+- Preis: Die FD {mnr, thema} → trainer ist nicht mehr direkt prüfbar (nicht abhängigkeitserhaltend)
+- Prüfung nur über einen Join
+
+## Gütekriterien einer Zerlegung
+
+![](/vorlesung/bilder/vl06-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Kriterium | Frage | Bedeutung |
+|---|---|---|
+| Verlustfreiheit | Liefert der Join der Teilrelationen genau die ursprüngliche Relation? | zwingend: sonst gehen Informationen verloren oder entstehen falsche Tupel |
+| Abhängigkeitserhaltung | Lassen sich alle FDs in den Teilrelationen prüfen? | wünschenswert: Integrität ohne Joins prüfbar |
+| Normalform | Sind die Teilrelationen in 3NF/BCNF? | Ziel der Zerlegung |
+
+**Lossless-Join-Kriterium**
+
+
+- Zerlegung von R in R₁ und R₂ ist verlustfrei, wenn (R₁ ∩ R₂) → R₁ oder (R₁ ∩ R₂) → R₂ gilt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Kriterium | Frage | Bedeutung |
+|---|---|---|
+| Verlustfreiheit | Liefert der Join der Teilrelationen genau die ursprüngliche Relation? | zwingend: sonst gehen Informationen verloren oder entstehen falsche Tupel |
+| Abhängigkeitserhaltung | Lassen sich alle FDs in den Teilrelationen prüfen? | wünschenswert: Integrität ohne Joins prüfbar |
+| Normalform | Sind die Teilrelationen in 3NF/BCNF? | Ziel der Zerlegung |
+
+**Lossless-Join-Kriterium**
+
+
+- Zerlegung von R in R₁ und R₂ ist verlustfrei, wenn (R₁ ∩ R₂) → R₁ oder (R₁ ∩ R₂) → R₂ gilt.
+:::
+:::
+
+## Verlustbehaftete Zerlegung
+
+![](/vorlesung/bilder/vl06-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**R₁(mnr, thema)**
+
+
+| mnr | thema |
+|---|---|
+| 2 | FMOD |
+| 3 | FMOD |
+| 4 | Blender |
+
+**R₂(thema, trainer)**
+
+
+| thema | trainer |
+|---|---|
+| FMOD | Gina |
+| FMOD | Felix |
+| Blender | Eva |
+
+**R₁ ⋈ R₂**
+
+
+| mnr | thema | trainer |
+|---|---|---|
+| 2 | FMOD | Gina |
+| 2 | FMOD | Felix |
+| 3 | FMOD | Gina |
+| 3 | FMOD | Felix |
+| 4 | Blender | Eva |
+
+**Falsche Tupel**
+
+
+- Das Gemeinsame `thema` ist in keiner der Relationen Schlüssel: Im Join entstehen „falsche“ Zeilen: Ben wird Gina und Felix zugeordnet. Das Original hatte drei Zeilen, der Join liefert fünf.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**R₁(mnr, thema)**
+
+
+| mnr | thema |
+|---|---|
+| 2 | FMOD |
+| 3 | FMOD |
+| 4 | Blender |
+
+**R₂(thema, trainer)**
+
+
+| thema | trainer |
+|---|---|
+| FMOD | Gina |
+| FMOD | Felix |
+| Blender | Eva |
+
+**R₁ ⋈ R₂**
+
+
+| mnr | thema | trainer |
+|---|---|---|
+| 2 | FMOD | Gina |
+| 2 | FMOD | Felix |
+| 3 | FMOD | Gina |
+| 3 | FMOD | Felix |
+| 4 | Blender | Eva |
+
+**Falsche Tupel**
+
+
+- Das Gemeinsame `thema` ist in keiner der Relationen Schlüssel: Im Join entstehen „falsche“ Zeilen: Ben wird Gina und Felix zugeordnet. Das Original hatte drei Zeilen, der Join liefert fünf.
+:::
+:::
+
+## 3NF-Synthesealgorithmus
+
+![](/vorlesung/bilder/vl06-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. 1**
+
+- Kanonische Überdeckung F\_c bestimmen
+
+**2. 2**
+
+- Für jede FD X → Y eine Relation (X ∪ Y)
+
+**3. 3**
+
+- Fehlt ein Schlüsselkandidat? Relation mit dem Schlüssel ergänzen
+
+**4. 4**
+
+- Enthaltene Relationen streichen
+
+**Garantien**
+
+
+- Verlustfrei, abhängigkeitserhaltend, jede Relation in 3NF.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. 1**
+
+- Kanonische Überdeckung F\_c bestimmen
+
+**2. 2**
+
+- Für jede FD X → Y eine Relation (X ∪ Y)
+
+**3. 3**
+
+- Fehlt ein Schlüsselkandidat? Relation mit dem Schlüssel ergänzen
+
+**4. 4**
+
+- Enthaltene Relationen streichen
+
+**Garantien**
+
+
+- Verlustfrei, abhängigkeitserhaltend, jede Relation in 3NF.
+:::
+:::
+
+## BCNF-Zerlegungsalgorithmus
+
+![](/vorlesung/bilder/vl06-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. 1**
+
+- Relation R mit Verletzung X → A suchen (X kein Superschlüssel)
+
+**2. 2**
+
+- Zerlegen in R₁(X ∪ A) und R₂(R − A)
+
+**3. 3**
+
+- Auf R₁ und R₂ wiederholen
+
+**4. 4**
+
+- Fertig, wenn alles in BCNF
+
+**Garantien**
+
+
+- Verlustfrei und BCNF, aber nicht immer abhängigkeitserhaltend.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. 1**
+
+- Relation R mit Verletzung X → A suchen (X kein Superschlüssel)
+
+**2. 2**
+
+- Zerlegen in R₁(X ∪ A) und R₂(R − A)
+
+**3. 3**
+
+- Auf R₁ und R₂ wiederholen
+
+**4. 4**
+
+- Fertig, wenn alles in BCNF
+
+**Garantien**
+
+
+- Verlustfrei und BCNF, aber nicht immer abhängigkeitserhaltend.
+:::
+:::
+
+## Normalisierung und ER-Modell
+
+![](/vorlesung/bilder/vl06-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| ER-Modellierung | Normalisierung |
+|---|---|
+| arbeitet bottom-up aus Text und Anforderungen | prüft bestehende Relationen anhand der FDs |
+| Entitätstypen = Sachverhalte | Relationen = Sachverhalte, die durch FDs getrennt werden |
+| gutes ER-Modell → meist 3NF | Fehler im ER-Modell werden sichtbar |
+| Praxis: ER entwerfen, dann Normalformen als Prüfstein | ergänzt Legacy-Datenbanken, Excel-Altlasten |
+
+**Beispiel Medieninformatik**
+
+
+- Excel-Tabellen mit Projektlisten, in denen Abteilungsname, Projekttitel und Stundenzahl in einer Zeile stehen, werden zuerst per FD-Analyse in Tabellen zerlegt, dann importiert.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| ER-Modellierung | Normalisierung |
+|---|---|
+| arbeitet bottom-up aus Text und Anforderungen | prüft bestehende Relationen anhand der FDs |
+| Entitätstypen = Sachverhalte | Relationen = Sachverhalte, die durch FDs getrennt werden |
+| gutes ER-Modell → meist 3NF | Fehler im ER-Modell werden sichtbar |
+| Praxis: ER entwerfen, dann Normalformen als Prüfstein | ergänzt Legacy-Datenbanken, Excel-Altlasten |
+
+**Beispiel Medieninformatik**
+
+
+- Excel-Tabellen mit Projektlisten, in denen Abteilungsname, Projekttitel und Stundenzahl in einer Zeile stehen, werden zuerst per FD-Analyse in Tabellen zerlegt, dann importiert.
+:::
+:::
+
+## Mehrwertige Abhängigkeiten und 4NF
+
+![](/vorlesung/bilder/vl06-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Situation**
+
+- Ein Mitarbeiter hat mehrere Kompetenzen **und** mehrere Sprachen
+- Beide Mengen sind voneinander unabhängig
+- In **einer** Relation entsteht das Produkt
+`mnr →→ kompetenz | sprache`
+
+**4NF**
+
+- Zerlegen in `mit_kompetenz(mnr, kompetenz)` und `mit_sprache(mnr, sprache)`
+
+**Redundantes Produkt**
+
+
+| mnr | kompetenz | sprache |
+|---|---|---|
+| 2 | C# | de |
+| 2 | C# | en |
+| 2 | Unity | de |
+| 2 | Unity | en |
+
+**Praxis**
+
+
+- 4NF und 5NF sind selten ein Problem, wenn das ER-Modell sauber ist: Unabhängige mehrwertige Attribute werden sowieso getrennt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Situation**
+
+- Ein Mitarbeiter hat mehrere Kompetenzen **und** mehrere Sprachen
+- Beide Mengen sind voneinander unabhängig
+- In **einer** Relation entsteht das Produkt
+`mnr →→ kompetenz | sprache`
+
+**4NF**
+
+- Zerlegen in `mit_kompetenz(mnr, kompetenz)` und `mit_sprache(mnr, sprache)`
+
+**Redundantes Produkt**
+
+
+| mnr | kompetenz | sprache |
+|---|---|---|
+| 2 | C# | de |
+| 2 | C# | en |
+| 2 | Unity | de |
+| 2 | Unity | en |
+
+**Praxis**
+
+
+- 4NF und 5NF sind selten ein Problem, wenn das ER-Modell sauber ist: Unabhängige mehrwertige Attribute werden sowieso getrennt.
+:::
+:::
+
+# Bewusste Denormalisierung
+
+## Wann denormalisieren?
+
+![](/vorlesung/bilder/vl06-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Situation | Maßnahme | Risiko |
+|---|---|---|
+| Leseintensive Berichte | redundante Spalte (abteilungsname in mitarbeiter) | Änderungsanomalie |
+| Teure Aggregation | vorberechnete Summe (stunden\_gesamt in projekt) | Summe veraltet |
+| Viele Joins | Materialized View oder Reporting-Tabelle | Aktualität |
+| Aggregat laden | JSON-Spalte oder Dokumentdatenbank | Updates aufwendig |
+| Data Warehouse | Sternschema (Faktentabelle + Dimensionen) | bewusst redundant |
+
+**Regel**
+
+
+- Zuerst normalisieren, messen, dann gezielt und dokumentiert denormalisieren. Redundanz mit Trigger, Constraints oder Jobs absichern.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Situation | Maßnahme | Risiko |
+|---|---|---|
+| Leseintensive Berichte | redundante Spalte (abteilungsname in mitarbeiter) | Änderungsanomalie |
+| Teure Aggregation | vorberechnete Summe (stunden\_gesamt in projekt) | Summe veraltet |
+| Viele Joins | Materialized View oder Reporting-Tabelle | Aktualität |
+| Aggregat laden | JSON-Spalte oder Dokumentdatenbank | Updates aufwendig |
+| Data Warehouse | Sternschema (Faktentabelle + Dimensionen) | bewusst redundant |
+
+**Regel**
+
+
+- Zuerst normalisieren, messen, dann gezielt und dokumentiert denormalisieren. Redundanz mit Trigger, Constraints oder Jobs absichern.
+:::
+:::
+
+## Normalisiert oder Dokument?
+
+![](/vorlesung/bilder/vl06-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Aspekt | Normalisiert (relational) | Dokument (Aggregat) |
+|---|---|---|
+| Projekt mit Meilensteinen laden | Join über zwei Tabellen | ein Dokument, ein Zugriff |
+| Alle Meilensteine über alle Projekte | einfach und schnell | alle Dokumente durchsuchen |
+| Meilenstein ändern | eine Zeile | Dokument neu schreiben |
+| Konsistenz | Constraints, Transaktionen | in der Anwendung |
+
+**Fazit**
+
+
+- Dokumentdatenbanken verschieben Normalisierungsentscheidungen in die Anwendung (Vorlesung 11).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Aspekt | Normalisiert (relational) | Dokument (Aggregat) |
+|---|---|---|
+| Projekt mit Meilensteinen laden | Join über zwei Tabellen | ein Dokument, ein Zugriff |
+| Alle Meilensteine über alle Projekte | einfach und schnell | alle Dokumente durchsuchen |
+| Meilenstein ändern | eine Zeile | Dokument neu schreiben |
+| Konsistenz | Constraints, Transaktionen | in der Anwendung |
+
+**Fazit**
+
+
+- Dokumentdatenbanken verschieben Normalisierungsentscheidungen in die Anwendung (Vorlesung 11).
+:::
+:::
+
+# Datenqualität
+
+## Warum Datenqualität?
+
+![](/vorlesung/bilder/vl06-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Schlechte Daten führen zu falschen Entscheidungen und fehlerhaften KI-Modellen
+- Kosten steigen, je später ein Fehler entdeckt wird (1-10-100-Regel)
+- Typische Ursachen: manuelle Eingabe, Importe, fehlende Constraints, Systemmigration, mehrere Quellen
+- Medienprojekte: fehlende Metadaten, doppelte Assets, falsche Zeitstempel, inkonsistente Tags
+- Normalisierung und Constraints sind die erste Verteidigungslinie
+
+**Beispiel**
+
+
+- Doppelte Einträge in der Kundentabelle führen zu doppelt versendeten Newslettern und verfälschten Kennzahlen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Schlechte Daten führen zu falschen Entscheidungen und fehlerhaften KI-Modellen
+- Kosten steigen, je später ein Fehler entdeckt wird (1-10-100-Regel)
+- Typische Ursachen: manuelle Eingabe, Importe, fehlende Constraints, Systemmigration, mehrere Quellen
+- Medienprojekte: fehlende Metadaten, doppelte Assets, falsche Zeitstempel, inkonsistente Tags
+- Normalisierung und Constraints sind die erste Verteidigungslinie
+
+**Beispiel**
+
+
+- Doppelte Einträge in der Kundentabelle führen zu doppelt versendeten Newslettern und verfälschten Kennzahlen.
+:::
+:::
+
+## Dimensionen der Datenqualität
+
+| Dimension | Frage | Beispiel bei PixelWerk |
+|---|---|---|
+| Vollständigkeit | Sind alle erforderlichen Werte vorhanden? | Mitarbeiter ohne Abteilung |
+| Korrektheit | Entsprechen Werte der Realität? | Gehalt 6.200 statt 62.000 |
+| Konsistenz | Widerspruchsfrei über Tabellen? | aname in zwei Tabellen verschieden |
+| Eindeutigkeit | Gibt es Duplikate? | Ben Krause zweimal erfasst |
+| Aktualität | Sind Daten auf dem neuesten Stand? | Ort nach Umzug nicht aktualisiert |
+| Gültigkeit | Entsprechen Werte dem Format? | geschlecht = „X“, PLZ mit Buchstaben |
+
+## Datenprofiling mit SQL
+
+![](/vorlesung/bilder/vl06-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Vollständigkeit: Anteil NULL
+SELECT COUNT(*) AS gesamt,
+       COUNT(*) - COUNT(abt) AS ohne_abt,
+       ROUND(100.0*(COUNT(*)-COUNT(abt))/COUNT(*),1) AS pct
+  FROM mitarbeiter;
+
+-- Plausibilität
+SELECT MIN(gehalt), MAX(gehalt), MIN(gebdatum)
+  FROM mitarbeiter;
+
+-- Eindeutigkeit
+SELECT vname, nname, COUNT(*)
+  FROM mitarbeiter
+ GROUP BY vname, nname HAVING COUNT(*) > 1;
+```
+
+**Vollständigkeit**
+
+
+| gesamt | ohne\_abt | pct |
+|---|---|---|
+| 10 | 1 | 10 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Vollständigkeit: Anteil NULL
+SELECT COUNT(*) AS gesamt,
+       COUNT(*) - COUNT(abt) AS ohne_abt,
+       ROUND(100.0*(COUNT(*)-COUNT(abt))/COUNT(*),1) AS pct
+  FROM mitarbeiter;
+
+-- Plausibilität
+SELECT MIN(gehalt), MAX(gehalt), MIN(gebdatum)
+  FROM mitarbeiter;
+
+-- Eindeutigkeit
+SELECT vname, nname, COUNT(*)
+  FROM mitarbeiter
+ GROUP BY vname, nname HAVING COUNT(*) > 1;
+```
+
+**Vollständigkeit**
+
+
+| gesamt | ohne\_abt | pct |
+|---|---|---|
+| 10 | 1 | 10 |
+:::
+:::
+
+## Regeln als Abfragen: Verstöße finden
+
+![](/vorlesung/bilder/vl06-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Regel: Leiter gehört zu seiner Abteilung
+SELECT a.aname, m.vname AS leiter
+  FROM abteilung a
+  JOIN mitarbeiter m ON m.mnr = a.leiter
+ WHERE m.abt IS DISTINCT FROM a.abtnr;
+
+-- Regel: Stunden je Mitarbeiter <= 40
+SELECT mnr, SUM(stunden) AS summe
+  FROM arbeitet_an
+ GROUP BY mnr
+HAVING SUM(stunden) > 40;
+```
+
+**Stunden \> 35 (zur Demonstration)**
+
+
+| mnr | summe |
+|---|---|
+
+**Muster**
+
+
+- Jede fachliche Regel wird zu einer Abfrage, die **keine** Zeile liefern darf. Läuft regelmäßig als Datenqualitätstest.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Regel: Leiter gehört zu seiner Abteilung
+SELECT a.aname, m.vname AS leiter
+  FROM abteilung a
+  JOIN mitarbeiter m ON m.mnr = a.leiter
+ WHERE m.abt IS DISTINCT FROM a.abtnr;
+
+-- Regel: Stunden je Mitarbeiter <= 40
+SELECT mnr, SUM(stunden) AS summe
+  FROM arbeitet_an
+ GROUP BY mnr
+HAVING SUM(stunden) > 40;
+```
+
+**Stunden \> 35 (zur Demonstration)**
+
+
+| mnr | summe |
+|---|---|
+
+**Muster**
+
+
+- Jede fachliche Regel wird zu einer Abfrage, die **keine** Zeile liefern darf. Läuft regelmäßig als Datenqualitätstest.
+:::
+:::
+
+## Duplikate erkennen und bereinigen
+
+![](/vorlesung/bilder/vl06-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Technik | Beispiel | Hinweis |
+|---|---|---|
+| Exakte Duplikate | GROUP BY alle Spalten, HAVING COUNT(\*) \> 1 | einfach, aber unscharf |
+| Standardisieren | TRIM, LOWER, UNACCENT, Schreibweisen vereinheitlichen | vor dem Vergleich |
+| Ähnlichkeit | Levenshtein, pg\_trgm, Soundex | Kandidatenpaare, dann manuell |
+| Zusammenführen | Merge: Überlebender Datensatz, Verweise umhängen | in einer Transaktion |
+| Verhindern | UNIQUE-Constraints, Normalisierung | besser als Bereinigung |
+
+**Beispiel Medieninformatik**
+
+
+- Bildsammlungen für KI-Training enthalten oft nahezu identische Bilder. Hash- oder Embedding-Vergleich (Vorlesung 12) findet sie.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Technik | Beispiel | Hinweis |
+|---|---|---|
+| Exakte Duplikate | GROUP BY alle Spalten, HAVING COUNT(\*) \> 1 | einfach, aber unscharf |
+| Standardisieren | TRIM, LOWER, UNACCENT, Schreibweisen vereinheitlichen | vor dem Vergleich |
+| Ähnlichkeit | Levenshtein, pg\_trgm, Soundex | Kandidatenpaare, dann manuell |
+| Zusammenführen | Merge: Überlebender Datensatz, Verweise umhängen | in einer Transaktion |
+| Verhindern | UNIQUE-Constraints, Normalisierung | besser als Bereinigung |
+
+**Beispiel Medieninformatik**
+
+
+- Bildsammlungen für KI-Training enthalten oft nahezu identische Bilder. Hash- oder Embedding-Vergleich (Vorlesung 12) findet sie.
+:::
+:::
+
+## Der Datenqualitäts-Regelkreis
+
+![](/vorlesung/bilder/vl06-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Messen**
+
+- Profiling, Regeln, Kennzahlen
+
+**2. Analysieren**
+
+- Ursachen finden
+
+**3. Bereinigen**
+
+- korrigieren, zusammenführen
+
+**4. Verhindern**
+
+- Constraints, Validierung, Prozesse
+
+**5. Überwachen**
+
+- Dashboards, Alarme
+
+**Governance**
+
+
+- Datenqualität braucht Verantwortliche (Data Owner) und klare Regeln, nicht nur Werkzeuge. Datenschutz und Löschkonzepte (Vorlesung 7) gehören dazu.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Messen**
+
+- Profiling, Regeln, Kennzahlen
+
+**2. Analysieren**
+
+- Ursachen finden
+
+**3. Bereinigen**
+
+- korrigieren, zusammenführen
+
+**4. Verhindern**
+
+- Constraints, Validierung, Prozesse
+
+**5. Überwachen**
+
+- Dashboards, Alarme
+
+**Governance**
+
+
+- Datenqualität braucht Verantwortliche (Data Owner) und klare Regeln, nicht nur Werkzeuge. Datenschutz und Löschkonzepte (Vorlesung 7) gehören dazu.
+:::
+:::
+
+## Datenqualität in KI- und Medienprojekten
+
+- **Label-Qualität**: falsch beschriftete Trainingsdaten verschlechtern Modelle
+- **Metadaten**: fehlende Lizenz, Urheber oder Aufnahmedatum machen Medien unbenutzbar
+- **Duplikate und Leakage**: dasselbe Bild in Trainings- und Testmenge verfälscht Ergebnisse
+- **Drift**: Datenverteilung ändert sich, Qualitätsregeln müssen mitwandern
+- **Provenienz**: Herkunft und Verarbeitungsschritte dokumentieren
+
+## Übung: Normalisieren
+
+![](/vorlesung/bilder/vl06-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Gegeben: `buchung(mnr, vname, projekt, ptitel, abteilung, stunden, kalenderwoche)`
+- FDs: mnr → vname, abteilung; projekt → ptitel; {mnr, projekt, kalenderwoche} → stunden
+- Aufgaben: (1) Schlüssel bestimmen, (2) Normalform angeben, (3) bis 3NF zerlegen, (4) Verlustfreiheit begründen
+- Zusatz: Datenqualitätsregeln als SQL-Abfragen formulieren
+
+**Übungsblatt 6**
+
+
+- Normalisierung und Entwurfskritik an einer Excel-Altlast des Studios.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Gegeben: `buchung(mnr, vname, projekt, ptitel, abteilung, stunden, kalenderwoche)`
+- FDs: mnr → vname, abteilung; projekt → ptitel; {mnr, projekt, kalenderwoche} → stunden
+- Aufgaben: (1) Schlüssel bestimmen, (2) Normalform angeben, (3) bis 3NF zerlegen, (4) Verlustfreiheit begründen
+- Zusatz: Datenqualitätsregeln als SQL-Abfragen formulieren
+
+**Übungsblatt 6**
+
+
+- Normalisierung und Entwurfskritik an einer Excel-Altlast des Studios.
+:::
+:::
+
+## Quiz: Welche Normalform?
+
+![](/vorlesung/bilder/vl06-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Relation `projekt(pnr, ptitel, abt, aname)` mit pnr → ptitel, abt, aname und abt → aname. In welcher Normalform befindet sie sich, und wie löst man das Problem?
+
+- Schlüssel `pnr` (einfach): 1NF und 2NF erfüllt
+- `abt → aname` ist transitiv (pnr → abt → aname): **nicht** in 3NF
+- Zerlegen: `projekt(pnr, ptitel, abt)` und `abteilung(abt, aname)`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Relation `projekt(pnr, ptitel, abt, aname)` mit pnr → ptitel, abt, aname und abt → aname. In welcher Normalform befindet sie sich, und wie löst man das Problem?
+
+- Schlüssel `pnr` (einfach): 1NF und 2NF erfüllt
+- `abt → aname` ist transitiv (pnr → abt → aname): **nicht** in 3NF
+- Zerlegen: `projekt(pnr, ptitel, abt)` und `abteilung(abt, aname)`
+:::
+:::
+
+## Zusammenfassung
+
+- Anomalien entstehen, wenn mehrere Sachverhalte in einer Relation stehen
+- Funktionale Abhängigkeiten, Attributhülle und kanonische Überdeckung sind das Handwerkszeug
+- 1NF (atomar), 2NF (voll abhängig), 3NF (nicht transitiv), BCNF (nur Superschlüssel)
+- Zerlegungen müssen verlustfrei sein; Abhängigkeitserhaltung ist wünschenswert
+- Denormalisierung ist ein bewusster, dokumentierter Kompromiss
+- Datenqualität: Dimensionen messen, Regeln als SQL, Fehler verhindern statt nur beheben
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: Integrität, Rechte und Datenschutz**
+
+- Constraints, Trigger, Stored Procedures
+- Rollen, Rechte, Row-Level-Security
+- DSGVO: Datenminimierung, Löschkonzepte, Pseudonymisierung
+**Übung 6**
+
+- Normalisierung und Entwurfskritik
+**Literatur**
+
+- Elmasri/Navathe: Kap. 14 und 15
+- Kleuker: Grundkurs Datenbankentwicklung, Kap. 8

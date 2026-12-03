@@ -1,0 +1,1640 @@
+## Agenda
+
+- Graphdatenbanken und Cypher (Neo4j)
+- Wide-Column-Stores am Beispiel Cassandra
+- Time-Series-Datenbanken (TimescaleDB, InfluxDB)
+- Vektordatenbanken: Embeddings, Ähnlichkeitssuche, pgvector
+- Retrieval-Augmented Generation (RAG) mit Datenbanken
+
+## Lernziele
+
+![](/vorlesung/bilder/vl12-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- Property-Graph-Modell, Wide-Column, Zeitreihen, Vektoren
+- Einsatzgebiete in Medienprojekten
+
+**Verstehen**
+
+
+- Warum Traversierung schneller als Joins sein kann
+- Wie Ähnlichkeitssuche und RAG funktionieren
+
+**Anwenden**
+
+
+- Cypher-Abfragen formulieren
+- Vektorsuche mit pgvector umsetzen
+
+**Leitfrage**
+
+
+- Wie findet PixelWerk „ähnliche Sprites“ zu einem Entwurf, „Kollegen mit ähnlichen Kompetenzen“ oder die Antwort auf „Wie lief der Release von Dungeon Dash?“
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- Property-Graph-Modell, Wide-Column, Zeitreihen, Vektoren
+- Einsatzgebiete in Medienprojekten
+
+**Verstehen**
+
+
+- Warum Traversierung schneller als Joins sein kann
+- Wie Ähnlichkeitssuche und RAG funktionieren
+
+**Anwenden**
+
+
+- Cypher-Abfragen formulieren
+- Vektorsuche mit pgvector umsetzen
+
+**Leitfrage**
+
+
+- Wie findet PixelWerk „ähnliche Sprites“ zu einem Entwurf, „Kollegen mit ähnlichen Kompetenzen“ oder die Antwort auf „Wie lief der Release von Dungeon Dash?“
+:::
+:::
+
+# Graphdatenbanken
+
+## Beziehungen im Mittelpunkt
+
+![](/vorlesung/bilder/vl12-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Frage | Relational | Graph |
+|---|---|---|
+| „Kollegen eines Kollegen“ (2 Ebenen) | 2 Joins über arbeitet\_an | (a)-\[:ARBEITET\_AN\]-\>()\<-\[:ARBEITET\_AN\]-(b) |
+| 6 Ebenen tief | 12 Joins, Laufzeit explodiert | Traversierung, Laufzeit abhängig vom Ausschnitt |
+| Pfad unbekannter Länge | rekursive CTE | \*1.. im Muster |
+| Schema | Tabellen und Fremdschlüssel | Knoten und Kanten, flexibel |
+
+**Idee**
+
+
+- Bei Graphdatenbanken sind Beziehungen **gespeichert**, nicht per Join berechnet („index-free adjacency“): Jeder Knoten zeigt direkt auf seine Nachbarn.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Frage | Relational | Graph |
+|---|---|---|
+| „Kollegen eines Kollegen“ (2 Ebenen) | 2 Joins über arbeitet\_an | (a)-\[:ARBEITET\_AN\]-\>()\<-\[:ARBEITET\_AN\]-(b) |
+| 6 Ebenen tief | 12 Joins, Laufzeit explodiert | Traversierung, Laufzeit abhängig vom Ausschnitt |
+| Pfad unbekannter Länge | rekursive CTE | \*1.. im Muster |
+| Schema | Tabellen und Fremdschlüssel | Knoten und Kanten, flexibel |
+
+**Idee**
+
+
+- Bei Graphdatenbanken sind Beziehungen **gespeichert**, nicht per Join berechnet („index-free adjacency“): Jeder Knoten zeigt direkt auf seine Nachbarn.
+:::
+:::
+
+## Das Property-Graph-Modell
+
+![](/vorlesung/bilder/vl12-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**:Mitarbeiter**
+
+- mnr: 2
+- vname: "Ben"
+
+**:Projekt**
+
+- pnr: 1
+- titel: "Dungeon Dash"
+
+**:Kompetenz**
+
+- name: "C#"
+
+**:ARBEITET\_AN {stunden: 20}**
+
+
+**:KANN {niveau: 4}**
+
+
+**:BRAUCHT**
+
+
+**Bausteine**
+
+- **Knoten** mit Labels (`:Mitarbeiter`)
+- **Kanten** gerichtet, mit Typ (`:ARBEITET_AN`)
+- **Properties** an Knoten und Kanten
+- Beziehungsattribut (`stunden`) wie im ER-Modell
+- Ein ER-Diagramm ist fast schon ein Graphmodell.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**:Mitarbeiter**
+
+- mnr: 2
+- vname: "Ben"
+
+**:Projekt**
+
+- pnr: 1
+- titel: "Dungeon Dash"
+
+**:Kompetenz**
+
+- name: "C#"
+
+**:ARBEITET\_AN {stunden: 20}**
+
+
+**:KANN {niveau: 4}**
+
+
+**:BRAUCHT**
+
+
+**Bausteine**
+
+- **Knoten** mit Labels (`:Mitarbeiter`)
+- **Kanten** gerichtet, mit Typ (`:ARBEITET_AN`)
+- **Properties** an Knoten und Kanten
+- Beziehungsattribut (`stunden`) wie im ER-Modell
+- Ein ER-Diagramm ist fast schon ein Graphmodell.
+:::
+:::
+
+## PixelWerk als Graph
+
+![](/vorlesung/bilder/vl12-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Abteilung**
+
+
+- Ben
+
+- Clara
+
+- Hannes
+
+- Dungeon Dash
+
+- C#
+
+**GEHÖRT\_ZU**
+
+
+**BERICHTET\_AN**
+
+
+**BERICHTET\_AN**
+
+
+**KANN**
+
+
+**Mehrere Beziehungsarten**
+
+- gleiche Knoten, verschiedene Kanten
+- Neue Beziehungstypen ohne Schemaänderung
+- Fragen quer über **alle** Beziehungen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Abteilung**
+
+
+- Ben
+
+- Clara
+
+- Hannes
+
+- Dungeon Dash
+
+- C#
+
+**GEHÖRT\_ZU**
+
+
+**BERICHTET\_AN**
+
+
+**BERICHTET\_AN**
+
+
+**KANN**
+
+
+**Mehrere Beziehungsarten**
+
+- gleiche Knoten, verschiedene Kanten
+- Neue Beziehungstypen ohne Schemaänderung
+- Fragen quer über **alle** Beziehungen
+:::
+:::
+
+## Cypher: Daten anlegen
+
+![](/vorlesung/bilder/vl12-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE (ben:Mitarbeiter  {mnr: 2, vname: 'Ben'}),
+       (clara:Mitarbeiter {mnr: 3, vname: 'Clara'}),
+       (dd:Projekt {pnr: 1, titel: 'Dungeon Dash'}),
+       (cs:Kompetenz {name: 'C#'}),
+       (ben)-[:ARBEITET_AN {stunden: 20}]->(dd),
+       (clara)-[:ARBEITET_AN {stunden: 10}]->(dd),
+       (ben)-[:BERICHTET_AN]->(clara),
+       (ben)-[:KANN {niveau: 4}]->(cs),
+       (clara)-[:KANN {niveau: 5}]->(cs);
+```
+
+**Cypher**
+
+- Deklarative Sprache für Graphen
+- Muster in **ASCII-Art**: `(a)-[:TYP]->(b)`
+- Knoten in `()`, Kanten in `[]`
+- Variablen binden Teile des Musters
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE (ben:Mitarbeiter  {mnr: 2, vname: 'Ben'}),
+       (clara:Mitarbeiter {mnr: 3, vname: 'Clara'}),
+       (dd:Projekt {pnr: 1, titel: 'Dungeon Dash'}),
+       (cs:Kompetenz {name: 'C#'}),
+       (ben)-[:ARBEITET_AN {stunden: 20}]->(dd),
+       (clara)-[:ARBEITET_AN {stunden: 10}]->(dd),
+       (ben)-[:BERICHTET_AN]->(clara),
+       (ben)-[:KANN {niveau: 4}]->(cs),
+       (clara)-[:KANN {niveau: 5}]->(cs);
+```
+
+**Cypher**
+
+- Deklarative Sprache für Graphen
+- Muster in **ASCII-Art**: `(a)-[:TYP]->(b)`
+- Knoten in `()`, Kanten in `[]`
+- Variablen binden Teile des Musters
+:::
+:::
+
+## Cypher: MATCH und RETURN
+
+![](/vorlesung/bilder/vl12-s09.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```cypher
+MATCH (m:Mitarbeiter)-[a:ARBEITET_AN]->
+      (p:Projekt {titel: 'Dungeon Dash'})
+RETURN m.vname AS name, a.stunden AS stunden
+ORDER BY stunden DESC;
+
+// Entspricht SQL:
+// SELECT m.vname, a.stunden
+//   FROM mitarbeiter m JOIN arbeitet_an a USING (mnr)
+//   JOIN projekt p USING (pnr)
+//  WHERE p.ptitel = 'Dungeon Dash'
+//  ORDER BY a.stunden DESC;
+```
+
+**Ergebnis**
+
+
+| name | stunden |
+|---|---|
+| Ben | 20 |
+| Clara | 10 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```cypher
+MATCH (m:Mitarbeiter)-[a:ARBEITET_AN]->
+      (p:Projekt {titel: 'Dungeon Dash'})
+RETURN m.vname AS name, a.stunden AS stunden
+ORDER BY stunden DESC;
+
+// Entspricht SQL:
+// SELECT m.vname, a.stunden
+//   FROM mitarbeiter m JOIN arbeitet_an a USING (mnr)
+//   JOIN projekt p USING (pnr)
+//  WHERE p.ptitel = 'Dungeon Dash'
+//  ORDER BY a.stunden DESC;
+```
+
+**Ergebnis**
+
+
+| name | stunden |
+|---|---|
+| Ben | 20 |
+| Clara | 10 |
+:::
+:::
+
+## Pfade variabler Länge
+
+![](/vorlesung/bilder/vl12-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```text
+// alle direkten und indirekten Vorgesetzten von Hannes
+MATCH (h:Mitarbeiter {vname: 'Hannes'})
+      -[:BERICHTET_AN*1..]->(chef)
+RETURN chef.vname;
+
+// bis zu 3 Hierarchieebenen
+MATCH p = (h:Mitarbeiter {vname:'Hannes'})
+          -[:BERICHTET_AN*1..3]->(chef)
+RETURN chef.vname, length(p) AS ebene;
+```
+
+`*1..`
+
+- „ein oder mehr Schritte“
+- Ersetzt die rekursive CTE aus Vorlesung 5
+- Obergrenze schützt vor Zyklen und Explosion
+- `p` = Pfad als Wert (Knoten und Kanten)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+// alle direkten und indirekten Vorgesetzten von Hannes
+MATCH (h:Mitarbeiter {vname: 'Hannes'})
+      -[:BERICHTET_AN*1..]->(chef)
+RETURN chef.vname;
+
+// bis zu 3 Hierarchieebenen
+MATCH p = (h:Mitarbeiter {vname:'Hannes'})
+          -[:BERICHTET_AN*1..3]->(chef)
+RETURN chef.vname, length(p) AS ebene;
+```
+
+`*1..`
+
+- „ein oder mehr Schritte“
+- Ersetzt die rekursive CTE aus Vorlesung 5
+- Obergrenze schützt vor Zyklen und Explosion
+- `p` = Pfad als Wert (Knoten und Kanten)
+:::
+:::
+
+## Aggregation und Empfehlungen
+
+![](/vorlesung/bilder/vl12-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```text
+// Kollegen mit gemeinsamen Kompetenzen
+MATCH (ben:Mitarbeiter {vname: 'Ben'})-[:KANN]->(k:Kompetenz)
+      <-[:KANN]-(andere:Mitarbeiter)
+WHERE andere <> ben
+RETURN andere.vname AS kollege,
+       count(k)     AS gemeinsam,
+       collect(k.name) AS kompetenzen
+ORDER BY gemeinsam DESC LIMIT 5;
+```
+
+**Aggregation**
+
+- `count`, `sum`, `avg`, `collect` (Liste)
+- Gruppierung **implizit** durch die RETURN-Spalten
+- Einfache Empfehlung: „Leute, die dasselbe können“
+- Klassiker: Produkt-, Freundes-, Inhaltsempfehlungen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+// Kollegen mit gemeinsamen Kompetenzen
+MATCH (ben:Mitarbeiter {vname: 'Ben'})-[:KANN]->(k:Kompetenz)
+      <-[:KANN]-(andere:Mitarbeiter)
+WHERE andere <> ben
+RETURN andere.vname AS kollege,
+       count(k)     AS gemeinsam,
+       collect(k.name) AS kompetenzen
+ORDER BY gemeinsam DESC LIMIT 5;
+```
+
+**Aggregation**
+
+- `count`, `sum`, `avg`, `collect` (Liste)
+- Gruppierung **implizit** durch die RETURN-Spalten
+- Einfache Empfehlung: „Leute, die dasselbe können“
+- Klassiker: Produkt-, Freundes-, Inhaltsempfehlungen
+:::
+:::
+
+## Kürzeste Pfade
+
+![](/vorlesung/bilder/vl12-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```text
+// Wie sind Ben und Ida über Projekte verbunden?
+MATCH p = shortestPath(
+  (a:Mitarbeiter {vname: 'Ben'})-
+  [:ARBEITET_AN*..6]-
+  (b:Mitarbeiter {vname: 'Ida'}))
+RETURN [n IN nodes(p) | coalesce(n.vname, n.titel)] AS weg;
+
+// -> ["Ben", "Dungeon Dash", "Eva", "Imagefilm", "Ida"]
+```
+
+**Anwendung**
+
+- „Six Degrees“: Wer kennt wen?
+- Kontaktketten, Abhängigkeiten, Netzwerkpfade
+- Eingebaute Algorithmen für kürzeste Wege
+- Mit Joins nur mit großem Aufwand
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+// Wie sind Ben und Ida über Projekte verbunden?
+MATCH p = shortestPath(
+  (a:Mitarbeiter {vname: 'Ben'})-
+  [:ARBEITET_AN*..6]-
+  (b:Mitarbeiter {vname: 'Ida'}))
+RETURN [n IN nodes(p) | coalesce(n.vname, n.titel)] AS weg;
+
+// -> ["Ben", "Dungeon Dash", "Eva", "Imagefilm", "Ida"]
+```
+
+**Anwendung**
+
+- „Six Degrees“: Wer kennt wen?
+- Kontaktketten, Abhängigkeiten, Netzwerkpfade
+- Eingebaute Algorithmen für kürzeste Wege
+- Mit Joins nur mit großem Aufwand
+:::
+:::
+
+## Traversierung statt Joins
+
+![](/vorlesung/bilder/vl12-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Aspekt | Relationale Datenbank | Graphdatenbank |
+|---|---|---|
+| Nachbarn finden | Index suchen, Join | Zeigern folgen (index-free adjacency) |
+| Kosten pro Hop | wachsen mit Tabellengröße (log N) | konstant, unabhängig von der Gesamtgröße |
+| Tiefe Beziehungsketten | sehr teuer | gut geeignet |
+| Aggregation über alle Daten | sehr gut (Scan, Spaltenformate) | schwächer |
+
+**Merke**
+
+
+- Graphdatenbanken glänzen bei **lokalen** Fragen (Ausschnitt um einen Startknoten), relationale bei **globalen** Auswertungen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Aspekt | Relationale Datenbank | Graphdatenbank |
+|---|---|---|
+| Nachbarn finden | Index suchen, Join | Zeigern folgen (index-free adjacency) |
+| Kosten pro Hop | wachsen mit Tabellengröße (log N) | konstant, unabhängig von der Gesamtgröße |
+| Tiefe Beziehungsketten | sehr teuer | gut geeignet |
+| Aggregation über alle Daten | sehr gut (Scan, Spaltenformate) | schwächer |
+
+**Merke**
+
+
+- Graphdatenbanken glänzen bei **lokalen** Fragen (Ausschnitt um einen Startknoten), relationale bei **globalen** Auswertungen.
+:::
+:::
+
+## Graph-Algorithmen und Einsatzfelder
+
+| Algorithmus | Frage | Beispiel Medieninformatik |
+|---|---|---|
+| PageRank, Zentralität | Wer ist wichtig? | Influencer im Social Graph |
+| Community Detection | Welche Gruppen gibt es? | Spielergilden, Interessengruppen |
+| Ähnlichkeit, Kollaborative Filter | Wer/was ist ähnlich? | Empfehlungen für Filme, Songs |
+| Kürzeste Pfade | Wie sind A und B verbunden? | Kontaktketten |
+| Wissensgraph | Wie hängen Begriffe zusammen? | Metadaten, Personen, Orte in Archiven |
+
+## Graphmodelle und Werkzeuge
+
+| Ansatz | Kennzeichen | Beispiele |
+|---|---|---|
+| Property Graph | Knoten, Kanten, Properties; Abfragen mit Cypher/GQL (ISO-Standard GQL 2024) | Neo4j, Memgraph, Apache AGE (PostgreSQL) |
+| RDF / Triple Store | Tripel Subjekt-Prädikat-Objekt; Abfragen mit SPARQL | Apache Jena, Wikidata |
+| Multi-Modell | Dokumente + Graph | ArangoDB |
+| SQL/PGQ | Graphmuster in SQL (SQL:2023) | neue Entwicklung in relationalen DBMS |
+
+# Wide-Column-Stores
+
+## Cassandra: Ring und Replikation
+
+![](/vorlesung/bilder/vl12-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Knoten A
+
+- Knoten B
+
+- Knoten C
+
+- Knoten D
+
+- Knoten E
+
+**Architektur**
+
+- **Ring** ohne Master: alle Knoten gleichberechtigt
+- Partitionsschlüssel wird gehasht und einem Knoten zugeordnet
+- Replikationsfaktor 3: Kopien auf den nächsten Knoten
+- Knoten fallen aus, System läuft weiter (AP)
+- Skaliert nahezu linear durch neue Knoten
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Knoten A
+
+- Knoten B
+
+- Knoten C
+
+- Knoten D
+
+- Knoten E
+
+**Architektur**
+
+- **Ring** ohne Master: alle Knoten gleichberechtigt
+- Partitionsschlüssel wird gehasht und einem Knoten zugeordnet
+- Replikationsfaktor 3: Kopien auf den nächsten Knoten
+- Knoten fallen aus, System läuft weiter (AP)
+- Skaliert nahezu linear durch neue Knoten
+:::
+:::
+
+## CQL: Tabelle nach dem Zugriff entwerfen
+
+![](/vorlesung/bilder/vl12-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE TABLE ereignis_pro_spieler (
+  spieler_id BIGINT,
+  zeit       TIMESTAMP,
+  typ        TEXT,
+  daten      MAP<TEXT, TEXT>,
+  PRIMARY KEY ((spieler_id), zeit)
+) WITH CLUSTERING ORDER BY (zeit DESC);
+
+SELECT * FROM ereignis_pro_spieler
+ WHERE spieler_id = 4711
+   AND zeit > '2026-01-01'
+ LIMIT 50;
+```
+
+**Primärschlüssel**
+
+- `(spieler_id)`: **Partitionsschlüssel** → Knoten
+- `zeit`: **Clustering-Schlüssel**: Sortierung innerhalb der Partition
+- Abfrage immer **mit** Partitionsschlüssel
+- Ergebnis: eine sortierte Zeile-für-Zeile-Lesung
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE TABLE ereignis_pro_spieler (
+  spieler_id BIGINT,
+  zeit       TIMESTAMP,
+  typ        TEXT,
+  daten      MAP<TEXT, TEXT>,
+  PRIMARY KEY ((spieler_id), zeit)
+) WITH CLUSTERING ORDER BY (zeit DESC);
+
+SELECT * FROM ereignis_pro_spieler
+ WHERE spieler_id = 4711
+   AND zeit > '2026-01-01'
+ LIMIT 50;
+```
+
+**Primärschlüssel**
+
+- `(spieler_id)`: **Partitionsschlüssel** → Knoten
+- `zeit`: **Clustering-Schlüssel**: Sortierung innerhalb der Partition
+- Abfrage immer **mit** Partitionsschlüssel
+- Ergebnis: eine sortierte Zeile-für-Zeile-Lesung
+:::
+:::
+
+## Abfragegetriebenes Modellieren
+
+![](/vorlesung/bilder/vl12-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Abfrage | Tabelle | Primärschlüssel |
+|---|---|---|
+| Ereignisse eines Spielers | ereignis\_pro\_spieler | ((spieler\_id), zeit) |
+| Ereignisse eines Typs pro Tag | ereignis\_pro\_typ\_tag | ((typ, tag), zeit, spieler\_id) |
+| Letzte Ereignisse einer Sitzung | ereignis\_pro\_sitzung | ((sitzung\_id), zeit) |
+
+**Denormalisierung**
+
+
+- Pro Abfrage eine Tabelle, Daten werden **mehrfach** gespeichert. Gegenteil der Normalisierung (Vorlesung 6): Lesezugriffe schnell, Schreibzugriffe wiederholt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Abfrage | Tabelle | Primärschlüssel |
+|---|---|---|
+| Ereignisse eines Spielers | ereignis\_pro\_spieler | ((spieler\_id), zeit) |
+| Ereignisse eines Typs pro Tag | ereignis\_pro\_typ\_tag | ((typ, tag), zeit, spieler\_id) |
+| Letzte Ereignisse einer Sitzung | ereignis\_pro\_sitzung | ((sitzung\_id), zeit) |
+
+**Denormalisierung**
+
+
+- Pro Abfrage eine Tabelle, Daten werden **mehrfach** gespeichert. Gegenteil der Normalisierung (Vorlesung 6): Lesezugriffe schnell, Schreibzugriffe wiederholt.
+:::
+:::
+
+## Schreibpfad (LSM-Tree)
+
+![](/vorlesung/bilder/vl12-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Commit-Log**
+
+- Schreibzugriff sequentiell protokollieren
+
+**2. Memtable**
+
+- im Speicher sortiert halten
+
+**3. SSTable**
+
+- bei Füllung unveränderliche Datei schreiben
+
+**4. Compaction**
+
+- SSTables im Hintergrund zusammenführen
+
+**Folge**
+
+
+- Schreibzugriffe sind **sehr schnell** (nur Anhängen), Lesezugriffe müssen mehrere SSTables prüfen (Bloom-Filter helfen).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Commit-Log**
+
+- Schreibzugriff sequentiell protokollieren
+
+**2. Memtable**
+
+- im Speicher sortiert halten
+
+**3. SSTable**
+
+- bei Füllung unveränderliche Datei schreiben
+
+**4. Compaction**
+
+- SSTables im Hintergrund zusammenführen
+
+**Folge**
+
+
+- Schreibzugriffe sind **sehr schnell** (nur Anhängen), Lesezugriffe müssen mehrere SSTables prüfen (Bloom-Filter helfen).
+:::
+:::
+
+## Tunable Consistency und Grenzen
+
+![](/vorlesung/bilder/vl12-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Thema | Beschreibung |
+|---|---|
+| Konsistenzstufen | ONE, QUORUM, ALL, LOCAL\_QUORUM: pro Anfrage wählbar (Quorum-Regel R + W \> N) |
+| Keine Joins | Abfragen nur über den Primärschlüssel; Verknüpfungen in der Anwendung oder per Denormalisierung |
+| Keine beliebigen WHERE-Bedingungen | Filter auf Nicht-Schlüssel nur mit ALLOW FILTERING (Vollscan, meiden) |
+| Löschen | erzeugt Tombstones, die Lesezugriffe verlangsamen |
+| Transaktionen | nur leichte Transaktionen (IF NOT EXISTS, Paxos) |
+
+**Einsatz**
+
+
+- Nachrichten-Feeds, Chat, IoT-Messwerte, Spiele-Events: sehr hohe Schreibraten, einfache Zugriffsmuster, Verfügbarkeit vor Konsistenz.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Thema | Beschreibung |
+|---|---|
+| Konsistenzstufen | ONE, QUORUM, ALL, LOCAL\_QUORUM: pro Anfrage wählbar (Quorum-Regel R + W \> N) |
+| Keine Joins | Abfragen nur über den Primärschlüssel; Verknüpfungen in der Anwendung oder per Denormalisierung |
+| Keine beliebigen WHERE-Bedingungen | Filter auf Nicht-Schlüssel nur mit ALLOW FILTERING (Vollscan, meiden) |
+| Löschen | erzeugt Tombstones, die Lesezugriffe verlangsamen |
+| Transaktionen | nur leichte Transaktionen (IF NOT EXISTS, Paxos) |
+
+**Einsatz**
+
+
+- Nachrichten-Feeds, Chat, IoT-Messwerte, Spiele-Events: sehr hohe Schreibraten, einfache Zugriffsmuster, Verfügbarkeit vor Konsistenz.
+:::
+:::
+
+# Time-Series-Datenbanken
+
+## Zeitreihendaten
+
+![](/vorlesung/bilder/vl12-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Messwerte mit **Zeitstempel**: FPS, Latenz, Temperatur, Klicks, Preise
+- Fast ausschließlich **Anfügen** (append-only), selten Änderungen
+- Typische Abfragen: Aggregation über Zeitfenster, letzter Wert, Trends, Anomalien
+- Riesige Mengen, alte Daten verlieren an Wert: **Retention** und **Downsampling**
+- Spezialisierte Systeme komprimieren zeitlich benachbarte Werte stark (Faktor 10 und mehr)
+
+**Beispiel Medieninformatik**
+
+
+- Server- und Client-Telemetrie von Dungeon Dash: Bildrate, Latenz, Abstürze je Gerätetyp, 100 000 Messwerte pro Sekunde.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Messwerte mit **Zeitstempel**: FPS, Latenz, Temperatur, Klicks, Preise
+- Fast ausschließlich **Anfügen** (append-only), selten Änderungen
+- Typische Abfragen: Aggregation über Zeitfenster, letzter Wert, Trends, Anomalien
+- Riesige Mengen, alte Daten verlieren an Wert: **Retention** und **Downsampling**
+- Spezialisierte Systeme komprimieren zeitlich benachbarte Werte stark (Faktor 10 und mehr)
+
+**Beispiel Medieninformatik**
+
+
+- Server- und Client-Telemetrie von Dungeon Dash: Bildrate, Latenz, Abstürze je Gerätetyp, 100 000 Messwerte pro Sekunde.
+:::
+:::
+
+## TimescaleDB: Hypertable
+
+![](/vorlesung/bilder/vl12-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE TABLE messung (
+  zeit       TIMESTAMPTZ NOT NULL,
+  geraet     TEXT,
+  fps        REAL,
+  latenz_ms  REAL
+);
+
+SELECT create_hypertable('messung', 'zeit');
+
+SELECT time_bucket('1 hour', zeit) AS stunde,
+       geraet, AVG(fps), MAX(latenz_ms)
+  FROM messung
+ WHERE zeit > now() - INTERVAL '1 day'
+ GROUP BY stunde, geraet ORDER BY stunde;
+```
+
+**Erweiterung von PostgreSQL**
+
+- Hypertable: automatische **Partitionierung** nach Zeit (Chunks)
+- Volle SQL-Kompatibilität
+- `time_bucket` gruppiert nach Zeitfenstern
+- Kompression, Retention-Policies
+- Continuous Aggregates (inkrementelle Materialized Views)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE TABLE messung (
+  zeit       TIMESTAMPTZ NOT NULL,
+  geraet     TEXT,
+  fps        REAL,
+  latenz_ms  REAL
+);
+
+SELECT create_hypertable('messung', 'zeit');
+
+SELECT time_bucket('1 hour', zeit) AS stunde,
+       geraet, AVG(fps), MAX(latenz_ms)
+  FROM messung
+ WHERE zeit > now() - INTERVAL '1 day'
+ GROUP BY stunde, geraet ORDER BY stunde;
+```
+
+**Erweiterung von PostgreSQL**
+
+- Hypertable: automatische **Partitionierung** nach Zeit (Chunks)
+- Volle SQL-Kompatibilität
+- `time_bucket` gruppiert nach Zeitfenstern
+- Kompression, Retention-Policies
+- Continuous Aggregates (inkrementelle Materialized Views)
+:::
+:::
+
+## InfluxDB: Datenmodell
+
+![](/vorlesung/bilder/vl12-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Baustein | Bedeutung | Beispiel |
+|---|---|---|
+| Measurement | Messreihe (wie Tabelle) | telemetrie |
+| Tags | indizierte Metadaten (Strings) | geraet=pixel7, version=1.2 |
+| Fields | gemessene Werte (nicht indiziert) | fps=58.3, latenz=41i |
+| Timestamp | Zeitpunkt (ns) | 1731240000000000000 |
+
+**Line Protocol**
+
+
+- `telemetrie,geraet=pixel7,version=1.2 fps=58.3,latenz=41i 1731240000000000000`. Anfragen: Flux oder InfluxQL (SQL in neueren Versionen).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Baustein | Bedeutung | Beispiel |
+|---|---|---|
+| Measurement | Messreihe (wie Tabelle) | telemetrie |
+| Tags | indizierte Metadaten (Strings) | geraet=pixel7, version=1.2 |
+| Fields | gemessene Werte (nicht indiziert) | fps=58.3, latenz=41i |
+| Timestamp | Zeitpunkt (ns) | 1731240000000000000 |
+
+**Line Protocol**
+
+
+- `telemetrie,geraet=pixel7,version=1.2 fps=58.3,latenz=41i 1731240000000000000`. Anfragen: Flux oder InfluxQL (SQL in neueren Versionen).
+:::
+:::
+
+## Beispiel: Telemetrie-Auswertung
+
+![](/vorlesung/bilder/vl12-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Interpretation**
+
+- abends: Spielerzahl steigt
+- FPS sinkt, Latenz steigt
+- Alarmregel: Latenz \> 100 ms über 5 Minuten
+**Retention**
+
+- Rohdaten 30 Tage, Stundenmittel 1 Jahr, Tagesmittel dauerhaft
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Interpretation**
+
+- abends: Spielerzahl steigt
+- FPS sinkt, Latenz steigt
+- Alarmregel: Latenz \> 100 ms über 5 Minuten
+**Retention**
+
+- Rohdaten 30 Tage, Stundenmittel 1 Jahr, Tagesmittel dauerhaft
+:::
+:::
+
+## Retention, Kompression, Downsampling
+
+| Technik | Wirkung |
+|---|---|
+| Retention-Policy | Rohdaten nach 30 Tagen automatisch löschen (Speicherbegrenzung, DSGVO) |
+| Downsampling | Stundenmittel statt Sekundenwerte speichern |
+| Kompression | Delta-Kodierung, Gorilla, Spaltenformat |
+| Continuous Aggregate | Aggregate laufend und inkrementell berechnen |
+
+# Vektordatenbanken und KI
+
+## Embeddings: Bedeutung als Vektor
+
+![](/vorlesung/bilder/vl12-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Eingabe | Modell | Ergebnis |
+|---|---|---|
+| Text („mittelalterliche Burg im Nebel“) | Sprachmodell (z. B. Sentence-Transformer) | Vektor mit 384 bis 3072 Zahlen |
+| Bild (Sprite, Foto) | Bildmodell (z. B. CLIP) | Vektor mit 512 Zahlen |
+| Audio (Soundeffekt) | Audiomodell | Vektor |
+
+**Idee**
+
+
+- Ähnliche Bedeutung = **nahe beieinander** im Vektorraum. „Burg im Nebel“ und „Schloss im Dunst“ liegen dicht beisammen, „Raumschiff“ weit entfernt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Eingabe | Modell | Ergebnis |
+|---|---|---|
+| Text („mittelalterliche Burg im Nebel“) | Sprachmodell (z. B. Sentence-Transformer) | Vektor mit 384 bis 3072 Zahlen |
+| Bild (Sprite, Foto) | Bildmodell (z. B. CLIP) | Vektor mit 512 Zahlen |
+| Audio (Soundeffekt) | Audiomodell | Vektor |
+
+**Idee**
+
+
+- Ähnliche Bedeutung = **nahe beieinander** im Vektorraum. „Burg im Nebel“ und „Schloss im Dunst“ liegen dicht beisammen, „Raumschiff“ weit entfernt.
+:::
+:::
+
+## Ähnlichkeitsmaße
+
+![](/vorlesung/bilder/vl12-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Objekt | Embedding (3-dim. Beispiel) | Kosinus-Ähnlichkeit zum Ritter |
+|---|---|---|
+| Ritter-Sprite | (0.9, 0.1, 0.2) | 1.00 |
+| Drachen-Sprite | (0.8, 0.3, 0.1) | 0.97 |
+| Raumschiff-Sprite | (0.1, 0.9, 0.7) | 0.30 |
+
+**Maße**
+
+
+- **Kosinus**: Winkel (−1 bis 1), **euklidisch**: Abstand, **Skalarprodukt**: bei normierten Vektoren gleich Kosinus. Reale Embeddings haben hunderte Dimensionen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Objekt | Embedding (3-dim. Beispiel) | Kosinus-Ähnlichkeit zum Ritter |
+|---|---|---|
+| Ritter-Sprite | (0.9, 0.1, 0.2) | 1.00 |
+| Drachen-Sprite | (0.8, 0.3, 0.1) | 0.97 |
+| Raumschiff-Sprite | (0.1, 0.9, 0.7) | 0.30 |
+
+**Maße**
+
+
+- **Kosinus**: Winkel (−1 bis 1), **euklidisch**: Abstand, **Skalarprodukt**: bei normierten Vektoren gleich Kosinus. Reale Embeddings haben hunderte Dimensionen.
+:::
+:::
+
+## Nächste-Nachbarn-Suche
+
+- Gesucht: die k Vektoren mit dem geringsten Abstand zur Anfrage
+- **Exakt** (kNN): alle Vektoren vergleichen, O(N·d): bei Millionen zu langsam
+- **Approximativ** (ANN): Index liefert die meisten, nicht garantiert alle richtigen Nachbarn
+- Abwägung: **Recall** (Trefferqualität) gegen Latenz und Speicher
+- Fluch der hohen Dimensionen: klassische B-Bäume helfen nicht
+
+## ANN-Indexverfahren
+
+| Verfahren | Idee | Merkmal |
+|---|---|---|
+| IVF (Inverted File) | Vektoren in Cluster einteilen, nur nahe Cluster durchsuchen | wenig Speicher, Training nötig |
+| HNSW | mehrschichtiger Nachbarschaftsgraph, grob nach fein navigieren | sehr schnell, hoher Recall, mehr Speicher |
+| PQ (Product Quantization) | Vektoren komprimieren | große Datenmengen |
+| DiskANN | graphbasiert, auf SSD | sehr große Bestände |
+
+## pgvector in PostgreSQL
+
+![](/vorlesung/bilder/vl12-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE EXTENSION vector;
+
+CREATE TABLE sprite (
+  id        SERIAL PRIMARY KEY,
+  name      TEXT,
+  stil      TEXT,
+  embedding vector(512)
+);
+
+CREATE INDEX ON sprite
+  USING hnsw (embedding vector_cosine_ops);
+
+-- 5 ähnlichste Sprites zu einem Entwurf
+SELECT name, embedding <=> :entwurf AS distanz
+  FROM sprite
+ ORDER BY embedding <=> :entwurf
+ LIMIT 5;
+```
+
+**Operatoren**
+
+- `<->` euklidischer Abstand
+- `<=>` Kosinus-Distanz
+- `<#>` negatives Skalarprodukt
+- Index muss zum Operator passen
+- Vektoren wie normale Spalte: Transaktionen, Joins, Rechte
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE EXTENSION vector;
+
+CREATE TABLE sprite (
+  id        SERIAL PRIMARY KEY,
+  name      TEXT,
+  stil      TEXT,
+  embedding vector(512)
+);
+
+CREATE INDEX ON sprite
+  USING hnsw (embedding vector_cosine_ops);
+
+-- 5 ähnlichste Sprites zu einem Entwurf
+SELECT name, embedding <=> :entwurf AS distanz
+  FROM sprite
+ ORDER BY embedding <=> :entwurf
+ LIMIT 5;
+```
+
+**Operatoren**
+
+- `<->` euklidischer Abstand
+- `<=>` Kosinus-Distanz
+- `<#>` negatives Skalarprodukt
+- Index muss zum Operator passen
+- Vektoren wie normale Spalte: Transaktionen, Joins, Rechte
+:::
+:::
+
+## Python: Embedding erzeugen und suchen
+
+![](/vorlesung/bilder/vl12-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+from sentence_transformers import SentenceTransformer
+import psycopg
+
+modell = SentenceTransformer("all-MiniLM-L6-v2")
+frage = "mittelalterliche Burg im Nebel"
+vektor = modell.encode(frage).tolist()      # 384 Zahlen
+
+with psycopg.connect("dbname=pixelwerk") as conn:
+    zeilen = conn.execute(
+        "SELECT titel FROM asset "
+        "ORDER BY embedding <=> %s::vector LIMIT 5",
+        (vektor,)).fetchall()
+    print(zeilen)
+```
+
+**Ablauf**
+
+- 1. Modell erzeugt Embedding der Anfrage
+- 2. Datenbank sucht ähnliche Vektoren
+- 3. Treffer sind Assets, Dokumente, Bilder
+- Gleiches Modell für Daten und Anfrage verwenden!
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+from sentence_transformers import SentenceTransformer
+import psycopg
+
+modell = SentenceTransformer("all-MiniLM-L6-v2")
+frage = "mittelalterliche Burg im Nebel"
+vektor = modell.encode(frage).tolist()      # 384 Zahlen
+
+with psycopg.connect("dbname=pixelwerk") as conn:
+    zeilen = conn.execute(
+        "SELECT titel FROM asset "
+        "ORDER BY embedding <=> %s::vector LIMIT 5",
+        (vektor,)).fetchall()
+    print(zeilen)
+```
+
+**Ablauf**
+
+- 1. Modell erzeugt Embedding der Anfrage
+- 2. Datenbank sucht ähnliche Vektoren
+- 3. Treffer sind Assets, Dokumente, Bilder
+- Gleiches Modell für Daten und Anfrage verwenden!
+:::
+:::
+
+## Vektordatenbanken im Überblick
+
+![](/vorlesung/bilder/vl12-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Typ | Beispiele | Stärke | Schwäche |
+|---|---|---|---|
+| Erweiterung einer Datenbank | pgvector, Elasticsearch, MongoDB Atlas Vector | ein System, Transaktionen, Filter über Metadaten | begrenzte Skalierung |
+| Spezialisiert | Milvus, Qdrant, Weaviate | sehr große Mengen, viele Indexarten | zusätzliches System |
+| Verwaltet | Pinecone | kein Betrieb | Abhängigkeit, Kosten |
+
+**Empfehlung**
+
+
+- Für Millionen Vektoren genügt oft pgvector. Spezialisierte Systeme lohnen bei sehr großen Beständen und hohen Anfrageraten.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Typ | Beispiele | Stärke | Schwäche |
+|---|---|---|---|
+| Erweiterung einer Datenbank | pgvector, Elasticsearch, MongoDB Atlas Vector | ein System, Transaktionen, Filter über Metadaten | begrenzte Skalierung |
+| Spezialisiert | Milvus, Qdrant, Weaviate | sehr große Mengen, viele Indexarten | zusätzliches System |
+| Verwaltet | Pinecone | kein Betrieb | Abhängigkeit, Kosten |
+
+**Empfehlung**
+
+
+- Für Millionen Vektoren genügt oft pgvector. Spezialisierte Systeme lohnen bei sehr großen Beständen und hohen Anfrageraten.
+:::
+:::
+
+## Hybride Suche: Vektor + Filter + Volltext
+
+![](/vorlesung/bilder/vl12-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT a.titel,
+       a.embedding <=> :q AS distanz
+  FROM asset a
+  JOIN mitarbeiter m ON m.mnr = a.besitzer
+ WHERE a.typ = 'textur'                -- relationaler Filter
+   AND a.meta @> '{"lizenz":"intern"}' -- JSONB-Filter
+   AND to_tsvector('german', a.beschreibung)
+       @@ plainto_tsquery('german', 'burg')   -- Volltext
+ ORDER BY a.embedding <=> :q           -- Ähnlichkeit
+ LIMIT 10;
+```
+
+**Stärke von PostgreSQL**
+
+- Relationen, JSONB, Volltext und Vektor in **einer** Abfrage
+- Rechte und RLS gelten auch hier
+- Hybride Suche verbessert Treffer deutlich
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT a.titel,
+       a.embedding <=> :q AS distanz
+  FROM asset a
+  JOIN mitarbeiter m ON m.mnr = a.besitzer
+ WHERE a.typ = 'textur'                -- relationaler Filter
+   AND a.meta @> '{"lizenz":"intern"}' -- JSONB-Filter
+   AND to_tsvector('german', a.beschreibung)
+       @@ plainto_tsquery('german', 'burg')   -- Volltext
+ ORDER BY a.embedding <=> :q           -- Ähnlichkeit
+ LIMIT 10;
+```
+
+**Stärke von PostgreSQL**
+
+- Relationen, JSONB, Volltext und Vektor in **einer** Abfrage
+- Rechte und RLS gelten auch hier
+- Hybride Suche verbessert Treffer deutlich
+:::
+:::
+
+## Retrieval-Augmented Generation (RAG)
+
+![](/vorlesung/bilder/vl12-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Frage**
+
+- Nutzer stellt Frage
+
+**2. Embedding**
+
+- Frage wird in Vektor umgewandelt
+
+**3. Retrieval**
+
+- ähnliche Textstücke aus der Datenbank holen
+
+**4. Prompt**
+
+- Frage + Treffer als Kontext an das Sprachmodell
+
+**5. Antwort**
+
+- Modell formuliert Antwort mit Quellen
+
+**Warum RAG?**
+
+
+- Sprachmodelle kennen die **internen** Daten nicht und erfinden gern („Halluzination“). RAG liefert aktuelles, firmeneigenes Wissen zur Laufzeit und nennt Quellen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Frage**
+
+- Nutzer stellt Frage
+
+**2. Embedding**
+
+- Frage wird in Vektor umgewandelt
+
+**3. Retrieval**
+
+- ähnliche Textstücke aus der Datenbank holen
+
+**4. Prompt**
+
+- Frage + Treffer als Kontext an das Sprachmodell
+
+**5. Antwort**
+
+- Modell formuliert Antwort mit Quellen
+
+**Warum RAG?**
+
+
+- Sprachmodelle kennen die **internen** Daten nicht und erfinden gern („Halluzination“). RAG liefert aktuelles, firmeneigenes Wissen zur Laufzeit und nennt Quellen.
+:::
+:::
+
+## RAG-Architektur bei PixelWerk
+
+![](/vorlesung/bilder/vl12-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Mitarbeiter fragt
+
+**Assistent-API**
+
+
+- Sprachmodell
+
+- Embedding-Modell
+
+**PostgreSQL**
+
+**pgvector + Volltext**
+
+**+ Rechte (RLS)**
+
+
+- Projektdoku
+- Wiki, Tickets
+- (Chunks)
+
+**Indexierung**
+
+
+**Komponenten**
+
+- Dokumente werden in **Chunks** zerlegt und eingebettet
+- Abruf berücksichtigt Rechte des Fragenden
+- Antwort mit Quellenangabe
+- Aktualisierung bei Änderungen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Mitarbeiter fragt
+
+**Assistent-API**
+
+
+- Sprachmodell
+
+- Embedding-Modell
+
+**PostgreSQL**
+
+**pgvector + Volltext**
+
+**+ Rechte (RLS)**
+
+
+- Projektdoku
+- Wiki, Tickets
+- (Chunks)
+
+**Indexierung**
+
+
+**Komponenten**
+
+- Dokumente werden in **Chunks** zerlegt und eingebettet
+- Abruf berücksichtigt Rechte des Fragenden
+- Antwort mit Quellenangabe
+- Aktualisierung bei Änderungen
+:::
+:::
+
+## RAG: Entwurfsfragen
+
+| Thema | Entscheidung | Verbindung zur Vorlesung |
+|---|---|---|
+| Chunking | Größe (200 bis 800 Token), Überlappung, nach Struktur | Datenmodell der Dokumente |
+| Metadaten | Projekt, Autor, Datum, Vertraulichkeit je Chunk | Datenqualität (Vorlesung 6) |
+| Zugriffsrechte | Nur Chunks, die der Fragende sehen darf (RLS) | Rechte (Vorlesung 7) |
+| Personenbezug | Löschen aus Index bei Löschanfrage | DSGVO (Vorlesung 7) |
+| Aktualität | Neu-Indexierung, Versionierung | Transaktionen (Vorlesung 8) |
+| Qualität | Recall@k, Antwortbewertung, Feedback | Optimierung (Vorlesung 9) |
+
+## Herausforderungen
+
+| Problem | Auswirkung | Gegenmaßnahme |
+|---|---|---|
+| Schlechte Daten | falsche oder veraltete Antworten | Datenqualität, Quellenpflege |
+| Halluzination | plausible, aber falsche Aussagen | Quellenpflicht, Abstain bei fehlenden Treffern |
+| Berechtigungen | vertrauliche Inhalte werden preisgegeben | Filter vor der Ähnlichkeitssuche |
+| Personenbezogene Daten | DSGVO-Verstöße | Minimierung, Löschkonzept, Pseudonymisierung |
+| Kosten und Latenz | große Modelle, viele Vektoren | Caching, kleinere Modelle, ANN-Parameter |
+
+## Evaluation von Vektorsuche
+
+![](/vorlesung/bilder/vl12-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Kennzahl | Bedeutung |
+|---|---|
+| Recall@k | Anteil der wirklich relevanten (oder exakten) Nachbarn unter den k Treffern |
+| Precision@k | Anteil relevanter Treffer unter den k gelieferten |
+| Latenz (P50, P95) | Antwortzeit der Suche |
+| Index-Größe, Build-Zeit | Speicher und Aufwand beim Aufbau |
+| Parameter | HNSW ef\_search, m; IVF lists, probes: Recall gegen Latenz |
+
+**Vorgehen**
+
+
+- Testmenge mit bekannten Treffern aufbauen, Parameter variieren, Kompromiss messen: wie bei Indexen in Vorlesung 9.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Kennzahl | Bedeutung |
+|---|---|
+| Recall@k | Anteil der wirklich relevanten (oder exakten) Nachbarn unter den k Treffern |
+| Precision@k | Anteil relevanter Treffer unter den k gelieferten |
+| Latenz (P50, P95) | Antwortzeit der Suche |
+| Index-Größe, Build-Zeit | Speicher und Aufwand beim Aufbau |
+| Parameter | HNSW ef\_search, m; IVF lists, probes: Recall gegen Latenz |
+
+**Vorgehen**
+
+
+- Testmenge mit bekannten Treffern aufbauen, Parameter variieren, Kompromiss messen: wie bei Indexen in Vorlesung 9.
+:::
+:::
+
+## Polyglot Persistence: Gesamtbild PixelWerk
+
+![](/vorlesung/bilder/vl12-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Aufgabe | System | Begründung |
+|---|---|---|
+| Personal, Projekte, Stunden | PostgreSQL | Konsistenz, Transaktionen, SQL |
+| Asset-Metadaten | PostgreSQL JSONB (oder MongoDB) | flexible Felder |
+| Sessions, Highscores, Cache | Redis | Geschwindigkeit |
+| Kollegen- und Wissensnetz | Neo4j | Beziehungen, Pfade |
+| Spielereignisse | Cassandra oder TimescaleDB | Schreibrate |
+| Telemetrie | TimescaleDB / InfluxDB | Zeitreihen |
+| Ähnlichkeit, RAG | pgvector | Vektoren neben relationalen Daten |
+
+**Diskussion**
+
+
+- Jedes zusätzliche System kostet Betrieb, Sicherheit und Konsistenz zwischen den Systemen. Wie viele braucht ein 40-köpfiges Studio wirklich?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Aufgabe | System | Begründung |
+|---|---|---|
+| Personal, Projekte, Stunden | PostgreSQL | Konsistenz, Transaktionen, SQL |
+| Asset-Metadaten | PostgreSQL JSONB (oder MongoDB) | flexible Felder |
+| Sessions, Highscores, Cache | Redis | Geschwindigkeit |
+| Kollegen- und Wissensnetz | Neo4j | Beziehungen, Pfade |
+| Spielereignisse | Cassandra oder TimescaleDB | Schreibrate |
+| Telemetrie | TimescaleDB / InfluxDB | Zeitreihen |
+| Ähnlichkeit, RAG | pgvector | Vektoren neben relationalen Daten |
+
+**Diskussion**
+
+
+- Jedes zusätzliche System kostet Betrieb, Sicherheit und Konsistenz zwischen den Systemen. Wie viele braucht ein 40-köpfiges Studio wirklich?
+:::
+:::
+
+## Übung: Graph und Vektorsuche (Teil 2)
+
+![](/vorlesung/bilder/vl12-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Neo4j in Docker starten, PixelWerk-Beziehungen laden (CSV-Import)
+- Cypher: Kollegen mit gleichen Kompetenzen, Vorgesetztenkette, kürzester Weg zwischen zwei Personen
+- pgvector: 20 Texte mit Embeddings versehen, Ähnlichkeitssuche und Hybridsuche
+- Vergleichen Sie Graph und rekursive CTE bei der Vorgesetztenkette
+- Bonus: kleine RAG-Pipeline
+
+**Übungsblatt 12**
+
+
+- Graph (Cypher), Vektorsuche (pgvector) und Technologieentscheidung.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Neo4j in Docker starten, PixelWerk-Beziehungen laden (CSV-Import)
+- Cypher: Kollegen mit gleichen Kompetenzen, Vorgesetztenkette, kürzester Weg zwischen zwei Personen
+- pgvector: 20 Texte mit Embeddings versehen, Ähnlichkeitssuche und Hybridsuche
+- Vergleichen Sie Graph und rekursive CTE bei der Vorgesetztenkette
+- Bonus: kleine RAG-Pipeline
+
+**Übungsblatt 12**
+
+
+- Graph (Cypher), Vektorsuche (pgvector) und Technologieentscheidung.
+:::
+:::
+
+## Quiz: Welche Datenbank?
+
+![](/vorlesung/bilder/vl12-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Wählen Sie je Aufgabe ein System: (a) Empfehlungen „Kollegen, die ähnliches können“, (b) 200 000 Messwerte pro Sekunde, Auswertung nach Zeitfenstern, (c) Ähnliche Bilder zu einem Foto finden, (d) Sensor-Zustand eines Gerätes der letzten Stunde, extrem schnell.
+
+- (a) Graphdatenbank (Neo4j)
+- (b) TimescaleDB, InfluxDB (oder Cassandra für reine Schreiblast)
+- (c) Vektordatenbank (pgvector)
+- (d) Redis (Key-Value, TTL)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Wählen Sie je Aufgabe ein System: (a) Empfehlungen „Kollegen, die ähnliches können“, (b) 200 000 Messwerte pro Sekunde, Auswertung nach Zeitfenstern, (c) Ähnliche Bilder zu einem Foto finden, (d) Sensor-Zustand eines Gerätes der letzten Stunde, extrem schnell.
+
+- (a) Graphdatenbank (Neo4j)
+- (b) TimescaleDB, InfluxDB (oder Cassandra für reine Schreiblast)
+- (c) Vektordatenbank (pgvector)
+- (d) Redis (Key-Value, TTL)
+:::
+:::
+
+## Zusammenfassung
+
+- Graphdatenbanken: Beziehungen als Daten, Cypher, Traversierung und Pfade
+- Wide-Column (Cassandra): abfragegetriebenes Modell, hohe Schreibraten, Verfügbarkeit
+- Time-Series: Zeitbucket-Aggregation, Retention, Kompression
+- Vektordatenbanken: Embeddings, ANN-Indexe (HNSW, IVF), pgvector
+- RAG verbindet Datenbanken und Sprachmodelle: Qualität, Rechte und Datenschutz bleiben Datenbankthemen
+- Polyglot Persistence: bewusst wenige, passende Systeme
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: Verteilte Datenbanken, Analytik und Trends**
+
+- Replikation, Sharding, Konsistenzmodelle, NewSQL/Cloud
+- OLTP vs. OLAP, Data Warehouse, Lakehouse
+**Übung 12**
+
+- Graph und Vektorsuche
+**Literatur**
+
+- Robinson/Webber/Eifrem: Graph Databases
+- pgvector-Dokumentation, Neo4j Cypher Manual

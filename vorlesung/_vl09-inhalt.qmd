@@ -1,0 +1,1511 @@
+## Agenda
+
+- Warum Indexe? Kostenmodell: Seitenzugriffe
+- B-Bäume, B+-Bäume, Hash-Indexe und weitere Indextypen
+- Anfrageverarbeitung: Zugriffspfade, Join-Algorithmen, Kostenschätzung
+- `EXPLAIN` und `EXPLAIN ANALYZE` lesen
+- Tuning: SARGable Prädikate, Indexstrategie, typische Fallen
+
+## Lernziele
+
+![](/vorlesung/bilder/vl09-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- Aufbau von B+-Bäumen
+- Zugriffspfade und Join-Verfahren
+
+**Verstehen**
+
+
+- Warum Indexe Suche beschleunigen und Schreiben verlangsamen
+- Wie der Optimierer Pläne bewertet
+
+**Anwenden**
+
+
+- Indexe gezielt anlegen
+- Ausführungspläne analysieren und Anfragen verbessern
+
+**Leitfrage**
+
+
+- Die Abfrage nach den Ereignissen eines Spielers dauert bei 100 Millionen Zeilen 4 Sekunden. Wie bringt man sie auf 1 Millisekunde?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- Aufbau von B+-Bäumen
+- Zugriffspfade und Join-Verfahren
+
+**Verstehen**
+
+
+- Warum Indexe Suche beschleunigen und Schreiben verlangsamen
+- Wie der Optimierer Pläne bewertet
+
+**Anwenden**
+
+
+- Indexe gezielt anlegen
+- Ausführungspläne analysieren und Anfragen verbessern
+
+**Leitfrage**
+
+
+- Die Abfrage nach den Ereignissen eines Spielers dauert bei 100 Millionen Zeilen 4 Sekunden. Wie bringt man sie auf 1 Millisekunde?
+:::
+:::
+
+# Warum Indexe?
+
+## Das Problem: Suche ohne Index
+
+![](/vorlesung/bilder/vl09-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Größe der Tabelle | Lesegeschwindigkeit | Sequentielles Durchsuchen |
+|---|---|---|
+| 1 GB | HDD 100 MB/s | ca. 10 s |
+| 10 GB | HDD 100 MB/s | ca. 100 s |
+| 10 GB | NVMe-SSD 3 GB/s | ca. 3 bis 4 s |
+| 10 GB, mit Index | beliebig | wenige Seiten, Millisekunden |
+
+**Beispiel Medieninformatik**
+
+
+- Die Telemetrie-Tabelle `spiel_event` von Dungeon Dash wächst täglich um Millionen Zeilen. Ohne Index wird jede Spieler-Abfrage zum Volltext-Scan.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Größe der Tabelle | Lesegeschwindigkeit | Sequentielles Durchsuchen |
+|---|---|---|
+| 1 GB | HDD 100 MB/s | ca. 10 s |
+| 10 GB | HDD 100 MB/s | ca. 100 s |
+| 10 GB | NVMe-SSD 3 GB/s | ca. 3 bis 4 s |
+| 10 GB, mit Index | beliebig | wenige Seiten, Millisekunden |
+
+**Beispiel Medieninformatik**
+
+
+- Die Telemetrie-Tabelle `spiel_event` von Dungeon Dash wächst täglich um Millionen Zeilen. Ohne Index wird jede Spieler-Abfrage zum Volltext-Scan.
+:::
+:::
+
+## Prinzip eines Index
+
+![](/vorlesung/bilder/vl09-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Index (sortiert)**
+
+- Schlüssel → Zeiger
+- 1 → Seite 7
+- 2 → Seite 3
+- 3 → Seite 7
+- 4 → Seite 1
+- …
+
+**Tabelle (Heap)**
+
+- Seite 1: Zeilen …
+- Seite 3: Zeilen …
+- Seite 7: Zeilen …
+- (unsortiert)
+
+**Zeiger auf Zeile**
+
+
+**Idee**
+
+- Zusatzstruktur mit **sortierten** Schlüsselwerten und Verweisen
+- Wie das Stichwortverzeichnis eines Buches
+- Suche im Index, dann gezielter Zugriff auf die Tabellenseite
+- Index ist **redundant** und muss bei jeder Änderung mitgepflegt werden
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Index (sortiert)**
+
+- Schlüssel → Zeiger
+- 1 → Seite 7
+- 2 → Seite 3
+- 3 → Seite 7
+- 4 → Seite 1
+- …
+
+**Tabelle (Heap)**
+
+- Seite 1: Zeilen …
+- Seite 3: Zeilen …
+- Seite 7: Zeilen …
+- (unsortiert)
+
+**Zeiger auf Zeile**
+
+
+**Idee**
+
+- Zusatzstruktur mit **sortierten** Schlüsselwerten und Verweisen
+- Wie das Stichwortverzeichnis eines Buches
+- Suche im Index, dann gezielter Zugriff auf die Tabellenseite
+- Index ist **redundant** und muss bei jeder Änderung mitgepflegt werden
+:::
+:::
+
+## Kostenmodell: Seitenzugriffe
+
+- Teuerste Operation: **Lesen einer Seite** vom Hintergrundspeicher
+- CPU-Zeit ist meist zweitrangig (Vorlesung 1: RAM ≈ 100 000 × schneller als HDD)
+- Kostenmaß: Zahl der Seitenzugriffe, unterschieden in **sequentiell** (billig) und **zufällig** (teuer)
+- PostgreSQL: `seq_page_cost = 1.0`, `random_page_cost = 4.0` (SSD: oft auf 1.1 gesenkt)
+- Ziel des Optimierers: den Plan mit den geringsten **geschätzten Gesamtkosten** finden
+
+# B-Bäume und weitere Indextypen
+
+## Warum nicht einfach ein binärer Suchbaum?
+
+- Ein binärer Baum mit 100 Millionen Schlüsseln hat Höhe ≈ 27: **27 Seitenzugriffe**
+- Knoten enthalten nur einen Schlüssel: Seite (8 KB) ist verschwendet
+- **B-Baum**: ein Knoten = eine Seite mit **hunderten** Schlüsseln
+- Dadurch sehr hoher **Verzweigungsgrad** und sehr geringe Höhe (3 bis 4)
+- Balanciert: alle Blätter auf gleicher Tiefe, garantierte Laufzeit O(log N)
+
+## B+-Baum: Aufbau
+
+![](/vorlesung/bilder/vl09-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**20 \| 40**
+
+
+- 5 \| 10 \| 15
+
+- 25 \| 30 \| 35
+
+- 45 \| 50 \| 60
+
+- 1..5 \| 6..10 \| 11..15
+
+- 21..25 \| 26..30 \| …
+
+- 41..45 \| 46..50 \| …
+
+**B+-Baum**
+
+- innere Knoten: nur Wegweiser (Schlüssel + Kindzeiger)
+- **Blätter**: Schlüssel mit Zeigern auf Zeilen
+- Blätter sind **verkettet**: Bereichsabfragen durchlaufen sie sequentiell
+- Alle Pfade gleich lang
+- Standardindex fast aller DBMS
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**20 \| 40**
+
+
+- 5 \| 10 \| 15
+
+- 25 \| 30 \| 35
+
+- 45 \| 50 \| 60
+
+- 1..5 \| 6..10 \| 11..15
+
+- 21..25 \| 26..30 \| …
+
+- 41..45 \| 46..50 \| …
+
+**B+-Baum**
+
+- innere Knoten: nur Wegweiser (Schlüssel + Kindzeiger)
+- **Blätter**: Schlüssel mit Zeigern auf Zeilen
+- Blätter sind **verkettet**: Bereichsabfragen durchlaufen sie sequentiell
+- Alle Pfade gleich lang
+- Standardindex fast aller DBMS
+:::
+:::
+
+## Suche im B+-Baum
+
+![](/vorlesung/bilder/vl09-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Wurzel**
+
+- Schlüssel mit den Wegweisern vergleichen, passenden Kindzeiger folgen
+
+**2. Innere Knoten**
+
+- wiederholen bis zur Blattebene
+
+**3. Blatt**
+
+- Schlüssel suchen, Zeiger auf die Tabellenzeile holen
+
+**4. Tabelle**
+
+- eine weitere Seite lesen
+
+**Bereichsabfrage**
+
+
+- `BETWEEN 20 AND 40`: einmal bis zum Blatt für 20, dann entlang der Blattkette bis 40.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Wurzel**
+
+- Schlüssel mit den Wegweisern vergleichen, passenden Kindzeiger folgen
+
+**2. Innere Knoten**
+
+- wiederholen bis zur Blattebene
+
+**3. Blatt**
+
+- Schlüssel suchen, Zeiger auf die Tabellenzeile holen
+
+**4. Tabelle**
+
+- eine weitere Seite lesen
+
+**Bereichsabfrage**
+
+
+- `BETWEEN 20 AND 40`: einmal bis zum Blatt für 20, dann entlang der Blattkette bis 40.
+:::
+:::
+
+## Einfügen und Split
+
+![](/vorlesung/bilder/vl09-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- 10 \| 20 \| 30 \| 40 (voll)
+
+- Einfügen von 25
+
+- 10 \| 20
+
+- 25 \| 30 \| 40
+
+**Elternknoten: ↑ 25**
+
+
+**Split**
+
+
+**Einfügen**
+
+- Blatt suchen, Schlüssel einsortieren
+- Platz? Fertig
+- Blatt voll: **teilen (Split)**, mittleren Schlüssel nach oben geben
+- Kann sich bis zur Wurzel fortsetzen (Baum wächst nach oben)
+- Löschen: Knoten zu leer → mit Nachbarn zusammenlegen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- 10 \| 20 \| 30 \| 40 (voll)
+
+- Einfügen von 25
+
+- 10 \| 20
+
+- 25 \| 30 \| 40
+
+**Elternknoten: ↑ 25**
+
+
+**Split**
+
+
+**Einfügen**
+
+- Blatt suchen, Schlüssel einsortieren
+- Platz? Fertig
+- Blatt voll: **teilen (Split)**, mittleren Schlüssel nach oben geben
+- Kann sich bis zur Wurzel fortsetzen (Baum wächst nach oben)
+- Löschen: Knoten zu leer → mit Nachbarn zusammenlegen
+:::
+:::
+
+## Höhe eines B+-Baums
+
+![](/vorlesung/bilder/vl09-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Zeilen N | Verzweigungsgrad 100 | Verzweigungsgrad 500 |
+|---|---|---|
+| 1 Million | 3 Ebenen | 3 Ebenen |
+| 100 Millionen | 4 Ebenen | 3 Ebenen |
+| 10 Milliarden | 5 Ebenen | 4 Ebenen |
+
+**Faustformel**
+
+
+- Höhe ≈ ⌈log\_f(N)⌉ mit f = Zahl der Einträge pro Seite. Der Index wächst um einen Faktor, die Suchkosten um **eine** Seite. Die oberen Ebenen liegen fast immer im Cache.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Zeilen N | Verzweigungsgrad 100 | Verzweigungsgrad 500 |
+|---|---|---|
+| 1 Million | 3 Ebenen | 3 Ebenen |
+| 100 Millionen | 4 Ebenen | 3 Ebenen |
+| 10 Milliarden | 5 Ebenen | 4 Ebenen |
+
+**Faustformel**
+
+
+- Höhe ≈ ⌈log\_f(N)⌉ mit f = Zahl der Einträge pro Seite. Der Index wächst um einen Faktor, die Suchkosten um **eine** Seite. Die oberen Ebenen liegen fast immer im Cache.
+:::
+:::
+
+## Seitenzugriffe: sequentiell vs. Index
+
+![](/vorlesung/bilder/vl09-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Annahmen**
+
+- 100 Zeilen je Tabellenseite
+- Verzweigungsgrad 500
+- Suche nach **einer** Zeile
+**Aussage**
+
+- Der Aufwand wächst mit dem Index logarithmisch, mit dem Scan linear.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Annahmen**
+
+- 100 Zeilen je Tabellenseite
+- Verzweigungsgrad 500
+- Suche nach **einer** Zeile
+**Aussage**
+
+- Der Aufwand wächst mit dem Index logarithmisch, mit dem Scan linear.
+:::
+:::
+
+## Clustered und Nicht-Clustered
+
+|  | Clustered | Nicht-clustered (sekundär) |
+|---|---|---|
+| Tabellenzeilen | physisch in Schlüsselreihenfolge | unabhängig vom Index |
+| Anzahl je Tabelle | höchstens einer | beliebig viele |
+| Bereichsabfragen | sehr schnell (benachbarte Seiten) | viele Zufallszugriffe |
+| InnoDB (MariaDB) | Primärschlüssel = Clustered Index | speichert Primärschlüssel als Zeiger |
+| PostgreSQL | Heap unsortiert; CLUSTER einmalig | alle Indexe zeigen auf Heap-Position |
+
+## Zusammengesetzte Indexe: Reihenfolge zählt
+
+![](/vorlesung/bilder/vl09-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Index | Unterstützt | Unterstützt nicht |
+|---|---|---|
+| (abt, gehalt) | WHERE abt = 1<br>WHERE abt = 1 AND gehalt \> 60000 | WHERE gehalt \> 60000 (allein) |
+| (gehalt, abt) | WHERE gehalt \> 60000<br>WHERE gehalt = 60000 AND abt = 1 | WHERE abt = 1 (allein) |
+
+**Regel**
+
+
+- **Leftmost-Prefix**: Der Index hilft für die linken Spalten in der Reihenfolge der Definition. Gleichheitsspalten zuerst, Bereichsspalte zuletzt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Index | Unterstützt | Unterstützt nicht |
+|---|---|---|
+| (abt, gehalt) | WHERE abt = 1<br>WHERE abt = 1 AND gehalt \> 60000 | WHERE gehalt \> 60000 (allein) |
+| (gehalt, abt) | WHERE gehalt \> 60000<br>WHERE gehalt = 60000 AND abt = 1 | WHERE abt = 1 (allein) |
+
+**Regel**
+
+
+- **Leftmost-Prefix**: Der Index hilft für die linken Spalten in der Reihenfolge der Definition. Gleichheitsspalten zuerst, Bereichsspalte zuletzt.
+:::
+:::
+
+## Covering Index und Index-Only Scan
+
+![](/vorlesung/bilder/vl09-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Abfrage: Gehälter pro Abteilung
+SELECT abt, gehalt FROM mitarbeiter
+ WHERE abt = 1;
+
+-- Index enthält alle benötigten Spalten
+CREATE INDEX idx_mit_abt_gehalt
+    ON mitarbeiter (abt) INCLUDE (gehalt);
+
+-- Plan: Index Only Scan -> kein Zugriff
+--       auf die Tabelle nötig
+```
+
+**Covering**
+
+- Alle Spalten der Abfrage liegen im Index
+- **Index-Only Scan**: Tabellenseiten bleiben unberührt
+- `INCLUDE` fügt Spalten ohne Sortierwirkung hinzu
+- Preis: größerer Index
+- Voraussetzung: gepflegte Sichtbarkeitskarte (VACUUM)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Abfrage: Gehälter pro Abteilung
+SELECT abt, gehalt FROM mitarbeiter
+ WHERE abt = 1;
+
+-- Index enthält alle benötigten Spalten
+CREATE INDEX idx_mit_abt_gehalt
+    ON mitarbeiter (abt) INCLUDE (gehalt);
+
+-- Plan: Index Only Scan -> kein Zugriff
+--       auf die Tabelle nötig
+```
+
+**Covering**
+
+- Alle Spalten der Abfrage liegen im Index
+- **Index-Only Scan**: Tabellenseiten bleiben unberührt
+- `INCLUDE` fügt Spalten ohne Sortierwirkung hinzu
+- Preis: größerer Index
+- Voraussetzung: gepflegte Sichtbarkeitskarte (VACUUM)
+:::
+:::
+
+## Partielle und Ausdrucksindexe
+
+![](/vorlesung/bilder/vl09-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Nur offene Render-Jobs (kleiner Index)
+CREATE INDEX idx_job_offen
+    ON render_job (prioritaet)
+ WHERE status = 'offen';
+
+-- Suche unabhängig von Groß/Kleinschreibung
+CREATE INDEX idx_mit_nname_lower
+    ON mitarbeiter (lower(nname));
+
+SELECT * FROM mitarbeiter
+ WHERE lower(nname) = 'krause';
+```
+
+**Partiell**
+
+- Index nur über Teil der Zeilen
+- klein, schnell, ideal für Warteschlangen und „aktiv“-Flags
+**Ausdruck**
+
+- Index über berechneten Wert
+- Die Abfrage muss **denselben Ausdruck** verwenden
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Nur offene Render-Jobs (kleiner Index)
+CREATE INDEX idx_job_offen
+    ON render_job (prioritaet)
+ WHERE status = 'offen';
+
+-- Suche unabhängig von Groß/Kleinschreibung
+CREATE INDEX idx_mit_nname_lower
+    ON mitarbeiter (lower(nname));
+
+SELECT * FROM mitarbeiter
+ WHERE lower(nname) = 'krause';
+```
+
+**Partiell**
+
+- Index nur über Teil der Zeilen
+- klein, schnell, ideal für Warteschlangen und „aktiv“-Flags
+**Ausdruck**
+
+- Index über berechneten Wert
+- Die Abfrage muss **denselben Ausdruck** verwenden
+:::
+:::
+
+## Hash-Indexe
+
+![](/vorlesung/bilder/vl09-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Eigenschaft | B+-Baum | Hash |
+|---|---|---|
+| Gleichheit = | ja | ja, sehr schnell (O(1)) |
+| Bereich \<, BETWEEN | ja | nein |
+| Sortierung ORDER BY | ja | nein |
+| Präfixsuche LIKE 'abc%' | ja (bei passender Sortierung) | nein |
+| Einsatz | Standard | selten, reine Gleichheitssuche |
+
+**Praxis**
+
+
+- Hash-Indexe sind selten notwendig: B-Bäume sind fast genauso schnell und viel flexibler. Hash-Strukturen finden sich dagegen in Hash Joins und In-Memory-Systemen (Redis).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Eigenschaft | B+-Baum | Hash |
+|---|---|---|
+| Gleichheit = | ja | ja, sehr schnell (O(1)) |
+| Bereich \<, BETWEEN | ja | nein |
+| Sortierung ORDER BY | ja | nein |
+| Präfixsuche LIKE 'abc%' | ja (bei passender Sortierung) | nein |
+| Einsatz | Standard | selten, reine Gleichheitssuche |
+
+**Praxis**
+
+
+- Hash-Indexe sind selten notwendig: B-Bäume sind fast genauso schnell und viel flexibler. Hash-Strukturen finden sich dagegen in Hash Joins und In-Memory-Systemen (Redis).
+:::
+:::
+
+## Weitere Indextypen in PostgreSQL
+
+| Typ | Einsatz | Beispiel Medieninformatik |
+|---|---|---|
+| GIN | zusammengesetzte Werte: Volltext, JSONB, Arrays | Volltextsuche in Untertiteln, Tags von Assets |
+| GiST / SP-GiST | Geometrie, Bereiche, Nächste-Nachbarn | Standortsuche (PostGIS), Zeiträume |
+| BRIN | sehr große, nach Zeit sortierte Tabellen | Ereignisprotokolle, Telemetrie |
+| HNSW / IVFFlat (pgvector) | Ähnlichkeitssuche über Embeddings | ähnliche Bilder oder Sounds (Vorlesung 12) |
+
+## Volltext- und JSON-Indexe
+
+![](/vorlesung/bilder/vl09-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Volltextsuche (GIN)
+CREATE INDEX idx_asset_fts ON asset
+  USING GIN (to_tsvector('german', beschreibung));
+
+SELECT titel FROM asset
+ WHERE to_tsvector('german', beschreibung)
+       @@ to_tsquery('german', 'nebel & wald');
+
+-- JSONB-Metadaten (GIN)
+CREATE INDEX idx_asset_meta ON asset USING GIN (meta);
+SELECT * FROM asset WHERE meta @> '{"codec": "h264"}';
+```
+
+**Medien**
+
+- Metadaten unterschiedlicher Assets (JSONB)
+- Volltext in Beschreibungen und Untertiteln
+- Ein Index für „enthält“-Abfragen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Volltextsuche (GIN)
+CREATE INDEX idx_asset_fts ON asset
+  USING GIN (to_tsvector('german', beschreibung));
+
+SELECT titel FROM asset
+ WHERE to_tsvector('german', beschreibung)
+       @@ to_tsquery('german', 'nebel & wald');
+
+-- JSONB-Metadaten (GIN)
+CREATE INDEX idx_asset_meta ON asset USING GIN (meta);
+SELECT * FROM asset WHERE meta @> '{"codec": "h264"}';
+```
+
+**Medien**
+
+- Metadaten unterschiedlicher Assets (JSONB)
+- Volltext in Beschreibungen und Untertiteln
+- Ein Index für „enthält“-Abfragen
+:::
+:::
+
+# Anfrageverarbeitung
+
+## Ausführungsplan als Operatorbaum
+
+![](/vorlesung/bilder/vl09-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Sort (nname)**
+
+
+**Hash Join (abt = abtnr)**
+
+
+- Index Scan mitarbeiter (gehalt \> 60000)
+
+- Seq Scan abteilung
+
+**Planbaum**
+
+- Blätter: Zugriff auf Tabellen oder Indexe
+- innere Knoten: Operatoren (Join, Sort, Aggregation)
+- Zeilen fließen **von unten nach oben**
+- Der Optimierer wählt Operatoren, Reihenfolge und Zugriffspfade
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Sort (nname)**
+
+
+**Hash Join (abt = abtnr)**
+
+
+- Index Scan mitarbeiter (gehalt \> 60000)
+
+- Seq Scan abteilung
+
+**Planbaum**
+
+- Blätter: Zugriff auf Tabellen oder Indexe
+- innere Knoten: Operatoren (Join, Sort, Aggregation)
+- Zeilen fließen **von unten nach oben**
+- Der Optimierer wählt Operatoren, Reihenfolge und Zugriffspfade
+:::
+:::
+
+## Zugriffspfade
+
+![](/vorlesung/bilder/vl09-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Operator | Wirkung | Günstig, wenn … |
+|---|---|---|
+| Seq Scan | ganze Tabelle sequentiell lesen | viele Zeilen treffen (\> ca. 5 bis 10 %), kleine Tabelle |
+| Index Scan | Index durchlaufen, Zeilen einzeln holen | wenige Treffer, hohe Selektivität |
+| Index Only Scan | nur Index lesen | Index deckt alle Spalten ab |
+| Bitmap Index/Heap Scan | Treffer vormerken, Seiten sortiert lesen | mittlere Trefferzahl, mehrere Indexe kombiniert |
+
+**Überraschung**
+
+
+- Der Optimierer ignoriert einen Index **bewusst**, wenn der Seq Scan billiger wäre. Das ist kein Fehler.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Operator | Wirkung | Günstig, wenn … |
+|---|---|---|
+| Seq Scan | ganze Tabelle sequentiell lesen | viele Zeilen treffen (\> ca. 5 bis 10 %), kleine Tabelle |
+| Index Scan | Index durchlaufen, Zeilen einzeln holen | wenige Treffer, hohe Selektivität |
+| Index Only Scan | nur Index lesen | Index deckt alle Spalten ab |
+| Bitmap Index/Heap Scan | Treffer vormerken, Seiten sortiert lesen | mittlere Trefferzahl, mehrere Indexe kombiniert |
+
+**Überraschung**
+
+
+- Der Optimierer ignoriert einen Index **bewusst**, wenn der Seq Scan billiger wäre. Das ist kein Fehler.
+:::
+:::
+
+## Join-Algorithmen
+
+![](/vorlesung/bilder/vl09-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Verfahren | Idee | Aufwand | Geeignet für |
+|---|---|---|---|
+| Nested Loop | für jede Zeile links die rechte Seite suchen (mit Index) | O(n · log m) mit Index | kleine Eingaben, selektive Joins |
+| Hash Join | kleinere Tabelle in Hashtabelle, größere sondieren | O(n + m) | große Mengen, Gleichheitsjoins |
+| Merge Join | beide Eingaben sortieren, parallel durchlaufen | O(n log n + m log m) | sortierte Eingaben, Bereichsbedingungen |
+
+**Medienbeispiel**
+
+
+- Join von 100 Millionen Ereignissen mit 5 Millionen Spielern: Hash Join. Join einer einzelnen Spieler-Zeile mit ihren Ereignissen: Nested Loop mit Index.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Verfahren | Idee | Aufwand | Geeignet für |
+|---|---|---|---|
+| Nested Loop | für jede Zeile links die rechte Seite suchen (mit Index) | O(n · log m) mit Index | kleine Eingaben, selektive Joins |
+| Hash Join | kleinere Tabelle in Hashtabelle, größere sondieren | O(n + m) | große Mengen, Gleichheitsjoins |
+| Merge Join | beide Eingaben sortieren, parallel durchlaufen | O(n log n + m log m) | sortierte Eingaben, Bereichsbedingungen |
+
+**Medienbeispiel**
+
+
+- Join von 100 Millionen Ereignissen mit 5 Millionen Spielern: Hash Join. Join einer einzelnen Spieler-Zeile mit ihren Ereignissen: Nested Loop mit Index.
+:::
+:::
+
+## Hash Join
+
+![](/vorlesung/bilder/vl09-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Build**
+
+- kleine Tabelle abteilung
+- Hashtabelle auf abtnr
+
+- **Hashtabelle** im Speicher
+
+**Probe**
+
+- große Tabelle mitarbeiter
+- Zeile für Zeile
+
+**Treffer → Ergebniszeile**
+
+
+**abt hashen**
+
+
+**Ablauf**
+
+- 1. Kleinere Eingabe in Hashtabelle (nach Joinspalte)
+- 2. Größere Eingabe zeilenweise sondieren
+- 3. Treffer ausgeben
+- Passt die Hashtabelle nicht in `work_mem`, wird auf die Platte ausgelagert (langsamer)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Build**
+
+- kleine Tabelle abteilung
+- Hashtabelle auf abtnr
+
+- **Hashtabelle** im Speicher
+
+**Probe**
+
+- große Tabelle mitarbeiter
+- Zeile für Zeile
+
+**Treffer → Ergebniszeile**
+
+
+**abt hashen**
+
+
+**Ablauf**
+
+- 1. Kleinere Eingabe in Hashtabelle (nach Joinspalte)
+- 2. Größere Eingabe zeilenweise sondieren
+- 3. Treffer ausgeben
+- Passt die Hashtabelle nicht in `work_mem`, wird auf die Platte ausgelagert (langsamer)
+:::
+:::
+
+## Join-Reihenfolge und Planauswahl
+
+- Bei n Tabellen gibt es ca. n! Join-Reihenfolgen: 10 Tabellen ≈ 3,6 Millionen
+- Optimierer nutzt **dynamische Programmierung** (bis ca. 8 bis 12 Tabellen) und danach heuristische Verfahren (GEQO)
+- Reihenfolge ist entscheidend: kleine Zwischenergebnisse zuerst
+- Wichtig für die Praxis: Je weniger Tabellen in einer Abfrage, desto verlässlicher der Plan
+
+## Kostenschätzung und Statistiken
+
+![](/vorlesung/bilder/vl09-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Größe | Quelle | Verwendung |
+|---|---|---|
+| Zeilenzahl, Seitenzahl | pg\_class.reltuples, relpages | Kosten für Seq Scan |
+| Häufigste Werte, Histogramm | pg\_stats | Selektivität von WHERE-Bedingungen |
+| Anzahl verschiedener Werte (n\_distinct) | pg\_stats | Join- und GROUP-BY-Größen |
+| Korrelation Spalte/Heap-Reihenfolge | pg\_stats.correlation | Kosten für Index Scan |
+
+**Selektivität**
+
+
+- Anteil der Zeilen, die eine Bedingung erfüllen. `abt = 1` bei 3 von 10 Mitarbeitern: Selektivität 0,3. Statistiken entstehen durch `ANALYZE` (automatisch durch autovacuum).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Größe | Quelle | Verwendung |
+|---|---|---|
+| Zeilenzahl, Seitenzahl | pg\_class.reltuples, relpages | Kosten für Seq Scan |
+| Häufigste Werte, Histogramm | pg\_stats | Selektivität von WHERE-Bedingungen |
+| Anzahl verschiedener Werte (n\_distinct) | pg\_stats | Join- und GROUP-BY-Größen |
+| Korrelation Spalte/Heap-Reihenfolge | pg\_stats.correlation | Kosten für Index Scan |
+
+**Selektivität**
+
+
+- Anteil der Zeilen, die eine Bedingung erfüllen. `abt = 1` bei 3 von 10 Mitarbeitern: Selektivität 0,3. Statistiken entstehen durch `ANALYZE` (automatisch durch autovacuum).
+:::
+:::
+
+## Wenn die Schätzung danebenliegt
+
+| Ursache | Symptom | Gegenmaßnahme |
+|---|---|---|
+| Veraltete Statistik | geschätzt 100 Zeilen, tatsächlich 1 Million | ANALYZE tabelle |
+| Korrelierte Spalten | Schätzung zu niedrig bei ort = … AND plz = … | CREATE STATISTICS |
+| Funktionen auf Spalten | Standardschätzwerte | Ausdrucksindex, generierte Spalte |
+| Parameter/Prepared Statements | generischer Plan passt nicht | Planwahl prüfen, plan\_cache\_mode |
+
+# EXPLAIN: Pläne lesen
+
+## EXPLAIN: erster Blick
+
+![](/vorlesung/bilder/vl09-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+EXPLAIN
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Seq Scan on spiel_event
+  (cost=0.00..1893432.00 rows=100 width=64)
+  Filter: (spieler_id = 4711)
+```
+
+**Lesen**
+
+- **cost=a..b**: Startkosten .. Gesamtkosten (willkürliche Einheit)
+- **rows**: geschätzte Zeilenzahl
+- **width**: Zeilenbreite in Bytes
+- Der Plan wird nur **geplant**, nicht ausgeführt
+- Beispielausgabe, gekürzt
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+EXPLAIN
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Seq Scan on spiel_event
+  (cost=0.00..1893432.00 rows=100 width=64)
+  Filter: (spieler_id = 4711)
+```
+
+**Lesen**
+
+- **cost=a..b**: Startkosten .. Gesamtkosten (willkürliche Einheit)
+- **rows**: geschätzte Zeilenzahl
+- **width**: Zeilenbreite in Bytes
+- Der Plan wird nur **geplant**, nicht ausgeführt
+- Beispielausgabe, gekürzt
+:::
+:::
+
+## EXPLAIN ANALYZE: gemessen
+
+![](/vorlesung/bilder/vl09-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Seq Scan on spiel_event
+  (cost=0.00..1893432.00 rows=100 width=64)
+  (actual time=0.043..4130.2 rows=96 loops=1)
+  Filter: (spieler_id = 4711)
+  Rows Removed by Filter: 99999904
+  Buffers: shared hit=1234 read=240198
+Planning Time: 0.1 ms
+Execution Time: 4130.3 ms
+```
+
+**Zusätzlich**
+
+- **actual time** und **rows** (tatsächlich)
+- **Rows Removed by Filter**: wie viel verworfen
+- **Buffers**: hit (Cache) vs. read (Platte)
+- Vorsicht: führt die Abfrage wirklich aus, bei `UPDATE/DELETE` in Transaktion mit ROLLBACK
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Seq Scan on spiel_event
+  (cost=0.00..1893432.00 rows=100 width=64)
+  (actual time=0.043..4130.2 rows=96 loops=1)
+  Filter: (spieler_id = 4711)
+  Rows Removed by Filter: 99999904
+  Buffers: shared hit=1234 read=240198
+Planning Time: 0.1 ms
+Execution Time: 4130.3 ms
+```
+
+**Zusätzlich**
+
+- **actual time** und **rows** (tatsächlich)
+- **Rows Removed by Filter**: wie viel verworfen
+- **Buffers**: hit (Cache) vs. read (Platte)
+- Vorsicht: führt die Abfrage wirklich aus, bei `UPDATE/DELETE` in Transaktion mit ROLLBACK
+:::
+:::
+
+## Vorher und nachher: Index anlegen
+
+![](/vorlesung/bilder/vl09-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE INDEX idx_event_spieler
+    ON spiel_event (spieler_id);
+
+EXPLAIN (ANALYZE)
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Index Scan using idx_event_spieler on spiel_event
+  (cost=0.57..420.31 rows=100 width=64)
+  (actual time=0.031..0.210 rows=96 loops=1)
+  Index Cond: (spieler_id = 4711)
+Execution Time: 0.3 ms
+```
+
+**Ergebnis**
+
+- von **4130 ms** auf **0,3 ms**
+- Faktor \> 10 000
+- Der Plan wechselte von Seq Scan auf Index Scan
+- Preis: Index belegt Platz und kostet bei jedem INSERT
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE INDEX idx_event_spieler
+    ON spiel_event (spieler_id);
+
+EXPLAIN (ANALYZE)
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Index Scan using idx_event_spieler on spiel_event
+  (cost=0.57..420.31 rows=100 width=64)
+  (actual time=0.031..0.210 rows=96 loops=1)
+  Index Cond: (spieler_id = 4711)
+Execution Time: 0.3 ms
+```
+
+**Ergebnis**
+
+- von **4130 ms** auf **0,3 ms**
+- Faktor \> 10 000
+- Der Plan wechselte von Seq Scan auf Index Scan
+- Preis: Index belegt Platz und kostet bei jedem INSERT
+:::
+:::
+
+## Join-Plan lesen
+
+![](/vorlesung/bilder/vl09-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+EXPLAIN ANALYZE
+SELECT s.name, count(*)
+  FROM spiel_event e JOIN spieler s ON s.id = e.spieler_id
+ WHERE e.zeit > now() - interval '1 day'
+ GROUP BY s.name;
+
+HashAggregate (actual time=812..819 rows=5200)
+  -> Hash Join (actual time=95..640 rows=1200000)
+     Hash Cond: (e.spieler_id = s.id)
+     -> Index Scan using idx_event_zeit on spiel_event e
+     -> Hash (actual time=60..60 rows=5000000)
+        -> Seq Scan on spieler s
+```
+
+**Planbaum von unten**
+
+- 1. Seq Scan auf `spieler` → Hash
+- 2. Index Scan auf Ereignisse der letzten 24 h
+- 3. Hash Join
+- 4. Gruppieren (HashAggregate)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+EXPLAIN ANALYZE
+SELECT s.name, count(*)
+  FROM spiel_event e JOIN spieler s ON s.id = e.spieler_id
+ WHERE e.zeit > now() - interval '1 day'
+ GROUP BY s.name;
+
+HashAggregate (actual time=812..819 rows=5200)
+  -> Hash Join (actual time=95..640 rows=1200000)
+     Hash Cond: (e.spieler_id = s.id)
+     -> Index Scan using idx_event_zeit on spiel_event e
+     -> Hash (actual time=60..60 rows=5000000)
+        -> Seq Scan on spieler s
+```
+
+**Planbaum von unten**
+
+- 1. Seq Scan auf `spieler` → Hash
+- 2. Index Scan auf Ereignisse der letzten 24 h
+- 3. Hash Join
+- 4. Gruppieren (HashAggregate)
+:::
+:::
+
+## Warnsignale im Plan
+
+| Beobachtung | Mögliche Ursache | Maßnahme |
+|---|---|---|
+| Seq Scan auf großer Tabelle bei wenigen Treffern | fehlender Index, nicht SARGable | Index anlegen, Bedingung umschreiben |
+| rows geschätzt ≪ tatsächlich | veraltete Statistiken | ANALYZE, erweiterte Statistiken |
+| Sort mit „external merge Disk“ | work\_mem zu klein | work\_mem erhöhen, Index für Sortierung |
+| Nested Loop mit hunderttausenden Schleifen | falsche Schätzung | Statistik, Join umschreiben |
+| hohe read-Buffers | Daten nicht im Cache | Index, mehr RAM, Partitionierung |
+
+# Tuning in der Praxis
+
+## SARGable Prädikate (Search ARGument ABLE)
+
+![](/vorlesung/bilder/vl09-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Nicht indexfreundlich | Besser |
+|---|---|
+| WHERE EXTRACT(YEAR FROM gebdatum) = 1992 | WHERE gebdatum \>= '1992-01-01' AND gebdatum \< '1993-01-01' |
+| WHERE gehalt \* 12 \> 700000 | WHERE gehalt \> 700000 / 12.0 |
+| WHERE lower(nname) = 'krause' | Ausdrucksindex auf lower(nname) oder Spalte normalisieren |
+| WHERE nname LIKE '%rause' | Volltext/Trigramm-Index (\`pg\_trgm\`) |
+| WHERE abt::text = '1' | WHERE abt = 1 (Typen passend) |
+
+**Regel**
+
+
+- Wird die Indexspalte in einer Funktion oder Berechnung „versteckt“, kann der Index nicht benutzt werden. Die Spalte allein auf eine Seite des Vergleichs stellen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Nicht indexfreundlich | Besser |
+|---|---|
+| WHERE EXTRACT(YEAR FROM gebdatum) = 1992 | WHERE gebdatum \>= '1992-01-01' AND gebdatum \< '1993-01-01' |
+| WHERE gehalt \* 12 \> 700000 | WHERE gehalt \> 700000 / 12.0 |
+| WHERE lower(nname) = 'krause' | Ausdrucksindex auf lower(nname) oder Spalte normalisieren |
+| WHERE nname LIKE '%rause' | Volltext/Trigramm-Index (\`pg\_trgm\`) |
+| WHERE abt::text = '1' | WHERE abt = 1 (Typen passend) |
+
+**Regel**
+
+
+- Wird die Indexspalte in einer Funktion oder Berechnung „versteckt“, kann der Index nicht benutzt werden. Die Spalte allein auf eine Seite des Vergleichs stellen.
+:::
+:::
+
+## Paginierung: OFFSET vs. Keyset
+
+![](/vorlesung/bilder/vl09-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- langsam bei großem OFFSET
+SELECT * FROM spiel_event
+ ORDER BY zeit, id
+ OFFSET 1000000 LIMIT 50;       -- 1 Mio Zeilen verwerfen
+
+-- schnell: Keyset-Paginierung
+SELECT * FROM spiel_event
+ WHERE (zeit, id) > (:letzte_zeit, :letzte_id)
+ ORDER BY zeit, id
+ LIMIT 50;
+```
+
+**Warum?**
+
+- `OFFSET n` muss n Zeilen erst erzeugen und verwerfen
+- Keyset: Index springt direkt zur Position
+- Wichtig für Feeds, Timelines, Chat-Verläufe
+- Nachteil: kein „Springe zu Seite 5000“
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- langsam bei großem OFFSET
+SELECT * FROM spiel_event
+ ORDER BY zeit, id
+ OFFSET 1000000 LIMIT 50;       -- 1 Mio Zeilen verwerfen
+
+-- schnell: Keyset-Paginierung
+SELECT * FROM spiel_event
+ WHERE (zeit, id) > (:letzte_zeit, :letzte_id)
+ ORDER BY zeit, id
+ LIMIT 50;
+```
+
+**Warum?**
+
+- `OFFSET n` muss n Zeilen erst erzeugen und verwerfen
+- Keyset: Index springt direkt zur Position
+- Wichtig für Feeds, Timelines, Chat-Verläufe
+- Nachteil: kein „Springe zu Seite 5000“
+:::
+:::
+
+## Das N+1-Problem (ORM)
+
+![](/vorlesung/bilder/vl09-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Schritt | SQL | Anzahl |
+|---|---|---|
+| Alle Projekte laden | SELECT \* FROM projekt | 1 |
+| Zu jedem Projekt Meilensteine laden | SELECT \* FROM meilenstein WHERE pnr = ? | N |
+| Besser: ein Join oder IN-Liste | SELECT … FROM projekt JOIN meilenstein … | 1 |
+
+**Folge**
+
+
+- Bei 1000 Projekten: 1001 Datenbankaufrufe, jeder mit Netzwerklatenz. ORMs bieten Eager Loading (`JOIN FETCH`, `selectinload`). Mehr in Vorlesung 10.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Schritt | SQL | Anzahl |
+|---|---|---|
+| Alle Projekte laden | SELECT \* FROM projekt | 1 |
+| Zu jedem Projekt Meilensteine laden | SELECT \* FROM meilenstein WHERE pnr = ? | N |
+| Besser: ein Join oder IN-Liste | SELECT … FROM projekt JOIN meilenstein … | 1 |
+
+**Folge**
+
+
+- Bei 1000 Projekten: 1001 Datenbankaufrufe, jeder mit Netzwerklatenz. ORMs bieten Eager Loading (`JOIN FETCH`, `selectinload`). Mehr in Vorlesung 10.
+:::
+:::
+
+## Indexe haben einen Preis
+
+![](/vorlesung/bilder/vl09-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Kosten | Wirkung |
+|---|---|
+| Schreiben | jedes INSERT/UPDATE/DELETE pflegt alle Indexe der Tabelle |
+| Speicher | Indexe sind oft so groß wie die Tabelle (oder größer) |
+| Cache | jeder Index konkurriert um den Buffer Pool |
+| Wartung | Bloat, REINDEX, VACUUM-Aufwand |
+| Nicht sinnvoll | kleine Tabellen, Spalten mit wenigen verschiedenen Werten (Geschlecht), selten genutzte Abfragen |
+
+**Faustregel**
+
+
+- Indexiere für die tatsächlichen Abfragen, nicht „auf Verdacht“. Ungenutzte Indexe finden: `pg_stat_user_indexes` (`idx_scan = 0`).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Kosten | Wirkung |
+|---|---|
+| Schreiben | jedes INSERT/UPDATE/DELETE pflegt alle Indexe der Tabelle |
+| Speicher | Indexe sind oft so groß wie die Tabelle (oder größer) |
+| Cache | jeder Index konkurriert um den Buffer Pool |
+| Wartung | Bloat, REINDEX, VACUUM-Aufwand |
+| Nicht sinnvoll | kleine Tabellen, Spalten mit wenigen verschiedenen Werten (Geschlecht), selten genutzte Abfragen |
+
+**Faustregel**
+
+
+- Indexiere für die tatsächlichen Abfragen, nicht „auf Verdacht“. Ungenutzte Indexe finden: `pg_stat_user_indexes` (`idx_scan = 0`).
+:::
+:::
+
+## Index-Strategie: messen statt raten
+
+![](/vorlesung/bilder/vl09-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Messen**
+
+- langsame Abfragen finden (`pg_stat_statements`)
+
+**2. Analysieren**
+
+`EXPLAIN (ANALYZE, BUFFERS)`
+
+
+**3. Hypothese**
+
+- Index, Umformulierung oder Statistik
+
+**4. Ändern**
+
+- auf Testdaten in Produktionsgröße
+
+**5. Prüfen**
+
+- Plan und Laufzeit vergleichen
+
+**Hinweis**
+
+
+- Pläne hängen von Datenmenge und -verteilung ab: Mit 100 Testzeilen bekommt man andere Pläne als mit 100 Millionen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Messen**
+
+- langsame Abfragen finden (`pg_stat_statements`)
+
+**2. Analysieren**
+
+`EXPLAIN (ANALYZE, BUFFERS)`
+
+
+**3. Hypothese**
+
+- Index, Umformulierung oder Statistik
+
+**4. Ändern**
+
+- auf Testdaten in Produktionsgröße
+
+**5. Prüfen**
+
+- Plan und Laufzeit vergleichen
+
+**Hinweis**
+
+
+- Pläne hängen von Datenmenge und -verteilung ab: Mit 100 Testzeilen bekommt man andere Pläne als mit 100 Millionen.
+:::
+:::
+
+## Weitere Maßnahmen
+
+| Maßnahme | Wirkung | Beispiel |
+|---|---|---|
+| Partitionierung | große Tabellen in Teile zerlegen, Partitionen überspringen | spiel\_event nach Monat |
+| Materialized Views | teure Aggregationen vorberechnen | Dashboard „Spieler pro Tag“ |
+| Caching | Ergebnisse in Redis, HTTP-Cache | Highscore-Liste |
+| Konfiguration | shared\_buffers, work\_mem, random\_page\_cost | SSD-Server |
+| Hardware | mehr RAM, schnellere SSD | letzter Schritt |
+
+## Fallstudie: Telemetrie von Dungeon Dash
+
+| Anforderung | Maßnahme |
+|---|---|
+| „Ereignisse eines Spielers“ in Millisekunden | B-Baum auf (spieler\_id, zeit) |
+| „Alle Ereignisse der letzten Stunde“ | BRIN-Index auf zeit oder Partitionierung nach Tag |
+| „Tägliche aktive Spieler“ im Dashboard | Materialized View, nächtlich aktualisiert |
+| Alte Ereignisse (\> 90 Tage) | Partition löschen (DSGVO, Speicherbegrenzung) |
+| Ereignisse mit variablen Zusatzfeldern | JSONB-Spalte mit GIN-Index nur wo nötig |
+
+## Übung: Performance messen und verbessern
+
+![](/vorlesung/bilder/vl09-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Tabelle `spiel_event` mit 10 Millionen Zeilen per `generate_series` erzeugen
+- Abfragen mit `EXPLAIN (ANALYZE, BUFFERS)` messen, Index anlegen, Plan vergleichen
+- Zusammengesetzten Index in beiden Reihenfolgen testen
+- Nicht SARGable Bedingung umschreiben und Wirkung messen
+- Ergebnisse in einer Tabelle „Abfrage × Plan × Zeit“ dokumentieren
+
+**Übungsblatt 9**
+
+
+- Indexe und EXPLAIN. Tipp: `SET enable_seqscan = off` nur zu Diagnosezwecken.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Tabelle `spiel_event` mit 10 Millionen Zeilen per `generate_series` erzeugen
+- Abfragen mit `EXPLAIN (ANALYZE, BUFFERS)` messen, Index anlegen, Plan vergleichen
+- Zusammengesetzten Index in beiden Reihenfolgen testen
+- Nicht SARGable Bedingung umschreiben und Wirkung messen
+- Ergebnisse in einer Tabelle „Abfrage × Plan × Zeit“ dokumentieren
+
+**Übungsblatt 9**
+
+
+- Indexe und EXPLAIN. Tipp: `SET enable_seqscan = off` nur zu Diagnosezwecken.
+:::
+:::
+
+## Quiz: Hilft der Index?
+
+![](/vorlesung/bilder/vl09-s45.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Index auf `mitarbeiter (nname, vname)`. Welche Abfragen kann er beschleunigen? (a) `WHERE nname = 'Krause'` (b) `WHERE vname = 'Ben'` (c) `WHERE nname = 'Krause' AND vname = 'Ben'` (d) `WHERE upper(nname) = 'KRAUSE'`
+
+- (a) ja (Präfix), (c) ja (beide Spalten)
+- (b) nein: vorderste Spalte fehlt
+- (d) nein: Funktion auf der Spalte (Ausdrucksindex nötig)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Index auf `mitarbeiter (nname, vname)`. Welche Abfragen kann er beschleunigen? (a) `WHERE nname = 'Krause'` (b) `WHERE vname = 'Ben'` (c) `WHERE nname = 'Krause' AND vname = 'Ben'` (d) `WHERE upper(nname) = 'KRAUSE'`
+
+- (a) ja (Präfix), (c) ja (beide Spalten)
+- (b) nein: vorderste Spalte fehlt
+- (d) nein: Funktion auf der Spalte (Ausdrucksindex nötig)
+:::
+:::
+
+## Zusammenfassung
+
+- Indexe senken die Zahl der Seitenzugriffe von linear auf logarithmisch
+- B+-Bäume: balanciert, hoher Verzweigungsgrad, Blattkette für Bereiche
+- Zusammengesetzte, partielle, Covering- und Spezialindexe (GIN, BRIN, HNSW)
+- Der Optimierer wählt Zugriffspfad und Join-Verfahren anhand von Statistiken und Kosten
+- `EXPLAIN (ANALYZE, BUFFERS)` ist das zentrale Werkzeug
+- Tuning heißt: messen, SARGable schreiben, gezielt indizieren, Kosten bedenken
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: Datenbankzugriff aus Programmen**
+
+- JDBC und Python-Treiber, Prepared Statements, SQL-Injection
+- ORM, Connection Pooling
+**Übung 9**
+
+- Indexe und EXPLAIN
+**Literatur**
+
+- Elmasri/Navathe: Kap. 17 und 19
+- PostgreSQL-Dokumentation: Indexes, Using EXPLAIN

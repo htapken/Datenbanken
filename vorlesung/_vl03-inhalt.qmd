@@ -1,0 +1,1568 @@
+## Agenda
+
+- Grundbegriffe: Relation, Tupel, Attribut, Domäne
+- Schlüssel und Integritätsbedingungen
+- Relationale Algebra: σ, π, ⋈, ∪, −, ÷, γ
+- Überführung ER/EER → relationales Schema (Regeln 1 bis 8)
+- Das vollständige Schema von PixelWerk Studio
+
+## Lernziele
+
+![](/vorlesung/bilder/vl03-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- Begriffe des relationalen Modells
+- Operatoren der relationalen Algebra
+
+**Verstehen**
+
+
+- Schlüssel und referentielle Integrität erklären
+- Algebra und SQL zuordnen
+
+**Anwenden**
+
+
+- Anfragen als Algebraausdruck formulieren
+- ER/EER-Diagramme in Relationen überführen
+
+**Leitfrage**
+
+
+- Wie wird aus dem ER-Diagramm von PixelWerk ein Tabellenschema, das Redundanz und Anomalien vermeidet?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- Begriffe des relationalen Modells
+- Operatoren der relationalen Algebra
+
+**Verstehen**
+
+
+- Schlüssel und referentielle Integrität erklären
+- Algebra und SQL zuordnen
+
+**Anwenden**
+
+
+- Anfragen als Algebraausdruck formulieren
+- ER/EER-Diagramme in Relationen überführen
+
+**Leitfrage**
+
+
+- Wie wird aus dem ER-Diagramm von PixelWerk ein Tabellenschema, das Redundanz und Anomalien vermeidet?
+:::
+:::
+
+# Grundbegriffe
+
+## Das relationale Modell: Idee
+
+- 1970: E. F. Codd, „A Relational Model of Data for Large Shared Data Banks“
+- Mathematische Grundlage: **Mengenlehre** und Prädikatenlogik
+- Daten werden ausschließlich in **Relationen** (Tabellen) dargestellt
+- Anfragen beschreiben das Ergebnis, nicht den Weg dorthin
+- Trennung von logischer Sicht und Speicherung (Datenunabhängigkeit)
+- Basis von SQL und allen relationalen DBMS (PostgreSQL, MySQL, Oracle, SQL Server, SQLite)
+
+## Grundbegriffe am Beispiel
+
+![](/vorlesung/bilder/vl03-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Relation MITARBEITER**
+
+
+| mnr | vname | nname | gehalt | abt |
+|---|---|---|---|---|
+| 1 | Anna | Schmidt | 78000 | 4 |
+| 2 | Ben | Krause | 62000 | 1 |
+| 3 | Clara | Wolf | 70000 | 1 |
+| 4 | David | Meyer | 54000 | 2 |
+
+**Begriffe**
+
+
+| Formal | Tabelle |
+|---|---|
+| Relation | Tabelle |
+| Tupel | Zeile |
+| Attribut | Spalte |
+| Domäne | Wertebereich / Datentyp |
+| Grad | Anzahl Spalten |
+| Kardinalität | Anzahl Zeilen |
+
+**Achtung**
+
+
+- „Kardinalität“ bedeutet hier die Zahl der Tupel. Im ER-Modell bezeichnet das Wort das Verhältnis 1:N. Der Kontext entscheidet.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Relation MITARBEITER**
+
+
+| mnr | vname | nname | gehalt | abt |
+|---|---|---|---|---|
+| 1 | Anna | Schmidt | 78000 | 4 |
+| 2 | Ben | Krause | 62000 | 1 |
+| 3 | Clara | Wolf | 70000 | 1 |
+| 4 | David | Meyer | 54000 | 2 |
+
+**Begriffe**
+
+
+| Formal | Tabelle |
+|---|---|
+| Relation | Tabelle |
+| Tupel | Zeile |
+| Attribut | Spalte |
+| Domäne | Wertebereich / Datentyp |
+| Grad | Anzahl Spalten |
+| Kardinalität | Anzahl Zeilen |
+
+**Achtung**
+
+
+- „Kardinalität“ bedeutet hier die Zahl der Tupel. Im ER-Modell bezeichnet das Wort das Verhältnis 1:N. Der Kontext entscheidet.
+:::
+:::
+
+## Formale Definition
+
+- **Domäne** D: Menge atomarer Werte (z. B. INTEGER, DATE, TEXT)
+- **Relationenschema** R(A₁:D₁, …, Aₙ:Dₙ), z. B. `abteilung(abtnr:INT, aname:TEXT, leiter:INT)`
+- **Relation** r(R): endliche Teilmenge von D₁ × … × Dₙ, die aktuelle Ausprägung
+- **Tupel** t ∈ r: ein Element der Relation, `t[aname]` bezeichnet den Attributwert
+- **Datenbankschema**: Menge aller Relationenschemata plus Integritätsbedingungen
+- **Datenbankzustand**: Menge aller aktuellen Relationen
+
+## Eigenschaften von Relationen
+
+![](/vorlesung/bilder/vl03-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Relationen sind **Mengen**: keine Duplikate, keine Reihenfolge der Tupel
+- Reihenfolge der Attribute ist unerheblich (Zugriff über Namen)
+- Werte sind **atomar** (erste Normalform): keine Listen in einem Feld
+- Jedes Tupel hat dieselben Attribute
+- SQL weicht ab: Tabellen sind **Multimengen** (Duplikate möglich, `DISTINCT` entfernt sie)
+
+**Konsequenz**
+
+
+- Die Spalte `kompetenzen` mit Wert „C#, Blender“ verletzt die Atomarität. Besser: eigene Relation (siehe Regel 6).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Relationen sind **Mengen**: keine Duplikate, keine Reihenfolge der Tupel
+- Reihenfolge der Attribute ist unerheblich (Zugriff über Namen)
+- Werte sind **atomar** (erste Normalform): keine Listen in einem Feld
+- Jedes Tupel hat dieselben Attribute
+- SQL weicht ab: Tabellen sind **Multimengen** (Duplikate möglich, `DISTINCT` entfernt sie)
+
+**Konsequenz**
+
+
+- Die Spalte `kompetenzen` mit Wert „C#, Blender“ verletzt die Atomarität. Besser: eigene Relation (siehe Regel 6).
+:::
+:::
+
+# Schlüssel und Integrität
+
+## Schlüssel
+
+| Begriff | Definition | Beispiel |
+|---|---|---|
+| Superschlüssel | Attributmenge, die Tupel eindeutig bestimmt | {mnr, vname} |
+| Schlüsselkandidat | minimaler Superschlüssel | {mnr} |
+| Primärschlüssel | ausgewählter Schlüsselkandidat, nie NULL | mnr |
+| Alternativschlüssel | übrige Schlüsselkandidaten (UNIQUE) | {aname} bei abteilung |
+| Fremdschlüssel | verweist auf Primärschlüssel einer Relation | mitarbeiter.abt → abteilung.abtnr |
+
+## Fremdschlüssel: Verweise zwischen Tabellen
+
+![](/vorlesung/bilder/vl03-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**abteilung**
+
+- abtnr (PK)
+- aname
+- leiter (FK)
+
+**mitarbeiter**
+
+- mnr (PK)
+- vname, nname
+- gehalt
+- abt (FK)
+- vorgesetzter (FK)
+
+**abt → abtnr**
+
+
+**Fremdschlüssel (FK)**
+
+- Attribut(e), deren Werte in der referenzierten Relation als Primärschlüssel vorkommen müssen
+- Realisiert **Beziehungen** des ER-Modells
+- NULL erlaubt: Jonas Berg hat noch keine Abteilung
+- Zirkuläre Verweise: `abteilung.leiter` ↔ `mitarbeiter.abt`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**abteilung**
+
+- abtnr (PK)
+- aname
+- leiter (FK)
+
+**mitarbeiter**
+
+- mnr (PK)
+- vname, nname
+- gehalt
+- abt (FK)
+- vorgesetzter (FK)
+
+**abt → abtnr**
+
+
+**Fremdschlüssel (FK)**
+
+- Attribut(e), deren Werte in der referenzierten Relation als Primärschlüssel vorkommen müssen
+- Realisiert **Beziehungen** des ER-Modells
+- NULL erlaubt: Jonas Berg hat noch keine Abteilung
+- Zirkuläre Verweise: `abteilung.leiter` ↔ `mitarbeiter.abt`
+:::
+:::
+
+## Integritätsbedingungen
+
+| Art | Bedeutung | Umsetzung in SQL |
+|---|---|---|
+| Domänenintegrität | Werte stammen aus dem Wertebereich | Datentyp, CHECK |
+| Entitätsintegrität | Primärschlüssel eindeutig und nicht NULL | PRIMARY KEY |
+| Referentielle Integrität | Fremdschlüssel verweist auf existierendes Tupel oder ist NULL | FOREIGN KEY |
+| Eindeutigkeit | Alternativschlüssel ohne Duplikate | UNIQUE |
+| Allgemeine Bedingungen | fachliche Regeln, z. B. gehalt ≥ 0 | CHECK, Trigger |
+
+## Referentielle Integrität: was kann schiefgehen?
+
+![](/vorlesung/bilder/vl03-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Operation | Verletzung | Mögliche Reaktion |
+|---|---|---|
+| INSERT Mitarbeiter mit abt = 9 | Abteilung 9 existiert nicht | ablehnen |
+| DELETE Abteilung 2 (Grafik) | Mitarbeiter verweisen noch auf abt = 2 | RESTRICT, CASCADE, SET NULL |
+| UPDATE abtnr von 3 auf 30 | Verweise zeigen ins Leere | ablehnen oder ON UPDATE CASCADE |
+| DELETE Projekt 1 | Meilensteine und Stundenbuchungen verweisen darauf | CASCADE bei existenzabhängigen Daten |
+
+**Entwurfsfrage**
+
+
+- Beim Löschen von Projekt 1 sollen die Meilensteine mitgelöscht werden (CASCADE), die Mitarbeiter aber nicht. Die Wahl folgt der Fachlichkeit.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Operation | Verletzung | Mögliche Reaktion |
+|---|---|---|
+| INSERT Mitarbeiter mit abt = 9 | Abteilung 9 existiert nicht | ablehnen |
+| DELETE Abteilung 2 (Grafik) | Mitarbeiter verweisen noch auf abt = 2 | RESTRICT, CASCADE, SET NULL |
+| UPDATE abtnr von 3 auf 30 | Verweise zeigen ins Leere | ablehnen oder ON UPDATE CASCADE |
+| DELETE Projekt 1 | Meilensteine und Stundenbuchungen verweisen darauf | CASCADE bei existenzabhängigen Daten |
+
+**Entwurfsfrage**
+
+
+- Beim Löschen von Projekt 1 sollen die Meilensteine mitgelöscht werden (CASCADE), die Mitarbeiter aber nicht. Die Wahl folgt der Fachlichkeit.
+:::
+:::
+
+# Relationale Algebra
+
+## Überblick über die Operatoren
+
+| Operator | Symbol | Wirkung | SQL |
+|---|---|---|---|
+| Selektion | σ | Zeilen filtern | WHERE |
+| Projektion | π | Spalten auswählen | SELECT |
+| Umbenennung | ρ | Relationen/Attribute umbenennen | AS |
+| Vereinigung, Differenz, Schnitt | ∪, −, ∩ | Mengenoperationen | UNION, EXCEPT, INTERSECT |
+| Kartesisches Produkt | × | alle Kombinationen | CROSS JOIN |
+| Join | ⋈ | Produkt mit Bedingung | JOIN … ON |
+| Division | ÷ | „für alle“-Anfragen | NOT EXISTS (doppelt) |
+| Gruppierung | γ | Aggregation | GROUP BY |
+
+## Selektion σ
+
+![](/vorlesung/bilder/vl03-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Definition**
+
+- `σ_{Bedingung}(R)` liefert alle Tupel von R, die die Bedingung erfüllen
+**Beispiel**
+
+`σ_{gehalt > 60000 ∧ abt = 1}(mitarbeiter)`
+
+**SQL**
+
+`SELECT * FROM mitarbeiter WHERE gehalt > 60000 AND abt = 1`
+
+
+**Ergebnis**
+
+
+| mnr | vname | gehalt | abt |
+|---|---|---|---|
+| 2 | Ben | 62000 | 1 |
+| 3 | Clara | 70000 | 1 |
+
+**Eigenschaft**
+
+
+- Das Ergebnis hat dieselben Attribute wie R, aber höchstens so viele Tupel. Selektionen sind kommutativ.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Definition**
+
+- `σ_{Bedingung}(R)` liefert alle Tupel von R, die die Bedingung erfüllen
+**Beispiel**
+
+`σ_{gehalt > 60000 ∧ abt = 1}(mitarbeiter)`
+
+**SQL**
+
+`SELECT * FROM mitarbeiter WHERE gehalt > 60000 AND abt = 1`
+
+
+**Ergebnis**
+
+
+| mnr | vname | gehalt | abt |
+|---|---|---|---|
+| 2 | Ben | 62000 | 1 |
+| 3 | Clara | 70000 | 1 |
+
+**Eigenschaft**
+
+
+- Das Ergebnis hat dieselben Attribute wie R, aber höchstens so viele Tupel. Selektionen sind kommutativ.
+:::
+:::
+
+## Projektion π
+
+![](/vorlesung/bilder/vl03-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Definition**
+
+- `π_{A₁,…,Aₖ}(R)` behält nur die genannten Attribute und entfernt Duplikate
+**Beispiel**
+
+`π_{abt}(mitarbeiter)`
+
+**SQL**
+
+`SELECT DISTINCT abt FROM mitarbeiter`
+
+
+**Ergebnis**
+
+
+| abt |
+|---|
+| NULL |
+| 1 |
+| 2 |
+| 3 |
+| 4 |
+
+**Achtung**
+
+
+- In SQL bleiben Duplikate ohne `DISTINCT` erhalten. Die Algebra arbeitet mit Mengen und eliminiert sie automatisch.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Definition**
+
+- `π_{A₁,…,Aₖ}(R)` behält nur die genannten Attribute und entfernt Duplikate
+**Beispiel**
+
+`π_{abt}(mitarbeiter)`
+
+**SQL**
+
+`SELECT DISTINCT abt FROM mitarbeiter`
+
+
+**Ergebnis**
+
+
+| abt |
+|---|
+| NULL |
+| 1 |
+| 2 |
+| 3 |
+| 4 |
+
+**Achtung**
+
+
+- In SQL bleiben Duplikate ohne `DISTINCT` erhalten. Die Algebra arbeitet mit Mengen und eliminiert sie automatisch.
+:::
+:::
+
+## Operatorbaum: Kombination von σ und π
+
+![](/vorlesung/bilder/vl03-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**π vname, aname**
+
+
+**⋈ abt = abtnr**
+
+
+**σ gehalt \> 60000**
+
+
+- mitarbeiter
+
+- abteilung
+
+**Anfrage**
+
+- „Namen der Mitarbeiter mit mehr als 60.000 € samt Abteilungsname“
+- Der Baum wird von unten nach oben ausgewertet
+- Der Optimierer darf umordnen, solange das Ergebnis gleich bleibt
+- Selektion früh ausführen spart Zwischenergebnisse
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**π vname, aname**
+
+
+**⋈ abt = abtnr**
+
+
+**σ gehalt \> 60000**
+
+
+- mitarbeiter
+
+- abteilung
+
+**Anfrage**
+
+- „Namen der Mitarbeiter mit mehr als 60.000 € samt Abteilungsname“
+- Der Baum wird von unten nach oben ausgewertet
+- Der Optimierer darf umordnen, solange das Ergebnis gleich bleibt
+- Selektion früh ausführen spart Zwischenergebnisse
+:::
+:::
+
+## Umbenennung ρ
+
+**Definition**
+
+- `ρ_{S(B₁,…,Bₖ)}(R)` benennt Relation und Attribute um
+**Warum?**
+
+- Selbstjoins: dieselbe Relation in zwei Rollen
+- Eindeutige Attributnamen nach Produkt/Join
+**Beispiel**
+
+`ρ_{v}(mitarbeiter)`
+
+
+**Selbstjoin mit Umbenennung**
+
+
+| untergebener | vorgesetzter |
+|---|---|
+| Ben | Clara |
+| Clara | Anna |
+| David | Eva |
+| Eva | Anna |
+
+## Mengenoperationen
+
+![](/vorlesung/bilder/vl03-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Vereinigungsverträglich**
+
+- gleiche Attributzahl
+- gleiche Domänen
+**Beispiel**
+
+- R = Mitarbeiter in Abteilung 1
+- S = Mitarbeiter, die an Projekt 1 arbeiten
+- `R ∪ S`, `R ∩ S`, `R − S`
+
+**R ∩ S: in Entwicklung und im Projekt Dungeon Dash**
+
+
+| mnr |
+|---|
+| 2 |
+| 3 |
+| 8 |
+
+**SQL**
+
+
+- `UNION`, `INTERSECT`, `EXCEPT` (in Oracle: `MINUS`). Mit `ALL` bleiben Duplikate erhalten.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Vereinigungsverträglich**
+
+- gleiche Attributzahl
+- gleiche Domänen
+**Beispiel**
+
+- R = Mitarbeiter in Abteilung 1
+- S = Mitarbeiter, die an Projekt 1 arbeiten
+- `R ∪ S`, `R ∩ S`, `R − S`
+
+**R ∩ S: in Entwicklung und im Projekt Dungeon Dash**
+
+
+| mnr |
+|---|
+| 2 |
+| 3 |
+| 8 |
+
+**SQL**
+
+
+- `UNION`, `INTERSECT`, `EXCEPT` (in Oracle: `MINUS`). Mit `ALL` bleiben Duplikate erhalten.
+:::
+:::
+
+## Kartesisches Produkt und Join
+
+![](/vorlesung/bilder/vl03-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Produkt R × S**
+
+- jedes Tupel von R mit jedem von S
+- Ergebnisgröße \|R\| · \|S\|
+- 10 Mitarbeiter × 5 Abteilungen = 50 Tupel
+**Join R ⋈\_θ S**
+
+- Produkt gefolgt von Selektion θ
+`mitarbeiter ⋈_{abt = abtnr} abteilung`
+
+`SELECT … FROM mitarbeiter JOIN abteilung ON abt = abtnr`
+
+
+**Ergebnis (Ausschnitt)**
+
+
+| vname | aname |
+|---|---|
+| Anna | Produktion |
+| Ben | Entwicklung |
+| Clara | Entwicklung |
+| David | Grafik |
+| Eva | Grafik |
+
+**Merke**
+
+
+- Produkt ohne Bedingung ist fast immer ein Fehler und erzeugt riesige Zwischenergebnisse.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Produkt R × S**
+
+- jedes Tupel von R mit jedem von S
+- Ergebnisgröße \|R\| · \|S\|
+- 10 Mitarbeiter × 5 Abteilungen = 50 Tupel
+**Join R ⋈\_θ S**
+
+- Produkt gefolgt von Selektion θ
+`mitarbeiter ⋈_{abt = abtnr} abteilung`
+
+`SELECT … FROM mitarbeiter JOIN abteilung ON abt = abtnr`
+
+
+**Ergebnis (Ausschnitt)**
+
+
+| vname | aname |
+|---|---|
+| Anna | Produktion |
+| Ben | Entwicklung |
+| Clara | Entwicklung |
+| David | Grafik |
+| Eva | Grafik |
+
+**Merke**
+
+
+- Produkt ohne Bedingung ist fast immer ein Fehler und erzeugt riesige Zwischenergebnisse.
+:::
+:::
+
+## Join-Varianten
+
+| Variante | Bedingung | Beispiel |
+|---|---|---|
+| Theta-Join | beliebiger Vergleich θ (\<, ≠, …) | Mitarbeiter, die mehr verdienen als ihr Vorgesetzter |
+| Equi-Join | θ ist Gleichheit | mitarbeiter ⋈ abt = abtnr abteilung |
+| Natural Join | Gleichheit über alle gleichnamigen Attribute | arbeitet\_an ⋈ projekt (über pnr) |
+| Selbstjoin | Relation mit sich selbst (ρ nötig) | Mitarbeiter ⋈ Vorgesetzter |
+
+## Äußere Joins
+
+**LEFT OUTER JOIN: alle Mitarbeiter**
+
+
+| vname | aname |
+|---|---|
+| Ida | Grafik |
+| Jonas | NULL |
+
+**RIGHT OUTER JOIN: alle Abteilungen**
+
+
+| vname | aname |
+|---|---|
+| NULL | Marketing |
+
+**Idee**
+
+- Inner Join verliert Tupel ohne Partner
+- Äußere Joins ergänzen sie mit NULL
+- Jonas Berg ohne Abteilung
+- Marketing ohne Mitarbeiter
+- FULL OUTER JOIN: beides
+
+## Division ÷
+
+![](/vorlesung/bilder/vl03-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Frage**
+
+- „Welche Mitarbeiter arbeiten an **allen** Projekten der Entwicklungsabteilung?“
+**Algebra**
+
+`π_{mnr,pnr}(arbeitet_an) ÷ π_{pnr}(σ_{kontr_abt=1}(projekt))`
+
+**SQL**
+
+- zwei geschachtelte `NOT EXISTS` oder Zählen: gruppieren, vergleichen
+
+**Ergebnis**
+
+
+| mnr |
+|---|
+| 2 |
+| 3 |
+
+**Bedeutung**
+
+
+- Division ist der Operator für „alle“. Ohne sie braucht man in SQL die doppelte Verneinung.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Frage**
+
+- „Welche Mitarbeiter arbeiten an **allen** Projekten der Entwicklungsabteilung?“
+**Algebra**
+
+`π_{mnr,pnr}(arbeitet_an) ÷ π_{pnr}(σ_{kontr_abt=1}(projekt))`
+
+**SQL**
+
+- zwei geschachtelte `NOT EXISTS` oder Zählen: gruppieren, vergleichen
+
+**Ergebnis**
+
+
+| mnr |
+|---|
+| 2 |
+| 3 |
+
+**Bedeutung**
+
+
+- Division ist der Operator für „alle“. Ohne sie braucht man in SQL die doppelte Verneinung.
+:::
+:::
+
+## Aggregation und Gruppierung γ
+
+![](/vorlesung/bilder/vl03-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Definition**
+
+`γ_{Gruppenattribute; Funktionen}(R)`
+
+**Beispiel**
+
+`γ_{abt; COUNT(*), AVG(gehalt)}(mitarbeiter)`
+
+**SQL**
+
+`SELECT abt, COUNT(*), AVG(gehalt) FROM mitarbeiter GROUP BY abt`
+
+
+**Ergebnis**
+
+
+| abt | anzahl | schnitt |
+|---|---|---|
+| NULL | 1 | 52000 |
+| 1 | 3 | 61000 |
+| 2 | 3 | 55000 |
+| 3 | 2 | 53500 |
+| 4 | 1 | 78000 |
+
+**Hinweis**
+
+
+- Aggregation gehört nicht zur klassischen Algebra, ist aber in der erweiterten Algebra enthalten. NULL bildet eine eigene Gruppe.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Definition**
+
+`γ_{Gruppenattribute; Funktionen}(R)`
+
+**Beispiel**
+
+`γ_{abt; COUNT(*), AVG(gehalt)}(mitarbeiter)`
+
+**SQL**
+
+`SELECT abt, COUNT(*), AVG(gehalt) FROM mitarbeiter GROUP BY abt`
+
+
+**Ergebnis**
+
+
+| abt | anzahl | schnitt |
+|---|---|---|
+| NULL | 1 | 52000 |
+| 1 | 3 | 61000 |
+| 2 | 3 | 55000 |
+| 3 | 2 | 53500 |
+| 4 | 1 | 78000 |
+
+**Hinweis**
+
+
+- Aggregation gehört nicht zur klassischen Algebra, ist aber in der erweiterten Algebra enthalten. NULL bildet eine eigene Gruppe.
+:::
+:::
+
+## Relationale Algebra und SQL
+
+| Algebra | SQL |
+|---|---|
+| π\_{vname, gehalt}(σ\_{abt = 1}(mitarbeiter)) | SELECT vname, gehalt FROM mitarbeiter WHERE abt = 1 |
+| mitarbeiter ⋈\_{abt = abtnr} abteilung | SELECT \* FROM mitarbeiter JOIN abteilung ON abt = abtnr |
+| R ∪ S | SELECT … FROM R UNION SELECT … FROM S |
+| γ\_{abt; COUNT(\*)}(mitarbeiter) | SELECT abt, COUNT(\*) FROM mitarbeiter GROUP BY abt |
+| ρ\_{v}(mitarbeiter) | FROM mitarbeiter AS v |
+
+## Anfrageoptimierung durch Umformung
+
+![](/vorlesung/bilder/vl03-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**σ gehalt\>60000**
+
+
+**⋈ abt = abtnr**
+
+
+- mitarbeiter
+
+- abteilung
+
+**⋈ abt = abtnr**
+
+
+**σ gehalt\>60000**
+
+
+- mitarbeiter
+
+- abteilung
+
+**Selektion nach unten schieben**
+
+- links: erst joinen, dann filtern
+- rechts: erst filtern, dann joinen
+- gleiches Ergebnis, kleinere Zwischenmengen
+- genau das tut der Anfrageoptimierer (Vorlesung 9)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**σ gehalt\>60000**
+
+
+**⋈ abt = abtnr**
+
+
+- mitarbeiter
+
+- abteilung
+
+**⋈ abt = abtnr**
+
+
+**σ gehalt\>60000**
+
+
+- mitarbeiter
+
+- abteilung
+
+**Selektion nach unten schieben**
+
+- links: erst joinen, dann filtern
+- rechts: erst filtern, dann joinen
+- gleiches Ergebnis, kleinere Zwischenmengen
+- genau das tut der Anfrageoptimierer (Vorlesung 9)
+:::
+:::
+
+# Überführung ER/EER → relational
+
+## Überführung in sieben Schritten
+
+![](/vorlesung/bilder/vl03-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1**
+
+- Starke Entitätstypen
+
+**2**
+
+- Schwache Entitätstypen
+
+**3**
+
+- 1:1-Beziehungen
+
+**4**
+
+- 1:N-Beziehungen
+
+**5**
+
+- N:M-Beziehungen
+
+**6**
+
+- Mehrwertige Attribute
+
+**7**
+
+- n-äre Beziehungen
+
+**8**
+
+- Spezialisierung (EER)
+
+**Vorgehen**
+
+
+- Regeln in dieser Reihenfolge anwenden: Erst alle Entitätstypen, dann Beziehungen, dann Sonderfälle.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1**
+
+- Starke Entitätstypen
+
+**2**
+
+- Schwache Entitätstypen
+
+**3**
+
+- 1:1-Beziehungen
+
+**4**
+
+- 1:N-Beziehungen
+
+**5**
+
+- N:M-Beziehungen
+
+**6**
+
+- Mehrwertige Attribute
+
+**7**
+
+- n-äre Beziehungen
+
+**8**
+
+- Spezialisierung (EER)
+
+**Vorgehen**
+
+
+- Regeln in dieser Reihenfolge anwenden: Erst alle Entitätstypen, dann Beziehungen, dann Sonderfälle.
+:::
+:::
+
+## Regel 1: Starke Entitätstypen
+
+![](/vorlesung/bilder/vl03-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Regel**
+
+- jeder Entitätstyp wird zur Relation
+- einfache Attribute werden Spalten
+- zusammengesetzte Attribute: nur die **Blätter** (Name → vname, nname)
+- Schlüsselattribut wird Primärschlüssel
+
+```text
+mitarbeiter(
+  mnr, vname, nname,
+  gebdatum, geschlecht,
+  gehalt, strasse, plz, ort)
+
+abteilung(abtnr, aname)
+projekt(pnr, ptitel,
+        pstandort, budget)
+```
+
+**Weglassen**
+
+
+- Abgeleitete Attribute (`alter`) werden nicht gespeichert, sondern berechnet.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Regel**
+
+- jeder Entitätstyp wird zur Relation
+- einfache Attribute werden Spalten
+- zusammengesetzte Attribute: nur die **Blätter** (Name → vname, nname)
+- Schlüsselattribut wird Primärschlüssel
+
+```text
+mitarbeiter(
+  mnr, vname, nname,
+  gebdatum, geschlecht,
+  gehalt, strasse, plz, ort)
+
+abteilung(abtnr, aname)
+projekt(pnr, ptitel,
+        pstandort, budget)
+```
+
+**Weglassen**
+
+
+- Abgeleitete Attribute (`alter`) werden nicht gespeichert, sondern berechnet.
+:::
+:::
+
+## Regel 2: Schwache Entitätstypen
+
+![](/vorlesung/bilder/vl03-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Regel**
+
+- eigene Relation mit allen Attributen
+- **Primärschlüssel des Besitzers** als Fremdschlüssel dazu
+- Primärschlüssel = Besitzerschlüssel + partieller Schlüssel
+- Fremdschlüssel mit `ON DELETE CASCADE` (existenzabhängig)
+
+```text
+meilenstein(
+  pnr   → projekt,
+  msnr,
+  bezeichnung,
+  faellig,
+  PRIMARY KEY (pnr, msnr))
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Regel**
+
+- eigene Relation mit allen Attributen
+- **Primärschlüssel des Besitzers** als Fremdschlüssel dazu
+- Primärschlüssel = Besitzerschlüssel + partieller Schlüssel
+- Fremdschlüssel mit `ON DELETE CASCADE` (existenzabhängig)
+
+```text
+meilenstein(
+  pnr   → projekt,
+  msnr,
+  bezeichnung,
+  faellig,
+  PRIMARY KEY (pnr, msnr))
+```
+:::
+:::
+
+## Regel 3: 1:1-Beziehungen (LEITET)
+
+![](/vorlesung/bilder/vl03-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Drei Ansätze**
+
+- **Fremdschlüssel** auf der Seite mit totaler Teilnahme (meist)
+- **Verschmelzung** beider Relationen (bei beidseitig totaler Teilnahme)
+- **eigene Beziehungsrelation** (bei vielen NULL-Werten)
+**Hier**
+
+- LEITET ist beidseitig partiell: Fremdschlüssel in `abteilung`, Beziehungsattribut `seit` wandert mit
+
+```text
+abteilung(
+  abtnr, aname,
+  leiter → mitarbeiter,
+  leitung_seit)
+```
+
+**Warum bei abteilung?**
+
+
+- Es gibt weniger Abteilungen als Mitarbeiter: Ein Fremdschlüssel bei `abteilung` erzeugt weniger NULL-Werte.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Drei Ansätze**
+
+- **Fremdschlüssel** auf der Seite mit totaler Teilnahme (meist)
+- **Verschmelzung** beider Relationen (bei beidseitig totaler Teilnahme)
+- **eigene Beziehungsrelation** (bei vielen NULL-Werten)
+**Hier**
+
+- LEITET ist beidseitig partiell: Fremdschlüssel in `abteilung`, Beziehungsattribut `seit` wandert mit
+
+```text
+abteilung(
+  abtnr, aname,
+  leiter → mitarbeiter,
+  leitung_seit)
+```
+
+**Warum bei abteilung?**
+
+
+- Es gibt weniger Abteilungen als Mitarbeiter: Ein Fremdschlüssel bei `abteilung` erzeugt weniger NULL-Werte.
+:::
+:::
+
+## Regel 4: 1:N-Beziehungen
+
+![](/vorlesung/bilder/vl03-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Regel**
+
+- Fremdschlüssel in der Relation der **N-Seite**
+- Beziehungsattribute wandern mit
+- Totale Teilnahme → `NOT NULL`
+**Beispiele**
+
+- GEHÖRT\_ZU: `mitarbeiter.abt`
+- KONTROLLIERT: `projekt.kontr_abt`
+- AUFSICHT (rekursiv): `mitarbeiter.vorgesetzter`
+
+```text
+mitarbeiter(
+  mnr, …,
+  abt → abteilung,
+  vorgesetzter → mitarbeiter)
+
+projekt(
+  pnr, ptitel, …,
+  kontr_abt → abteilung
+  NOT NULL)
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Regel**
+
+- Fremdschlüssel in der Relation der **N-Seite**
+- Beziehungsattribute wandern mit
+- Totale Teilnahme → `NOT NULL`
+**Beispiele**
+
+- GEHÖRT\_ZU: `mitarbeiter.abt`
+- KONTROLLIERT: `projekt.kontr_abt`
+- AUFSICHT (rekursiv): `mitarbeiter.vorgesetzter`
+
+```text
+mitarbeiter(
+  mnr, …,
+  abt → abteilung,
+  vorgesetzter → mitarbeiter)
+
+projekt(
+  pnr, ptitel, …,
+  kontr_abt → abteilung
+  NOT NULL)
+```
+:::
+:::
+
+## Regel 5: N:M-Beziehungen
+
+![](/vorlesung/bilder/vl03-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Regel**
+
+- **eigene Relation** für die Beziehung
+- Primärschlüssel beider Seiten als Fremdschlüssel
+- Beide zusammen bilden den Primärschlüssel
+- Beziehungsattribute werden Spalten
+
+```text
+arbeitet_an(
+  mnr → mitarbeiter,
+  pnr → projekt,
+  stunden,
+  PRIMARY KEY (mnr, pnr))
+```
+
+**Ausprägung**
+
+
+| mnr | pnr | stunden |
+|---|---|---|
+| 2 | 1 | 20 |
+| 2 | 2 | 15 |
+| 3 | 1 | 10 |
+| 3 | 2 | 15 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Regel**
+
+- **eigene Relation** für die Beziehung
+- Primärschlüssel beider Seiten als Fremdschlüssel
+- Beide zusammen bilden den Primärschlüssel
+- Beziehungsattribute werden Spalten
+
+```text
+arbeitet_an(
+  mnr → mitarbeiter,
+  pnr → projekt,
+  stunden,
+  PRIMARY KEY (mnr, pnr))
+```
+
+**Ausprägung**
+
+
+| mnr | pnr | stunden |
+|---|---|---|
+| 2 | 1 | 20 |
+| 2 | 2 | 15 |
+| 3 | 1 | 10 |
+| 3 | 2 | 15 |
+:::
+:::
+
+## Regel 6: Mehrwertige Attribute
+
+![](/vorlesung/bilder/vl03-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Regel**
+
+- eigene Relation
+- Fremdschlüssel auf den Besitzer plus das Attribut
+- Zusammen als Primärschlüssel
+**Hier**
+
+- `standorte` bei ABTEILUNG
+- `kompetenzen` bei MITARBEITER
+
+```text
+abt_standort(
+  abtnr → abteilung,
+  standort,
+  PRIMARY KEY (abtnr, standort))
+
+mit_kompetenz(
+  mnr → mitarbeiter,
+  kompetenz,
+  PRIMARY KEY (mnr, kompetenz))
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Regel**
+
+- eigene Relation
+- Fremdschlüssel auf den Besitzer plus das Attribut
+- Zusammen als Primärschlüssel
+**Hier**
+
+- `standorte` bei ABTEILUNG
+- `kompetenzen` bei MITARBEITER
+
+```text
+abt_standort(
+  abtnr → abteilung,
+  standort,
+  PRIMARY KEY (abtnr, standort))
+
+mit_kompetenz(
+  mnr → mitarbeiter,
+  kompetenz,
+  PRIMARY KEY (mnr, kompetenz))
+```
+:::
+:::
+
+## Regel 7: n-äre Beziehungen
+
+- Beziehung mit Grad \> 2 → eigene Relation
+- Fremdschlüssel auf alle beteiligten Entitätstypen
+- Primärschlüssel: Kombination der Seiten mit Kardinalität N (bzw. M)
+- Beispiel `setzt_ein(mnr, pnr, kompetenz)`: ein Mitarbeiter setzt eine Kompetenz in einem Projekt ein
+- Beziehungsattribute (z. B. `stunden`) ergänzen die Relation
+
+## Regel 8: Spezialisierung (EER), vier Varianten
+
+| Variante | Idee | Geeignet bei | Nachteil |
+|---|---|---|---|
+| A: Relation je Klasse | Superklasse + je Subklasse mit Schlüssel | allgemein, auch überlappend | Joins nötig |
+| B: nur Subklassen | Superklassenattribute in jede Subklasse | disjunkt und total | Suche über alle |
+| C: eine Relation + Typ | alle Attribute, Typattribut typ | disjunkt, wenige Spezialattribute | viele NULL |
+| D: eine Relation + Flags | ein Boolean pro Subklasse | überlappend | NULL, Flags |
+
+## Spezialisierung: Variante A für MITARBEITER
+
+![](/vorlesung/bilder/vl03-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```text
+mitarbeiter(mnr, vname, nname,
+  gehalt, abt, …)
+
+entwickler(
+  mnr → mitarbeiter,
+  hauptsprache)
+
+grafiker(
+  mnr → mitarbeiter,
+  stil)
+
+sounddesigner(
+  mnr → mitarbeiter,
+  daw)
+```
+
+**Eigenschaften**
+
+- Subklassen teilen sich den Schlüssel mit der Superklasse (PK = FK)
+- Technical Artist: Eintrag in `entwickler` **und** `grafiker`
+- Mitarbeiter ohne Spezialrolle: nur in `mitarbeiter`
+- Zugriff auf alle Daten über Join `mitarbeiter ⋈ entwickler`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+mitarbeiter(mnr, vname, nname,
+  gehalt, abt, …)
+
+entwickler(
+  mnr → mitarbeiter,
+  hauptsprache)
+
+grafiker(
+  mnr → mitarbeiter,
+  stil)
+
+sounddesigner(
+  mnr → mitarbeiter,
+  daw)
+```
+
+**Eigenschaften**
+
+- Subklassen teilen sich den Schlüssel mit der Superklasse (PK = FK)
+- Technical Artist: Eintrag in `entwickler` **und** `grafiker`
+- Mitarbeiter ohne Spezialrolle: nur in `mitarbeiter`
+- Zugriff auf alle Daten über Join `mitarbeiter ⋈ entwickler`
+:::
+:::
+
+## Das relationale Schema von PixelWerk
+
+![](/vorlesung/bilder/vl03-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**abteilung**
+
+- abtnr (PK)
+- aname, leiter (FK)
+- leitung\_seit
+
+**abt\_standort**
+
+- abtnr (PK, FK), standort (PK)
+
+**mitarbeiter**
+
+- mnr (PK), vname, nname
+- gehalt, gebdatum, geschlecht
+- abt (FK), vorgesetzter (FK)
+
+**arbeitet\_an**
+
+- mnr (PK, FK), pnr (PK, FK), stunden
+
+**projekt**
+
+- pnr (PK), ptitel, budget
+- pstandort, kontr\_abt (FK)
+
+**meilenstein**
+
+- pnr (PK, FK), msnr (PK)
+- bezeichnung, faellig
+
+**abt, leiter**
+
+
+**kontr\_abt**
+
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**abteilung**
+
+- abtnr (PK)
+- aname, leiter (FK)
+- leitung\_seit
+
+**abt\_standort**
+
+- abtnr (PK, FK), standort (PK)
+
+**mitarbeiter**
+
+- mnr (PK), vname, nname
+- gehalt, gebdatum, geschlecht
+- abt (FK), vorgesetzter (FK)
+
+**arbeitet\_an**
+
+- mnr (PK, FK), pnr (PK, FK), stunden
+
+**projekt**
+
+- pnr (PK), ptitel, budget
+- pstandort, kontr\_abt (FK)
+
+**meilenstein**
+
+- pnr (PK, FK), msnr (PK)
+- bezeichnung, faellig
+
+**abt, leiter**
+
+
+**kontr\_abt**
+
+:::
+:::
+
+## Quiz: Überführung
+
+![](/vorlesung/bilder/vl03-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Das Studio erfasst zusätzlich „Auftraggeber“. Ein Auftraggeber beauftragt mehrere Projekte, jedes Projekt hat genau einen Auftraggeber. Wie sieht das relationale Schema aus?
+
+- `auftraggeber(agnr, name, …)` als neue Relation (Regel 1)
+- Beziehung 1:N → Fremdschlüssel `projekt.agnr` NOT NULL (Regel 4)
+- Hätte ein Projekt mehrere Auftraggeber? → N:M: eigene Relation `beauftragt` (Regel 5)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Das Studio erfasst zusätzlich „Auftraggeber“. Ein Auftraggeber beauftragt mehrere Projekte, jedes Projekt hat genau einen Auftraggeber. Wie sieht das relationale Schema aus?
+
+- `auftraggeber(agnr, name, …)` als neue Relation (Regel 1)
+- Beziehung 1:N → Fremdschlüssel `projekt.agnr` NOT NULL (Regel 4)
+- Hätte ein Projekt mehrere Auftraggeber? → N:M: eigene Relation `beauftragt` (Regel 5)
+:::
+:::
+
+## Zusammenfassung
+
+- Relation = Menge von Tupeln über Domänen; Tabellen sind ihre SQL-Entsprechung
+- Schlüssel identifizieren Tupel, Fremdschlüssel realisieren Beziehungen
+- Integritätsbedingungen werden vom DBMS erzwungen
+- Relationale Algebra: σ, π, ρ, ∪, −, ×, ⋈, ÷, γ bilden die Grundlage von SQL
+- ER/EER → Relationen: Regeln 1 bis 8
+- Das Schema von PixelWerk bleibt Grundlage aller folgenden Vorlesungen
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: SQL I**
+
+- DDL: Tabellen, Schlüssel, Constraints
+- DML: INSERT, UPDATE, DELETE, SELECT, Joins
+**Übung 3**
+
+- Überführung ins relationale Schema und SQL DDL
+**Literatur**
+
+- Elmasri/Navathe: Kap. 5 bis 8
+- Kleuker: Grundkurs Datenbankentwicklung, Kap. 3 und 4

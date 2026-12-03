@@ -1,0 +1,10 @@
+---
+title: "Transaktionen"
+subtitle: "Vorlesung 8 · Modul Datenbanken (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Hochschule Osnabrück · Fakultät IuI"
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl08.html">📖 Lernskript</a> · <a href="../index.html">Übersicht</a>'
+---
+
+{{< include _vl08-inhalt.qmd >}}

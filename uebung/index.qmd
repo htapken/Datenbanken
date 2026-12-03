@@ -1,0 +1,24 @@
+---
+title: "Übungen"
+format:
+  html:
+    include-before-body: ../assets/header.html
+---
+
+Übungen werden wöchentlich bearbeitet (Ausgabe Woche *x*, Abgabe Woche *x*+1) in Gruppen von 2 Studierenden.
+
+- [Übungsblatt 1: Setup und erste Abfragen](ub01.qmd) · [DOCX](downloads/Uebung01_Aufgabenblatt.docx)
+- [Übungsblatt 2: ER- und EER-Modellierung: Equipment-Verleih](ub02.qmd) · [DOCX](downloads/Uebung02_Aufgabenblatt.docx)
+- [Übungsblatt 3: Relationales Modell und SQL-DDL](ub03.qmd) · [DOCX](downloads/Uebung03_Aufgabenblatt.docx)
+- [Übungsblatt 4: SQL I: DDL, DML, Selektion und Joins](ub04.qmd) · [DOCX](downloads/Uebung04_Aufgabenblatt.docx)
+- [Übungsblatt 5: SQL II: Aggregation, Unteranfragen, CTEs, Window Functions, Views](ub05.qmd) · [DOCX](downloads/Uebung05_Aufgabenblatt.docx)
+- [Übungsblatt 6: Normalisierung, Entwurfskritik und Datenqualität](ub06.qmd) · [DOCX](downloads/Uebung06_Aufgabenblatt.docx)
+- [Übungsblatt 7: Integrität, Trigger, Rechte und Datenschutz](ub07.qmd) · [DOCX](downloads/Uebung07_Aufgabenblatt.docx)
+- [Übungsblatt 8: Transaktionen: Isolation, Sperren und Deadlocks](ub08.qmd) · [DOCX](downloads/Uebung08_Aufgabenblatt.docx)
+- [Übungsblatt 9: Indexe und EXPLAIN: Performance messen und verbessern](ub09.qmd) · [DOCX](downloads/Uebung09_Aufgabenblatt.docx)
+- [Übungsblatt 10: Anwendung mit Datenbankanbindung und SQL-Injection](ub10.qmd) · [DOCX](downloads/Uebung10_Aufgabenblatt.docx)
+- [Übungsblatt 11: NoSQL I: Redis, MongoDB und PostgreSQL JSONB](ub11.qmd) · [DOCX](downloads/Uebung11_Aufgabenblatt.docx)
+- [Übungsblatt 12: NoSQL II: Graph (Cypher), Vektorsuche (pgvector) und Technologieentscheidung](ub12.qmd) · [DOCX](downloads/Uebung12_Aufgabenblatt.docx)
+- [Übungsblatt 13: Verteilte Datenbanken, Analytik und Betrieb: Sternschema, OLAP, Quorum, Backup](ub13.qmd) · [DOCX](downloads/Uebung13_Aufgabenblatt.docx)
+
+Datenbasis (PixelWerk Studio): [`pw_schema.sql`](daten/pw_schema.sql), [`pw_daten.sql`](daten/pw_daten.sql). Hilfsdateien einzelner Blätter liegen ebenfalls in `daten/`.

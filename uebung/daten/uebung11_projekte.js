@@ -1,0 +1,7 @@
+// Übungsblatt 11: Projektdokumente für MongoDB (mongosh: load("uebung11_projekte.js"))
+db.projekt.insertMany([
+  {"_id": 1, "titel": "Dungeon Dash", "standort": "Osnabrück", "abteilung": "Entwicklung", "budget": 250000, "team": [{"mnr": 2, "name": "Ben Krause", "stunden": 20}, {"mnr": 3, "name": "Clara Wolf", "stunden": 10}, {"mnr": 8, "name": "Hannes Vogel", "stunden": 30}, {"mnr": 5, "name": "Eva Lang", "stunden": 8}, {"mnr": 7, "name": "Gina Roth", "stunden": 6}], "meilensteine": [{"nr": 1, "name": "Prototyp", "faellig": "2026-03-01"}, {"nr": 2, "name": "Beta", "faellig": "2026-06-15"}, {"nr": 3, "name": "Release", "faellig": "2026-09-01"}]},
+  {"_id": 2, "titel": "AR-Museumsführer", "standort": "Köln", "abteilung": "Entwicklung", "budget": 180000, "team": [{"mnr": 3, "name": "Clara Wolf", "stunden": 15}, {"mnr": 2, "name": "Ben Krause", "stunden": 15}], "meilensteine": [{"nr": 1, "name": "Konzept", "faellig": "2026-02-10"}]},
+  {"_id": 3, "titel": "Imagefilm Stadtwerke", "standort": "Osnabrück", "abteilung": "Grafik", "budget": 60000, "team": [{"mnr": 4, "name": "David Meyer", "stunden": 25}, {"mnr": 5, "name": "Eva Lang", "stunden": 10}, {"mnr": 9, "name": "Ida Schulz", "stunden": 30}], "meilensteine": [{"nr": 1, "name": "Rohschnitt", "faellig": "2026-04-01"}]},
+  {"_id": 4, "titel": "Soundlogo Relaunch", "standort": "Berlin", "abteilung": "Audio", "budget": 25000, "team": [{"mnr": 6, "name": "Felix Braun", "stunden": 20}, {"mnr": 7, "name": "Gina Roth", "stunden": 12}], "meilensteine": []}
+]);

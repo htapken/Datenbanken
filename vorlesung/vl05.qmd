@@ -1,0 +1,10 @@
+---
+title: "SQL II"
+subtitle: "Vorlesung 5 · Modul Datenbanken (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Hochschule Osnabrück · Fakultät IuI"
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl05.html">📖 Lernskript</a> · <a href="../index.html">Übersicht</a>'
+---
+
+{{< include _vl05-inhalt.qmd >}}

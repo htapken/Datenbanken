@@ -1,0 +1,30 @@
+profile:
+  default: oeffentlich      # ohne --profile wird _quarto-oeffentlich.yml geladen
+
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+    - "vorlesung/vl*.qmd"
+    - "skript/*.qmd"
+    - "uebung/*.qmd"
+    - "loesungen/*.qmd"
+    - "!README.md"
+  resources:
+    - vorlesung/downloads/
+    - uebung/downloads/
+    - uebung/daten/
+
+lang: de
+website:
+  title: "Datenbanken (11B0077)"
+  site-url: https://htapken.github.io/Datenbanken/
+  repo-url: https://github.com/htapken/Datenbanken
+  repo-actions: [issue]
+  page-footer: "© 2026 Prof. Dr. Heiko Tapken · Hochschule Osnabrück · Fakultät IuI"
+
+format:
+  html:
+    theme: [cosmo, assets/hs-theme-web.scss]
+    toc: true

@@ -1,0 +1,1830 @@
+## Agenda
+
+- SQL im Überblick: Standard, Sprachteile, Datentypen
+- DDL: Tabellen, Schlüssel, Constraints, Fremdschlüssel, ALTER
+- DML: INSERT, UPDATE, DELETE
+- SELECT: Projektion, Selektion, NULL, Sortierung
+- Joins: inner, outer, Selbstjoin
+- Mengenoperationen
+
+## Lernziele
+
+![](/vorlesung/bilder/vl04-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- SQL-Sprachteile und Datentypen
+- Constraints und Fremdschlüsselaktionen
+
+**Verstehen**
+
+
+- Auswertungsreihenfolge einer Anfrage
+- Dreiwertige Logik mit NULL
+
+**Anwenden**
+
+
+- Das Schema von PixelWerk anlegen und befüllen
+- Abfragen mit Selektion und Joins formulieren
+
+**Werkzeug**
+
+
+- PostgreSQL in Docker (Vorlesung 1) und `psql` oder DBeaver. Alle Beispiele laufen auf dem Schema aus Vorlesung 3.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- SQL-Sprachteile und Datentypen
+- Constraints und Fremdschlüsselaktionen
+
+**Verstehen**
+
+
+- Auswertungsreihenfolge einer Anfrage
+- Dreiwertige Logik mit NULL
+
+**Anwenden**
+
+
+- Das Schema von PixelWerk anlegen und befüllen
+- Abfragen mit Selektion und Joins formulieren
+
+**Werkzeug**
+
+
+- PostgreSQL in Docker (Vorlesung 1) und `psql` oder DBeaver. Alle Beispiele laufen auf dem Schema aus Vorlesung 3.
+:::
+:::
+
+# SQL im Überblick
+
+## SQL: Standard und Dialekte
+
+![](/vorlesung/bilder/vl04-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Aspekt | Inhalt |
+|---|---|
+| Name | Structured Query Language, deklarative Sprache für relationale Datenbanken |
+| Standard | ISO/IEC 9075, Meilensteine: SQL-92, SQL:1999 (Trigger, rekursive Anfragen), SQL:2003 (Window Functions), SQL:2016 (JSON) |
+| Dialekte | PostgreSQL, MariaDB/MySQL, SQLite, Oracle, SQL Server weichen im Detail ab |
+| Portabilität | Kernsprache (SELECT, JOIN, GROUP BY) portabel; Datentypen, Funktionen, LIMIT-Syntax nicht |
+
+**In der Vorlesung**
+
+
+- Wir nutzen PostgreSQL und weisen auf Unterschiede zu MariaDB (Praktikumsserver) hin.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Aspekt | Inhalt |
+|---|---|
+| Name | Structured Query Language, deklarative Sprache für relationale Datenbanken |
+| Standard | ISO/IEC 9075, Meilensteine: SQL-92, SQL:1999 (Trigger, rekursive Anfragen), SQL:2003 (Window Functions), SQL:2016 (JSON) |
+| Dialekte | PostgreSQL, MariaDB/MySQL, SQLite, Oracle, SQL Server weichen im Detail ab |
+| Portabilität | Kernsprache (SELECT, JOIN, GROUP BY) portabel; Datentypen, Funktionen, LIMIT-Syntax nicht |
+
+**In der Vorlesung**
+
+
+- Wir nutzen PostgreSQL und weisen auf Unterschiede zu MariaDB (Praktikumsserver) hin.
+:::
+:::
+
+## Sprachteile von SQL
+
+| Teil | Zweck | Befehle |
+|---|---|---|
+| DDL (Data Definition) | Strukturen definieren | CREATE, ALTER, DROP |
+| DML (Data Manipulation) | Daten ändern | INSERT, UPDATE, DELETE |
+| DQL (Data Query) | Daten abfragen | SELECT |
+| DCL (Data Control) | Rechte verwalten | GRANT, REVOKE |
+| TCL (Transaction Control) | Transaktionen steuern | BEGIN, COMMIT, ROLLBACK |
+
+## Wichtige Datentypen
+
+![](/vorlesung/bilder/vl04-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Kategorie | Typen (PostgreSQL) | Beispiel PixelWerk |
+|---|---|---|
+| Ganze Zahlen | SMALLINT, INTEGER, BIGINT | mnr, abtnr |
+| Festkomma | NUMERIC(p,s), DECIMAL | gehalt NUMERIC(9,2), budget |
+| Zeichenketten | CHAR(n), VARCHAR(n), TEXT | vname VARCHAR(40), ptitel |
+| Datum und Zeit | DATE, TIME, TIMESTAMP | gebdatum, faellig |
+| Wahrheitswert | BOOLEAN | homeoffice |
+| Semistrukturiert | JSON, JSONB, ARRAY | Metadaten eines Assets |
+
+**Warnung**
+
+
+- Geld niemals als FLOAT speichern: Rundungsfehler. `NUMERIC` ist exakt.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Kategorie | Typen (PostgreSQL) | Beispiel PixelWerk |
+|---|---|---|
+| Ganze Zahlen | SMALLINT, INTEGER, BIGINT | mnr, abtnr |
+| Festkomma | NUMERIC(p,s), DECIMAL | gehalt NUMERIC(9,2), budget |
+| Zeichenketten | CHAR(n), VARCHAR(n), TEXT | vname VARCHAR(40), ptitel |
+| Datum und Zeit | DATE, TIME, TIMESTAMP | gebdatum, faellig |
+| Wahrheitswert | BOOLEAN | homeoffice |
+| Semistrukturiert | JSON, JSONB, ARRAY | Metadaten eines Assets |
+
+**Warnung**
+
+
+- Geld niemals als FLOAT speichern: Rundungsfehler. `NUMERIC` ist exakt.
+:::
+:::
+
+# DDL: Tabellen definieren
+
+## CREATE TABLE: abteilung
+
+![](/vorlesung/bilder/vl04-s09.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE TABLE abteilung (
+  abtnr        INTEGER       PRIMARY KEY,
+  aname        VARCHAR(40)   NOT NULL UNIQUE,
+  leiter       INTEGER,
+  leitung_seit DATE
+);
+```
+
+**Aufbau**
+
+- Spaltenname, Datentyp, Spaltenconstraints
+- `PRIMARY KEY`: eindeutig und NOT NULL
+- `UNIQUE`: Alternativschlüssel `aname`
+- `leiter` bekommt den Fremdschlüssel erst später (Zirkelbezug, Folie 12)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE TABLE abteilung (
+  abtnr        INTEGER       PRIMARY KEY,
+  aname        VARCHAR(40)   NOT NULL UNIQUE,
+  leiter       INTEGER,
+  leitung_seit DATE
+);
+```
+
+**Aufbau**
+
+- Spaltenname, Datentyp, Spaltenconstraints
+- `PRIMARY KEY`: eindeutig und NOT NULL
+- `UNIQUE`: Alternativschlüssel `aname`
+- `leiter` bekommt den Fremdschlüssel erst später (Zirkelbezug, Folie 12)
+:::
+:::
+
+## CREATE TABLE: mitarbeiter
+
+![](/vorlesung/bilder/vl04-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE TABLE mitarbeiter (
+  mnr          INTEGER      PRIMARY KEY,
+  vname        VARCHAR(40)  NOT NULL,
+  nname        VARCHAR(40)  NOT NULL,
+  geschlecht   CHAR(1)      CHECK (geschlecht IN ('W','M','D')),
+  gehalt       NUMERIC(9,2) CHECK (gehalt >= 0),
+  abt          INTEGER      REFERENCES abteilung(abtnr),
+  vorgesetzter INTEGER      REFERENCES mitarbeiter(mnr),
+  gebdatum     DATE,
+  ort          VARCHAR(40)
+);
+```
+
+**Constraints**
+
+- `CHECK` für Wertebereiche
+- `REFERENCES`: Fremdschlüssel inline
+- Rekursiver Fremdschlüssel auf die eigene Tabelle
+- `abt` ohne NOT NULL: Mitarbeiter ohne Abteilung erlaubt
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE TABLE mitarbeiter (
+  mnr          INTEGER      PRIMARY KEY,
+  vname        VARCHAR(40)  NOT NULL,
+  nname        VARCHAR(40)  NOT NULL,
+  geschlecht   CHAR(1)      CHECK (geschlecht IN ('W','M','D')),
+  gehalt       NUMERIC(9,2) CHECK (gehalt >= 0),
+  abt          INTEGER      REFERENCES abteilung(abtnr),
+  vorgesetzter INTEGER      REFERENCES mitarbeiter(mnr),
+  gebdatum     DATE,
+  ort          VARCHAR(40)
+);
+```
+
+**Constraints**
+
+- `CHECK` für Wertebereiche
+- `REFERENCES`: Fremdschlüssel inline
+- Rekursiver Fremdschlüssel auf die eigene Tabelle
+- `abt` ohne NOT NULL: Mitarbeiter ohne Abteilung erlaubt
+:::
+:::
+
+## Constraints im Überblick
+
+| Constraint | Wirkung | Beispiel |
+|---|---|---|
+| PRIMARY KEY | eindeutig, nicht NULL, genau einer je Tabelle | mnr INTEGER PRIMARY KEY |
+| NOT NULL | Pflichtfeld | vname VARCHAR(40) NOT NULL |
+| UNIQUE | Duplikate verboten (NULL erlaubt) | aname VARCHAR(40) UNIQUE |
+| CHECK | beliebige Bedingung pro Zeile | CHECK (gehalt \>= 0) |
+| DEFAULT | Standardwert bei fehlender Angabe | homeoffice BOOLEAN DEFAULT false |
+| FOREIGN KEY | referentielle Integrität | REFERENCES abteilung(abtnr) |
+
+## Fremdschlüsselaktionen
+
+![](/vorlesung/bilder/vl04-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Aktion | Wirkung beim Löschen/Ändern des Elternsatzes | Einsatz bei PixelWerk |
+|---|---|---|
+| NO ACTION / RESTRICT | Operation wird abgelehnt (Standard) | Abteilung mit Mitarbeitern nicht löschbar |
+| CASCADE | Kindzeilen werden mitgelöscht/mitgeändert | Meilensteine eines gelöschten Projekts |
+| SET NULL | Fremdschlüssel wird NULL | Vorgesetzter scheidet aus |
+| SET DEFAULT | Fremdschlüssel erhält Standardwert | selten |
+
+**Syntax**
+
+
+`FOREIGN KEY (pnr) REFERENCES projekt(pnr) ON DELETE CASCADE ON UPDATE CASCADE`
+
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Aktion | Wirkung beim Löschen/Ändern des Elternsatzes | Einsatz bei PixelWerk |
+|---|---|---|
+| NO ACTION / RESTRICT | Operation wird abgelehnt (Standard) | Abteilung mit Mitarbeitern nicht löschbar |
+| CASCADE | Kindzeilen werden mitgelöscht/mitgeändert | Meilensteine eines gelöschten Projekts |
+| SET NULL | Fremdschlüssel wird NULL | Vorgesetzter scheidet aus |
+| SET DEFAULT | Fremdschlüssel erhält Standardwert | selten |
+
+**Syntax**
+
+
+`FOREIGN KEY (pnr) REFERENCES projekt(pnr) ON DELETE CASCADE ON UPDATE CASCADE`
+
+:::
+:::
+
+## Projekt, Stundenbuchung, Meilenstein
+
+![](/vorlesung/bilder/vl04-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE TABLE projekt (
+  pnr INTEGER PRIMARY KEY,
+  ptitel VARCHAR(60) NOT NULL UNIQUE,
+  pstandort VARCHAR(40),
+  kontr_abt INTEGER NOT NULL REFERENCES abteilung(abtnr),
+  budget NUMERIC(12,2) CHECK (budget >= 0)
+);
+CREATE TABLE arbeitet_an (
+  mnr INTEGER REFERENCES mitarbeiter(mnr),
+  pnr INTEGER REFERENCES projekt(pnr),
+  stunden INTEGER CHECK (stunden BETWEEN 0 AND 60),
+  PRIMARY KEY (mnr, pnr)
+);
+CREATE TABLE meilenstein (
+  pnr INTEGER REFERENCES projekt(pnr) ON DELETE CASCADE,
+  msnr INTEGER, bezeichnung VARCHAR(40), faellig DATE,
+  PRIMARY KEY (pnr, msnr)
+);
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE TABLE projekt (
+  pnr INTEGER PRIMARY KEY,
+  ptitel VARCHAR(60) NOT NULL UNIQUE,
+  pstandort VARCHAR(40),
+  kontr_abt INTEGER NOT NULL REFERENCES abteilung(abtnr),
+  budget NUMERIC(12,2) CHECK (budget >= 0)
+);
+CREATE TABLE arbeitet_an (
+  mnr INTEGER REFERENCES mitarbeiter(mnr),
+  pnr INTEGER REFERENCES projekt(pnr),
+  stunden INTEGER CHECK (stunden BETWEEN 0 AND 60),
+  PRIMARY KEY (mnr, pnr)
+);
+CREATE TABLE meilenstein (
+  pnr INTEGER REFERENCES projekt(pnr) ON DELETE CASCADE,
+  msnr INTEGER, bezeichnung VARCHAR(40), faellig DATE,
+  PRIMARY KEY (pnr, msnr)
+);
+```
+:::
+:::
+
+## Zirkuläre Fremdschlüssel mit ALTER TABLE
+
+![](/vorlesung/bilder/vl04-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- abteilung.leiter verweist auf mitarbeiter,
+-- mitarbeiter.abt verweist auf abteilung:
+-- nachträglich ergänzen
+ALTER TABLE abteilung
+  ADD CONSTRAINT fk_leiter
+  FOREIGN KEY (leiter) REFERENCES mitarbeiter(mnr);
+```
+
+**Problem**
+
+- Beide Tabellen verweisen gegenseitig aufeinander
+- Welche muss zuerst existieren?
+**Lösung**
+
+- erst Tabellen ohne den Zirkelverweis anlegen
+- dann `ALTER TABLE … ADD CONSTRAINT`
+- Daten: Leiter zunächst NULL, später setzen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- abteilung.leiter verweist auf mitarbeiter,
+-- mitarbeiter.abt verweist auf abteilung:
+-- nachträglich ergänzen
+ALTER TABLE abteilung
+  ADD CONSTRAINT fk_leiter
+  FOREIGN KEY (leiter) REFERENCES mitarbeiter(mnr);
+```
+
+**Problem**
+
+- Beide Tabellen verweisen gegenseitig aufeinander
+- Welche muss zuerst existieren?
+**Lösung**
+
+- erst Tabellen ohne den Zirkelverweis anlegen
+- dann `ALTER TABLE … ADD CONSTRAINT`
+- Daten: Leiter zunächst NULL, später setzen
+:::
+:::
+
+## ALTER TABLE und DROP TABLE
+
+![](/vorlesung/bilder/vl04-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+ALTER TABLE mitarbeiter
+  ADD COLUMN homeoffice BOOLEAN DEFAULT false;
+
+ALTER TABLE mitarbeiter
+  ALTER COLUMN gehalt SET NOT NULL;
+
+ALTER TABLE mitarbeiter
+  DROP COLUMN ort;
+
+DROP TABLE meilenstein;
+DROP TABLE abteilung CASCADE;
+TRUNCATE TABLE arbeitet_an;
+```
+
+**Änderungen am Schema**
+
+- Spalten hinzufügen, ändern, löschen
+- Constraints nachträglich
+- `DROP TABLE` löscht Struktur **und** Daten
+- `TRUNCATE` leert nur den Inhalt
+- Reihenfolge wegen Fremdschlüsseln beachten oder `CASCADE`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+ALTER TABLE mitarbeiter
+  ADD COLUMN homeoffice BOOLEAN DEFAULT false;
+
+ALTER TABLE mitarbeiter
+  ALTER COLUMN gehalt SET NOT NULL;
+
+ALTER TABLE mitarbeiter
+  DROP COLUMN ort;
+
+DROP TABLE meilenstein;
+DROP TABLE abteilung CASCADE;
+TRUNCATE TABLE arbeitet_an;
+```
+
+**Änderungen am Schema**
+
+- Spalten hinzufügen, ändern, löschen
+- Constraints nachträglich
+- `DROP TABLE` löscht Struktur **und** Daten
+- `TRUNCATE` leert nur den Inhalt
+- Reihenfolge wegen Fremdschlüsseln beachten oder `CASCADE`
+:::
+:::
+
+## Automatische Schlüsselvergabe
+
+![](/vorlesung/bilder/vl04-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| DBMS | Syntax | Hinweis |
+|---|---|---|
+| PostgreSQL (empfohlen) | mnr INTEGER GENERATED ALWAYS AS IDENTITY | SQL-Standard |
+| PostgreSQL (älter) | mnr SERIAL | verdeckt eine Sequenz |
+| MariaDB / MySQL | mnr INT AUTO\_INCREMENT | bei den Beispielen des Praktikums |
+| SQLite | mnr INTEGER PRIMARY KEY | automatisch bei INTEGER PRIMARY KEY |
+
+**Praxis**
+
+
+- Künstliche Schlüssel werden fast immer von der Datenbank erzeugt, die Anwendung liest den neuen Wert zurück (`RETURNING mnr`).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| DBMS | Syntax | Hinweis |
+|---|---|---|
+| PostgreSQL (empfohlen) | mnr INTEGER GENERATED ALWAYS AS IDENTITY | SQL-Standard |
+| PostgreSQL (älter) | mnr SERIAL | verdeckt eine Sequenz |
+| MariaDB / MySQL | mnr INT AUTO\_INCREMENT | bei den Beispielen des Praktikums |
+| SQLite | mnr INTEGER PRIMARY KEY | automatisch bei INTEGER PRIMARY KEY |
+
+**Praxis**
+
+
+- Künstliche Schlüssel werden fast immer von der Datenbank erzeugt, die Anwendung liest den neuen Wert zurück (`RETURNING mnr`).
+:::
+:::
+
+# DML: Daten ändern
+
+## INSERT: Zeilen einfügen
+
+![](/vorlesung/bilder/vl04-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+INSERT INTO abteilung (abtnr, aname)
+VALUES (1, 'Entwicklung');
+
+INSERT INTO abteilung (abtnr, aname) VALUES
+  (2, 'Grafik'), (3, 'Audio'),
+  (4, 'Produktion'), (5, 'Marketing');
+
+INSERT INTO mitarbeiter
+  (mnr, vname, nname, gehalt, abt)
+VALUES (2, 'Ben', 'Krause', 62000, 1);
+```
+
+**Varianten**
+
+- Spaltenliste **immer angeben**
+- mehrere Zeilen in einem Befehl
+- fehlende Spalten erhalten DEFAULT oder NULL
+- `INSERT … SELECT` kopiert Abfrageergebnisse
+- Reihenfolge: erst Eltern-, dann Kindtabellen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+INSERT INTO abteilung (abtnr, aname)
+VALUES (1, 'Entwicklung');
+
+INSERT INTO abteilung (abtnr, aname) VALUES
+  (2, 'Grafik'), (3, 'Audio'),
+  (4, 'Produktion'), (5, 'Marketing');
+
+INSERT INTO mitarbeiter
+  (mnr, vname, nname, gehalt, abt)
+VALUES (2, 'Ben', 'Krause', 62000, 1);
+```
+
+**Varianten**
+
+- Spaltenliste **immer angeben**
+- mehrere Zeilen in einem Befehl
+- fehlende Spalten erhalten DEFAULT oder NULL
+- `INSERT … SELECT` kopiert Abfrageergebnisse
+- Reihenfolge: erst Eltern-, dann Kindtabellen
+:::
+:::
+
+## UPDATE und DELETE
+
+![](/vorlesung/bilder/vl04-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Gehalt einer Person
+UPDATE mitarbeiter
+   SET gehalt = 65000
+ WHERE vname = 'Ben';
+
+-- Gehaltserhöhung um 10 % für alle
+UPDATE mitarbeiter
+   SET gehalt = 1.1 * gehalt;
+
+DELETE FROM arbeitet_an
+ WHERE mnr = 2 AND pnr = 1;
+```
+
+**Vorsicht**
+
+- Ohne `WHERE` betrifft die Änderung **alle** Zeilen
+- Erst mit `SELECT` prüfen, dann `UPDATE`
+- Eigene Transaktion verwenden (Vorlesung 8)
+- Ausdrücke dürfen auf alte Werte zugreifen
+- `RETURNING` liefert betroffene Zeilen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Gehalt einer Person
+UPDATE mitarbeiter
+   SET gehalt = 65000
+ WHERE vname = 'Ben';
+
+-- Gehaltserhöhung um 10 % für alle
+UPDATE mitarbeiter
+   SET gehalt = 1.1 * gehalt;
+
+DELETE FROM arbeitet_an
+ WHERE mnr = 2 AND pnr = 1;
+```
+
+**Vorsicht**
+
+- Ohne `WHERE` betrifft die Änderung **alle** Zeilen
+- Erst mit `SELECT` prüfen, dann `UPDATE`
+- Eigene Transaktion verwenden (Vorlesung 8)
+- Ausdrücke dürfen auf alte Werte zugreifen
+- `RETURNING` liefert betroffene Zeilen
+:::
+:::
+
+## Integritätsverletzungen: Fehlermeldungen
+
+| Befehl | Fehler (PostgreSQL) | Ursache |
+|---|---|---|
+| INSERT INTO mitarbeiter (mnr, vname) VALUES (2, …) | duplicate key value violates unique constraint | mnr 2 existiert |
+| INSERT … abt = 9 | violates foreign key constraint | Abteilung 9 fehlt |
+| INSERT … gehalt = -1 | violates check constraint | CHECK (gehalt \>= 0) |
+| INSERT … nname = NULL | null value violates not-null constraint | NOT NULL |
+| DELETE FROM abteilung WHERE abtnr = 1 | update or delete violates foreign key | Kinder vorhanden |
+
+# SELECT: Daten abfragen
+
+## Logische Auswertungsreihenfolge
+
+![](/vorlesung/bilder/vl04-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. FROM**
+
+- Tabellen, Joins
+
+**2. WHERE**
+
+- Zeilen filtern
+
+**3. GROUP BY**
+
+- Gruppen bilden
+
+**4. HAVING**
+
+- Gruppen filtern
+
+**5. SELECT**
+
+- Spalten, Ausdrücke
+
+**6. ORDER BY**
+
+- sortieren
+
+**7. LIMIT**
+
+- abschneiden
+
+**Merke**
+
+
+- Geschrieben wird SELECT zuerst, ausgewertet wird FROM zuerst. Deshalb sind Aliase aus SELECT in WHERE nicht sichtbar, in ORDER BY aber schon.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. FROM**
+
+- Tabellen, Joins
+
+**2. WHERE**
+
+- Zeilen filtern
+
+**3. GROUP BY**
+
+- Gruppen bilden
+
+**4. HAVING**
+
+- Gruppen filtern
+
+**5. SELECT**
+
+- Spalten, Ausdrücke
+
+**6. ORDER BY**
+
+- sortieren
+
+**7. LIMIT**
+
+- abschneiden
+
+**Merke**
+
+
+- Geschrieben wird SELECT zuerst, ausgewertet wird FROM zuerst. Deshalb sind Aliase aus SELECT in WHERE nicht sichtbar, in ORDER BY aber schon.
+:::
+:::
+
+## Grundgerüst: SELECT, FROM, WHERE
+
+![](/vorlesung/bilder/vl04-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT vname, nname, gehalt   -- Attributnamen
+  FROM mitarbeiter             -- Tabellenname
+ WHERE gehalt > 60000;
+```
+
+**Ergebnis**
+
+
+| vname | nname | gehalt |
+|---|---|---|
+| Anna | Schmidt | 78000 |
+| Ben | Krause | 62000 |
+| Clara | Wolf | 70000 |
+| Eva | Lang | 66000 |
+
+**Bausteine**
+
+
+- `SELECT *` liefert alle Spalten (nur zum Erkunden, nicht in Anwendungen). Aliase mit `AS`: `gehalt AS lohn`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, nname, gehalt   -- Attributnamen
+  FROM mitarbeiter             -- Tabellenname
+ WHERE gehalt > 60000;
+```
+
+**Ergebnis**
+
+
+| vname | nname | gehalt |
+|---|---|---|
+| Anna | Schmidt | 78000 |
+| Ben | Krause | 62000 |
+| Clara | Wolf | 70000 |
+| Eva | Lang | 66000 |
+
+**Bausteine**
+
+
+- `SELECT *` liefert alle Spalten (nur zum Erkunden, nicht in Anwendungen). Aliase mit `AS`: `gehalt AS lohn`.
+:::
+:::
+
+## DISTINCT: Duplikate entfernen
+
+![](/vorlesung/bilder/vl04-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT DISTINCT abt
+  FROM mitarbeiter
+ ORDER BY abt;
+```
+
+**Ergebnis**
+
+
+| abt |
+|---|
+| NULL |
+| 1 |
+| 2 |
+| 3 |
+| 4 |
+
+**Achtung**
+
+
+- Ohne DISTINCT: 10 Zeilen, mit DISTINCT: 5 verschiedene Werte (inkl. NULL). DISTINCT sortiert oder hasht intern: nicht standardmäßig verwenden.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT DISTINCT abt
+  FROM mitarbeiter
+ ORDER BY abt;
+```
+
+**Ergebnis**
+
+
+| abt |
+|---|
+| NULL |
+| 1 |
+| 2 |
+| 3 |
+| 4 |
+
+**Achtung**
+
+
+- Ohne DISTINCT: 10 Zeilen, mit DISTINCT: 5 verschiedene Werte (inkl. NULL). DISTINCT sortiert oder hasht intern: nicht standardmäßig verwenden.
+:::
+:::
+
+## Ausdrücke im SELECT
+
+![](/vorlesung/bilder/vl04-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT vname,
+       gehalt,
+       gehalt * 1.1      AS neues_gehalt,
+       gehalt / 12       AS monatsgehalt
+  FROM mitarbeiter
+ WHERE abt = 1;
+```
+
+**Ergebnis**
+
+
+| vname | gehalt | neues\_gehalt | monatsgehalt |
+|---|---|---|---|
+| Ben | 62000 | 68200 | 5166.67 |
+| Clara | 70000 | 77000 | 5833.33 |
+| Hannes | 51000 | 56100 | 4250 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname,
+       gehalt,
+       gehalt * 1.1      AS neues_gehalt,
+       gehalt / 12       AS monatsgehalt
+  FROM mitarbeiter
+ WHERE abt = 1;
+```
+
+**Ergebnis**
+
+
+| vname | gehalt | neues\_gehalt | monatsgehalt |
+|---|---|---|---|
+| Ben | 62000 | 68200 | 5166.67 |
+| Clara | 70000 | 77000 | 5833.33 |
+| Hannes | 51000 | 56100 | 4250 |
+:::
+:::
+
+## WHERE: Vergleichs- und logische Operatoren
+
+| Operator | Bedeutung | Beispiel |
+|---|---|---|
+| =, \<\>, \<, \<=, \>, \>= | Vergleich | gehalt \>= 50000 |
+| AND, OR, NOT | logische Verknüpfung (AND vor OR) | abt = 1 AND gehalt \> 55000 |
+| BETWEEN a AND b | Bereich inklusive Grenzen | gehalt BETWEEN 50000 AND 60000 |
+| IN (…) | Element einer Menge | abt IN (1, 2) |
+| LIKE | Muster: % beliebig viele, \_ genau ein Zeichen | vname LIKE 'G%' |
+| IS NULL | Test auf NULL | abt IS NULL |
+
+## BETWEEN, IN, LIKE im Einsatz
+
+![](/vorlesung/bilder/vl04-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT vname, gehalt, abt
+  FROM mitarbeiter
+ WHERE gehalt BETWEEN 50000 AND 60000
+    OR vname LIKE 'G%'
+   AND abt IN (1, 3);
+```
+
+**Ergebnis**
+
+
+| vname | gehalt | abt |
+|---|---|---|
+| David | 54000 | 2 |
+| Gina | 59000 | 3 |
+| Hannes | 51000 | 1 |
+| Jonas | 52000 | NULL |
+
+**Falle**
+
+
+- AND bindet stärker als OR. Im Zweifel Klammern setzen: `(a OR b) AND c`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, gehalt, abt
+  FROM mitarbeiter
+ WHERE gehalt BETWEEN 50000 AND 60000
+    OR vname LIKE 'G%'
+   AND abt IN (1, 3);
+```
+
+**Ergebnis**
+
+
+| vname | gehalt | abt |
+|---|---|---|
+| David | 54000 | 2 |
+| Gina | 59000 | 3 |
+| Hannes | 51000 | 1 |
+| Jonas | 52000 | NULL |
+
+**Falle**
+
+
+- AND bindet stärker als OR. Im Zweifel Klammern setzen: `(a OR b) AND c`.
+:::
+:::
+
+## NULL: dreiwertige Logik
+
+![](/vorlesung/bilder/vl04-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| a | b | a AND b | a OR b | NOT a |
+|---|---|---|---|---|
+| TRUE | UNKNOWN | UNKNOWN | TRUE | FALSE |
+| FALSE | UNKNOWN | FALSE | UNKNOWN | TRUE |
+| UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
+| UNKNOWN | TRUE | UNKNOWN | TRUE | UNKNOWN |
+| UNKNOWN | FALSE | FALSE | UNKNOWN | UNKNOWN |
+
+**Regel**
+
+
+- Jeder Vergleich mit NULL ergibt UNKNOWN. WHERE lässt nur TRUE durch: `abt = NULL` liefert **nie** Zeilen, richtig ist `abt IS NULL`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| a | b | a AND b | a OR b | NOT a |
+|---|---|---|---|---|
+| TRUE | UNKNOWN | UNKNOWN | TRUE | FALSE |
+| FALSE | UNKNOWN | FALSE | UNKNOWN | TRUE |
+| UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
+| UNKNOWN | TRUE | UNKNOWN | TRUE | UNKNOWN |
+| UNKNOWN | FALSE | FALSE | UNKNOWN | UNKNOWN |
+
+**Regel**
+
+
+- Jeder Vergleich mit NULL ergibt UNKNOWN. WHERE lässt nur TRUE durch: `abt = NULL` liefert **nie** Zeilen, richtig ist `abt IS NULL`.
+:::
+:::
+
+## NULL-Fallen
+
+![](/vorlesung/bilder/vl04-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT * FROM mitarbeiter
+ WHERE abt = NULL;     -- leer!
+
+SELECT * FROM mitarbeiter
+ WHERE abt IS NULL;     -- Jonas
+
+SELECT COUNT(*), COUNT(abt)
+  FROM mitarbeiter;
+```
+
+**COUNT(\*) vs. COUNT(abt)**
+
+
+| alle | mit\_abt |
+|---|---|
+| 10 | 9 |
+
+**Weitere Fallen**
+
+- `NOT IN` mit NULL in der Liste liefert nie TRUE
+- `x <> y` ignoriert NULL
+- Aggregate überspringen NULL
+- Sortierung: NULL zuerst oder zuletzt?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT * FROM mitarbeiter
+ WHERE abt = NULL;     -- leer!
+
+SELECT * FROM mitarbeiter
+ WHERE abt IS NULL;     -- Jonas
+
+SELECT COUNT(*), COUNT(abt)
+  FROM mitarbeiter;
+```
+
+**COUNT(\*) vs. COUNT(abt)**
+
+
+| alle | mit\_abt |
+|---|---|
+| 10 | 9 |
+
+**Weitere Fallen**
+
+- `NOT IN` mit NULL in der Liste liefert nie TRUE
+- `x <> y` ignoriert NULL
+- Aggregate überspringen NULL
+- Sortierung: NULL zuerst oder zuletzt?
+:::
+:::
+
+## COALESCE, NULLIF, CASE
+
+![](/vorlesung/bilder/vl04-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT vname,
+       COALESCE(abt, 0)     AS abt_oder_0,
+       CASE
+         WHEN gehalt >= 65000 THEN 'hoch'
+         WHEN gehalt >= 50000 THEN 'mittel'
+         ELSE 'niedrig'
+       END                  AS stufe
+  FROM mitarbeiter;
+```
+
+**Ergebnis (Ausschnitt)**
+
+
+| vname | abt\_oder\_0 | stufe |
+|---|---|---|
+| Anna | 4 | hoch |
+| Ben | 1 | mittel |
+| Clara | 1 | hoch |
+| David | 2 | mittel |
+| Eva | 2 | hoch |
+| Felix | 3 | niedrig |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname,
+       COALESCE(abt, 0)     AS abt_oder_0,
+       CASE
+         WHEN gehalt >= 65000 THEN 'hoch'
+         WHEN gehalt >= 50000 THEN 'mittel'
+         ELSE 'niedrig'
+       END                  AS stufe
+  FROM mitarbeiter;
+```
+
+**Ergebnis (Ausschnitt)**
+
+
+| vname | abt\_oder\_0 | stufe |
+|---|---|---|
+| Anna | 4 | hoch |
+| Ben | 1 | mittel |
+| Clara | 1 | hoch |
+| David | 2 | mittel |
+| Eva | 2 | hoch |
+| Felix | 3 | niedrig |
+:::
+:::
+
+## ORDER BY und LIMIT
+
+![](/vorlesung/bilder/vl04-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT vname, gehalt
+  FROM mitarbeiter
+ ORDER BY gehalt DESC, vname ASC
+ LIMIT 3;
+```
+
+**Top 3 nach Gehalt**
+
+
+| vname | gehalt |
+|---|---|
+| Anna | 78000 |
+| Clara | 70000 |
+| Eva | 66000 |
+
+**Syntax**
+
+
+- PostgreSQL/MariaDB: `LIMIT n OFFSET m`. Standard-SQL: `FETCH FIRST n ROWS ONLY`. Ohne `ORDER BY` ist die Reihenfolge nicht definiert!
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, gehalt
+  FROM mitarbeiter
+ ORDER BY gehalt DESC, vname ASC
+ LIMIT 3;
+```
+
+**Top 3 nach Gehalt**
+
+
+| vname | gehalt |
+|---|---|
+| Anna | 78000 |
+| Clara | 70000 |
+| Eva | 66000 |
+
+**Syntax**
+
+
+- PostgreSQL/MariaDB: `LIMIT n OFFSET m`. Standard-SQL: `FETCH FIRST n ROWS ONLY`. Ohne `ORDER BY` ist die Reihenfolge nicht definiert!
+:::
+:::
+
+## Nützliche Funktionen
+
+![](/vorlesung/bilder/vl04-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Bereich | PostgreSQL | Beispiel |
+|---|---|---|
+| Zeichenketten | UPPER, LOWER, LENGTH, \|\|, SUBSTRING | vname \|\| ' ' \|\| nname |
+| Zahlen | ROUND, CEIL, FLOOR, ABS, MOD | ROUND(gehalt / 12, 2) |
+| Datum | CURRENT\_DATE, AGE, EXTRACT | EXTRACT(YEAR FROM gebdatum) |
+| Typumwandlung | CAST(x AS typ), x::typ | CAST('2026-03-01' AS DATE) |
+| Bedingt | COALESCE, NULLIF, CASE | COALESCE(abt, 0) |
+
+**Hinweis**
+
+
+- Funktionsnamen unterscheiden sich zwischen Systemen (z. B. `CONCAT` in MariaDB). Dokumentation des eingesetzten DBMS nutzen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Bereich | PostgreSQL | Beispiel |
+|---|---|---|
+| Zeichenketten | UPPER, LOWER, LENGTH, \|\|, SUBSTRING | vname \|\| ' ' \|\| nname |
+| Zahlen | ROUND, CEIL, FLOOR, ABS, MOD | ROUND(gehalt / 12, 2) |
+| Datum | CURRENT\_DATE, AGE, EXTRACT | EXTRACT(YEAR FROM gebdatum) |
+| Typumwandlung | CAST(x AS typ), x::typ | CAST('2026-03-01' AS DATE) |
+| Bedingt | COALESCE, NULLIF, CASE | COALESCE(abt, 0) |
+
+**Hinweis**
+
+
+- Funktionsnamen unterscheiden sich zwischen Systemen (z. B. `CONCAT` in MariaDB). Dokumentation des eingesetzten DBMS nutzen.
+:::
+:::
+
+# Joins
+
+## Warum Joins?
+
+![](/vorlesung/bilder/vl04-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Normalisierte Daten sind über mehrere Tabellen **verteilt** (Mitarbeiter, Abteilung, Projekt)
+- Ein Join führt Zeilen über **Fremdschlüssel–Primärschlüssel** wieder zusammen
+- Ohne Bedingung entsteht das **kartesische Produkt**: 10 Mitarbeiter × 5 Abteilungen = 50 Zeilen
+- Joinbedingung gehört in die `ON`-Klausel, Filterbedingungen in `WHERE`
+
+**Zahlen**
+
+
+- Bei 100.000 Zeilen mal 100.000 Zeilen wären es 10 Milliarden Kombinationen: Fehlende Joinbedingungen legen Server lahm.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Normalisierte Daten sind über mehrere Tabellen **verteilt** (Mitarbeiter, Abteilung, Projekt)
+- Ein Join führt Zeilen über **Fremdschlüssel–Primärschlüssel** wieder zusammen
+- Ohne Bedingung entsteht das **kartesische Produkt**: 10 Mitarbeiter × 5 Abteilungen = 50 Zeilen
+- Joinbedingung gehört in die `ON`-Klausel, Filterbedingungen in `WHERE`
+
+**Zahlen**
+
+
+- Bei 100.000 Zeilen mal 100.000 Zeilen wären es 10 Milliarden Kombinationen: Fehlende Joinbedingungen legen Server lahm.
+:::
+:::
+
+## INNER JOIN
+
+![](/vorlesung/bilder/vl04-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT vname, aname
+  FROM mitarbeiter
+  JOIN abteilung ON abt = abtnr
+ WHERE geschlecht = 'M';
+```
+
+**Ergebnis**
+
+
+| vname | aname |
+|---|---|
+| Ben | Entwicklung |
+| David | Grafik |
+| Felix | Audio |
+| Hannes | Entwicklung |
+
+**Beobachtung**
+
+
+- Jonas Berg (ohne Abteilung) erscheint **nicht**: Der Inner Join behält nur Zeilen mit Partner auf beiden Seiten.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, aname
+  FROM mitarbeiter
+  JOIN abteilung ON abt = abtnr
+ WHERE geschlecht = 'M';
+```
+
+**Ergebnis**
+
+
+| vname | aname |
+|---|---|
+| Ben | Entwicklung |
+| David | Grafik |
+| Felix | Audio |
+| Hannes | Entwicklung |
+
+**Beobachtung**
+
+
+- Jonas Berg (ohne Abteilung) erscheint **nicht**: Der Inner Join behält nur Zeilen mit Partner auf beiden Seiten.
+:::
+:::
+
+## Veraltete Schreibweise: bitte nicht verwenden
+
+![](/vorlesung/bilder/vl04-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Equi-Join im WHERE (veraltet)
+SELECT vname, aname
+  FROM mitarbeiter, abteilung
+ WHERE abt = abtnr;
+
+-- Richtig: expliziter Join
+SELECT vname, aname
+  FROM mitarbeiter
+  JOIN abteilung ON abt = abtnr;
+```
+
+**Warum die explizite Syntax?**
+
+- Join- und Filterbedingungen sind getrennt lesbar
+- Vergessene Bedingung führt bei der Kommaschreibweise **unbemerkt** zum Kreuzprodukt
+- Äußere Joins gibt es nur mit expliziter Syntax
+- Standard seit SQL-92
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Equi-Join im WHERE (veraltet)
+SELECT vname, aname
+  FROM mitarbeiter, abteilung
+ WHERE abt = abtnr;
+
+-- Richtig: expliziter Join
+SELECT vname, aname
+  FROM mitarbeiter
+  JOIN abteilung ON abt = abtnr;
+```
+
+**Warum die explizite Syntax?**
+
+- Join- und Filterbedingungen sind getrennt lesbar
+- Vergessene Bedingung führt bei der Kommaschreibweise **unbemerkt** zum Kreuzprodukt
+- Äußere Joins gibt es nur mit expliziter Syntax
+- Standard seit SQL-92
+:::
+:::
+
+## Joins über mehrere Tabellen
+
+![](/vorlesung/bilder/vl04-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT m.vname, p.ptitel, a.stunden
+  FROM mitarbeiter m
+  JOIN arbeitet_an a ON a.mnr = m.mnr
+  JOIN projekt p     ON p.pnr = a.pnr
+ WHERE p.kontr_abt = 1
+ ORDER BY a.stunden DESC;
+```
+
+**Ergebnis (Ausschnitt)**
+
+
+| vname | ptitel | stunden |
+|---|---|---|
+| Hannes | Dungeon Dash | 30 |
+| Ben | Dungeon Dash | 20 |
+| Clara | AR-Museumsführer | 15 |
+| Ben | AR-Museumsführer | 15 |
+| Clara | Dungeon Dash | 10 |
+| Eva | Dungeon Dash | 8 |
+
+**Aliase**
+
+
+- Tabellenaliase (`m`, `a`, `p`) verkürzen und machen Spaltennamen eindeutig.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT m.vname, p.ptitel, a.stunden
+  FROM mitarbeiter m
+  JOIN arbeitet_an a ON a.mnr = m.mnr
+  JOIN projekt p     ON p.pnr = a.pnr
+ WHERE p.kontr_abt = 1
+ ORDER BY a.stunden DESC;
+```
+
+**Ergebnis (Ausschnitt)**
+
+
+| vname | ptitel | stunden |
+|---|---|---|
+| Hannes | Dungeon Dash | 30 |
+| Ben | Dungeon Dash | 20 |
+| Clara | AR-Museumsführer | 15 |
+| Ben | AR-Museumsführer | 15 |
+| Clara | Dungeon Dash | 10 |
+| Eva | Dungeon Dash | 8 |
+
+**Aliase**
+
+
+- Tabellenaliase (`m`, `a`, `p`) verkürzen und machen Spaltennamen eindeutig.
+:::
+:::
+
+## USING und NATURAL JOIN
+
+![](/vorlesung/bilder/vl04-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Schreibweise | Bedeutung | Bewertung |
+|---|---|---|
+| JOIN … ON a.pnr = p.pnr | explizite Bedingung | empfohlen, eindeutig |
+| JOIN … USING (pnr) | gleichnamige Spalte, erscheint einmal | praktisch bei gleichen Namen |
+| NATURAL JOIN | alle gleichnamigen Spalten | riskant: neue Spalte verändert Ergebnis |
+
+**Praxis**
+
+
+- In Medienprojekten gibt es oft gleichnamige Spalten wie `name` oder `id` in mehreren Tabellen. NATURAL JOIN verknüpft dann ungewollt über alle.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Schreibweise | Bedeutung | Bewertung |
+|---|---|---|
+| JOIN … ON a.pnr = p.pnr | explizite Bedingung | empfohlen, eindeutig |
+| JOIN … USING (pnr) | gleichnamige Spalte, erscheint einmal | praktisch bei gleichen Namen |
+| NATURAL JOIN | alle gleichnamigen Spalten | riskant: neue Spalte verändert Ergebnis |
+
+**Praxis**
+
+
+- In Medienprojekten gibt es oft gleichnamige Spalten wie `name` oder `id` in mehreren Tabellen. NATURAL JOIN verknüpft dann ungewollt über alle.
+:::
+:::
+
+## LEFT JOIN: Mitarbeiter ohne Abteilung
+
+![](/vorlesung/bilder/vl04-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT vname, aname
+  FROM mitarbeiter
+  LEFT JOIN abteilung ON abt = abtnr;
+```
+
+**Ergebnis (letzte Zeilen)**
+
+
+| vname | aname |
+|---|---|
+| Jonas | NULL |
+| Ida | Grafik |
+| Hannes | Entwicklung |
+| Gina | Audio |
+
+**Idee**
+
+
+- Alle Zeilen der linken Tabelle bleiben erhalten, fehlende Partner werden mit NULL aufgefüllt (Jonas Berg).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, aname
+  FROM mitarbeiter
+  LEFT JOIN abteilung ON abt = abtnr;
+```
+
+**Ergebnis (letzte Zeilen)**
+
+
+| vname | aname |
+|---|---|
+| Jonas | NULL |
+| Ida | Grafik |
+| Hannes | Entwicklung |
+| Gina | Audio |
+
+**Idee**
+
+
+- Alle Zeilen der linken Tabelle bleiben erhalten, fehlende Partner werden mit NULL aufgefüllt (Jonas Berg).
+:::
+:::
+
+## RIGHT und FULL OUTER JOIN
+
+![](/vorlesung/bilder/vl04-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT vname, aname
+  FROM abteilung
+  RIGHT JOIN mitarbeiter ON abt = abtnr;
+
+SELECT vname, aname
+  FROM abteilung
+  FULL OUTER JOIN mitarbeiter ON abt = abtnr;
+
+-- MariaDB hat kein FULL OUTER JOIN:
+-- LEFT JOIN UNION ALL RIGHT JOIN (ohne Duplikate)
+```
+
+**FULL JOIN: nur Zeilen ohne Partner**
+
+
+| vname | aname |
+|---|---|
+| NULL | Marketing |
+| Jonas | NULL |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, aname
+  FROM abteilung
+  RIGHT JOIN mitarbeiter ON abt = abtnr;
+
+SELECT vname, aname
+  FROM abteilung
+  FULL OUTER JOIN mitarbeiter ON abt = abtnr;
+
+-- MariaDB hat kein FULL OUTER JOIN:
+-- LEFT JOIN UNION ALL RIGHT JOIN (ohne Duplikate)
+```
+
+**FULL JOIN: nur Zeilen ohne Partner**
+
+
+| vname | aname |
+|---|---|
+| NULL | Marketing |
+| Jonas | NULL |
+:::
+:::
+
+## Selbstjoin: Untergebener und Vorgesetzter
+
+![](/vorlesung/bilder/vl04-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SELECT unter.vname AS untergebener,
+       ober.vname  AS vorgesetzter
+  FROM mitarbeiter unter
+  JOIN mitarbeiter ober
+    ON unter.vorgesetzter = ober.mnr;
+```
+
+**Ergebnis (9 Zeilen)**
+
+
+| untergebener | vorgesetzter |
+|---|---|
+| Ben | Clara |
+| Clara | Anna |
+| David | Eva |
+| Eva | Anna |
+| Felix | Gina |
+| Gina | Anna |
+| Hannes | Clara |
+| Ida | Eva |
+| Jonas | Anna |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT unter.vname AS untergebener,
+       ober.vname  AS vorgesetzter
+  FROM mitarbeiter unter
+  JOIN mitarbeiter ober
+    ON unter.vorgesetzter = ober.mnr;
+```
+
+**Ergebnis (9 Zeilen)**
+
+
+| untergebener | vorgesetzter |
+|---|---|
+| Ben | Clara |
+| Clara | Anna |
+| David | Eva |
+| Eva | Anna |
+| Felix | Gina |
+| Gina | Anna |
+| Hannes | Clara |
+| Ida | Eva |
+| Jonas | Anna |
+:::
+:::
+
+## Filter im ON oder im WHERE?
+
+![](/vorlesung/bilder/vl04-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Variante 1: Filter im WHERE
+SELECT vname, aname FROM mitarbeiter
+  LEFT JOIN abteilung ON abt = abtnr
+ WHERE aname = 'Grafik';
+
+-- Variante 2: Filter im ON
+SELECT vname, aname FROM mitarbeiter
+  LEFT JOIN abteilung
+    ON abt = abtnr AND aname = 'Grafik';
+```
+
+**Unterschied**
+
+- **WHERE** filtert nach dem Join: der Left Join wird faktisch zum Inner Join (3 Zeilen)
+- **ON** begrenzt nur die Partner: alle 10 Mitarbeiter bleiben, nur Grafik-Mitarbeiter bekommen einen Abteilungsnamen
+- Beim Inner Join sind beide Varianten gleich.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Variante 1: Filter im WHERE
+SELECT vname, aname FROM mitarbeiter
+  LEFT JOIN abteilung ON abt = abtnr
+ WHERE aname = 'Grafik';
+
+-- Variante 2: Filter im ON
+SELECT vname, aname FROM mitarbeiter
+  LEFT JOIN abteilung
+    ON abt = abtnr AND aname = 'Grafik';
+```
+
+**Unterschied**
+
+- **WHERE** filtert nach dem Join: der Left Join wird faktisch zum Inner Join (3 Zeilen)
+- **ON** begrenzt nur die Partner: alle 10 Mitarbeiter bleiben, nur Grafik-Mitarbeiter bekommen einen Abteilungsnamen
+- Beim Inner Join sind beide Varianten gleich.
+:::
+:::
+
+## Mengenoperationen
+
+![](/vorlesung/bilder/vl04-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```cypher
+(SELECT mnr FROM mitarbeiter WHERE abt = 1)
+ UNION
+(SELECT mnr FROM arbeitet_an WHERE pnr = 1);
+
+(SELECT vname FROM mitarbeiter)
+ EXCEPT
+(SELECT vname FROM mitarbeiter WHERE abt = 1);
+```
+
+**Operatoren**
+
+- `UNION`: Vereinigung (ohne Duplikate)
+- `UNION ALL`: mit Duplikaten, schneller
+- `INTERSECT`: Schnitt
+- `EXCEPT`: Differenz (Oracle: `MINUS`)
+- Spaltenanzahl und -typen müssen passen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```cypher
+(SELECT mnr FROM mitarbeiter WHERE abt = 1)
+ UNION
+(SELECT mnr FROM arbeitet_an WHERE pnr = 1);
+
+(SELECT vname FROM mitarbeiter)
+ EXCEPT
+(SELECT vname FROM mitarbeiter WHERE abt = 1);
+```
+
+**Operatoren**
+
+- `UNION`: Vereinigung (ohne Duplikate)
+- `UNION ALL`: mit Duplikaten, schneller
+- `INTERSECT`: Schnitt
+- `EXCEPT`: Differenz (Oracle: `MINUS`)
+- Spaltenanzahl und -typen müssen passen
+:::
+:::
+
+## Übungsaufgaben (Auswahl)
+
+![](/vorlesung/bilder/vl04-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Namen aller Mitarbeiter mit Gehalt über dem Durchschnitt (Vorschau auf Unteranfragen)
+- Alle Projekte der Abteilung „Entwicklung“ mit Standort und Budget
+- Mitarbeiter ohne Projekt, sortiert nach Nachname
+- Vorgesetzte mit mehr als einem Untergebenen (Vorschau Gruppierung)
+- Abteilungen ohne Mitarbeiter
+- Für jede Abteilung: Name und Name des Leiters (Join über `leiter`)
+
+**Übungsblatt 4**
+
+
+- Die Aufgaben laufen auf dem von Ihnen angelegten PixelWerk-Schema.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Namen aller Mitarbeiter mit Gehalt über dem Durchschnitt (Vorschau auf Unteranfragen)
+- Alle Projekte der Abteilung „Entwicklung“ mit Standort und Budget
+- Mitarbeiter ohne Projekt, sortiert nach Nachname
+- Vorgesetzte mit mehr als einem Untergebenen (Vorschau Gruppierung)
+- Abteilungen ohne Mitarbeiter
+- Für jede Abteilung: Name und Name des Leiters (Join über `leiter`)
+
+**Übungsblatt 4**
+
+
+- Die Aufgaben laufen auf dem von Ihnen angelegten PixelWerk-Schema.
+:::
+:::
+
+## Quiz: NULL und Joins
+
+![](/vorlesung/bilder/vl04-s45.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Wie viele Zeilen liefert `SELECT * FROM mitarbeiter WHERE abt <> 1` bei 10 Mitarbeitern, von denen 3 in Abteilung 1 sind und einer keine Abteilung hat?
+
+- Antwort: 6, nicht 7
+- Jonas Berg (`abt` = NULL): `NULL <> 1` ergibt UNKNOWN und wird aus dem Ergebnis gefiltert
+- Korrektur: `WHERE abt <> 1 OR abt IS NULL`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Wie viele Zeilen liefert `SELECT * FROM mitarbeiter WHERE abt <> 1` bei 10 Mitarbeitern, von denen 3 in Abteilung 1 sind und einer keine Abteilung hat?
+
+- Antwort: 6, nicht 7
+- Jonas Berg (`abt` = NULL): `NULL <> 1` ergibt UNKNOWN und wird aus dem Ergebnis gefiltert
+- Korrektur: `WHERE abt <> 1 OR abt IS NULL`
+:::
+:::
+
+## Zusammenfassung
+
+- SQL besteht aus DDL, DML, DQL, DCL und TCL
+- Constraints und Fremdschlüssel sichern Integrität im Schema
+- INSERT, UPDATE, DELETE verändern Daten; WHERE nie vergessen
+- SELECT wird logisch ab FROM ausgewertet
+- NULL erzwingt dreiwertige Logik: `IS NULL` verwenden
+- Joins: INNER für Paare, LEFT/RIGHT/FULL für fehlende Partner, Selbstjoin für Hierarchien
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: SQL II**
+
+- Aggregation, Unteranfragen, CTEs, Window Functions, Views
+**Übung 4**
+
+- SQL-Abfragen mit Joins und Selektion
+**Literatur**
+
+- Kleuker: Grundkurs Datenbankentwicklung, Kap. 5 und 6
+- PostgreSQL-Dokumentation, Kap. 2 und 5

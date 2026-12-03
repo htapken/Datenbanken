@@ -1,0 +1,1672 @@
+## Agenda
+
+- Architektur: Anwendung, Treiber, DBMS
+- JDBC: Verbindung, Statement, PreparedStatement, ResultSet, Transaktionen
+- Python (psycopg, sqlite3) und JavaScript im Vergleich
+- SQL-Injection: Angriff und Abwehr
+- Objektrelationales Mapping (JPA, SQLAlchemy), N+1-Problem, Migrationen
+- Connection Pooling und Schichtenarchitektur
+
+## Lernziele
+
+![](/vorlesung/bilder/vl10-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- Zugriffsschichten und APIs
+- Prinzip von ORM und Connection Pooling
+
+**Verstehen**
+
+
+- Wie SQL-Injection funktioniert
+- Wann ORM, wann direktes SQL
+
+**Anwenden**
+
+
+- Sicher mit JDBC und Python auf PostgreSQL zugreifen
+- Transaktionsgrenzen in Anwendungen setzen
+
+**Leitfrage**
+
+
+- Das PixelWerk-Zeiterfassungsportal ruft Stunden per Web-Formular ab. Wie gelangt der Wert aus dem Formular sicher in die Datenbank?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- Zugriffsschichten und APIs
+- Prinzip von ORM und Connection Pooling
+
+**Verstehen**
+
+
+- Wie SQL-Injection funktioniert
+- Wann ORM, wann direktes SQL
+
+**Anwenden**
+
+
+- Sicher mit JDBC und Python auf PostgreSQL zugreifen
+- Transaktionsgrenzen in Anwendungen setzen
+
+**Leitfrage**
+
+
+- Das PixelWerk-Zeiterfassungsportal ruft Stunden per Web-Formular ab. Wie gelangt der Wert aus dem Formular sicher in die Datenbank?
+:::
+:::
+
+# Architektur des Datenbankzugriffs
+
+## Anwendung, Treiber, DBMS
+
+![](/vorlesung/bilder/vl10-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Anwendung (Java, Python, JS)
+
+**API (JDBC, DB-API)**
+
+
+- Treiber
+
+- Netzwerk (TCP, TLS)
+
+**DBMS
+(PostgreSQL)**
+
+
+**Zusammenspiel**
+
+- Anwendung ruft eine **einheitliche API** auf
+- Der **Treiber** übersetzt in das Protokoll des DBMS
+- Ergebnisse kommen als Zeilenstrom zurück
+- Mit dem Austausch des Treibers lässt sich (bei portablem SQL) das DBMS wechseln
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Anwendung (Java, Python, JS)
+
+**API (JDBC, DB-API)**
+
+
+- Treiber
+
+- Netzwerk (TCP, TLS)
+
+**DBMS
+(PostgreSQL)**
+
+
+**Zusammenspiel**
+
+- Anwendung ruft eine **einheitliche API** auf
+- Der **Treiber** übersetzt in das Protokoll des DBMS
+- Ergebnisse kommen als Zeilenstrom zurück
+- Mit dem Austausch des Treibers lässt sich (bei portablem SQL) das DBMS wechseln
+:::
+:::
+
+## Zugriffsmöglichkeiten im Überblick
+
+| Ebene | Beispiele | Charakter |
+|---|---|---|
+| Kommandozeile / GUI | psql, DBeaver, pgAdmin | interaktiv, Administration |
+| Call-Level-Interface | JDBC, ODBC, Python DB-API, Node pg | SQL als Text, volle Kontrolle |
+| Query Builder | jOOQ, SQLAlchemy Core, Knex | SQL typsicher zusammenbauen |
+| ORM | Hibernate/JPA, SQLAlchemy ORM, Prisma, Entity Framework | Objekte statt Tabellen |
+| Daten-API | REST/GraphQL über Datenbank (PostgREST, Hasura) | Datenbank direkt als Web-API |
+
+## Impedance Mismatch: Objekt vs. Relation
+
+![](/vorlesung/bilder/vl10-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Objektorientiert | Relational | Problem |
+|---|---|---|
+| Objektgraph, Referenzen | Tabellen, Fremdschlüssel | Navigation vs. Joins |
+| Vererbung, Polymorphie | keine Vererbung | Abbildung auf Tabellen (Regel 8) |
+| Eigenschaften beliebig geschachtelt | flache, atomare Werte | Zerlegung nötig |
+| Identität = Referenz | Identität = Primärschlüssel | Gleichheit, Caching |
+| Zeigerorientierte Zugriffe | Mengenorientierte Anfragen | N+1-Problem |
+
+**Konsequenz**
+
+
+- ORM-Werkzeuge überbrücken den Bruch, verstecken ihn aber nicht vollständig. Wer SQL nicht versteht, erzeugt mit ORMs langsame Abfragen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Objektorientiert | Relational | Problem |
+|---|---|---|
+| Objektgraph, Referenzen | Tabellen, Fremdschlüssel | Navigation vs. Joins |
+| Vererbung, Polymorphie | keine Vererbung | Abbildung auf Tabellen (Regel 8) |
+| Eigenschaften beliebig geschachtelt | flache, atomare Werte | Zerlegung nötig |
+| Identität = Referenz | Identität = Primärschlüssel | Gleichheit, Caching |
+| Zeigerorientierte Zugriffe | Mengenorientierte Anfragen | N+1-Problem |
+
+**Konsequenz**
+
+
+- ORM-Werkzeuge überbrücken den Bruch, verstecken ihn aber nicht vollständig. Wer SQL nicht versteht, erzeugt mit ORMs langsame Abfragen.
+:::
+:::
+
+# JDBC
+
+## JDBC im Überblick
+
+| Baustein | Bedeutung |
+|---|---|
+| java.sql, javax.sql | Standard-API: Connection, Statement, ResultSet, … |
+| Treiber | JAR-Datei des DBMS-Herstellers (Typ 4: reines Java, spricht das Netzwerkprotokoll) |
+| DriverManager / DataSource | Verbindung herstellen (DataSource bevorzugt, mit Pooling) |
+| Connection | Sitzung zur Datenbank, Transaktionsgrenze |
+| Statement / PreparedStatement | SQL ausführen |
+| ResultSet | Ergebniszeilen, Cursor-basiert |
+
+## JDBC-URLs
+
+![](/vorlesung/bilder/vl10-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| DBMS | URL-Schema | Standardport |
+|---|---|---|
+| PostgreSQL | jdbc:postgresql://host:5432/pixelwerk | 5432 |
+| MariaDB / MySQL | jdbc:mariadb://host:3306/pixelwerk | 3306 |
+| SQLite | jdbc:sqlite:pixelwerk.db | Datei |
+| Oracle | jdbc:oracle:thin:@host:1521/dienst | 1521 |
+
+**Hinweis**
+
+
+- Treiber und URL-Syntax sind herstellerspezifisch. Alles Übrige (SQL-Dialekt abgesehen) bleibt in `java.sql` gleich.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| DBMS | URL-Schema | Standardport |
+|---|---|---|
+| PostgreSQL | jdbc:postgresql://host:5432/pixelwerk | 5432 |
+| MariaDB / MySQL | jdbc:mariadb://host:3306/pixelwerk | 3306 |
+| SQLite | jdbc:sqlite:pixelwerk.db | Datei |
+| Oracle | jdbc:oracle:thin:@host:1521/dienst | 1521 |
+
+**Hinweis**
+
+
+- Treiber und URL-Syntax sind herstellerspezifisch. Alles Übrige (SQL-Dialekt abgesehen) bleibt in `java.sql` gleich.
+:::
+:::
+
+## Verbindung aufbauen
+
+![](/vorlesung/bilder/vl10-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+String url = "jdbc:postgresql://localhost:5432/pixelwerk";
+
+Properties cfg = new Properties();
+cfg.setProperty("user",     System.getenv("DB_USER"));
+cfg.setProperty("password", System.getenv("DB_PASSWORD"));
+// cfg.setProperty("sslmode", "verify-full");   // TLS
+
+try (Connection conn =
+         DriverManager.getConnection(url, cfg)) {
+    System.out.println("verbunden: "
+        + conn.getMetaData().getDatabaseProductName());
+}   // conn.close() automatisch
+```
+
+**Wichtig**
+
+- `try-with-resources` schließt Verbindung, Statement, ResultSet automatisch
+- **Zugangsdaten nicht im Quelltext**: Umgebungsvariablen oder Secret-Manager
+- TLS aktivieren, wenn die Verbindung das Netz verlässt
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+String url = "jdbc:postgresql://localhost:5432/pixelwerk";
+
+Properties cfg = new Properties();
+cfg.setProperty("user",     System.getenv("DB_USER"));
+cfg.setProperty("password", System.getenv("DB_PASSWORD"));
+// cfg.setProperty("sslmode", "verify-full");   // TLS
+
+try (Connection conn =
+         DriverManager.getConnection(url, cfg)) {
+    System.out.println("verbunden: "
+        + conn.getMetaData().getDatabaseProductName());
+}   // conn.close() automatisch
+```
+
+**Wichtig**
+
+- `try-with-resources` schließt Verbindung, Statement, ResultSet automatisch
+- **Zugangsdaten nicht im Quelltext**: Umgebungsvariablen oder Secret-Manager
+- TLS aktivieren, wenn die Verbindung das Netz verlässt
+:::
+:::
+
+## Statement-Methoden
+
+![](/vorlesung/bilder/vl10-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Methode | Verwendung | Rückgabe |
+|---|---|---|
+| executeQuery(sql) | SELECT | ResultSet |
+| executeUpdate(sql) | INSERT, UPDATE, DELETE, DDL | Anzahl betroffener Zeilen (int) |
+| execute(sql) | unbekannt oder mehrere Ergebnisse | boolean (true = ResultSet vorhanden) |
+| executeBatch() | viele Befehle bündeln | int\[\] mit Zählern je Befehl |
+
+**Merke**
+
+
+- `Statement` führt Text aus. Sobald **Benutzereingaben** im Spiel sind: `PreparedStatement`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Methode | Verwendung | Rückgabe |
+|---|---|---|
+| executeQuery(sql) | SELECT | ResultSet |
+| executeUpdate(sql) | INSERT, UPDATE, DELETE, DDL | Anzahl betroffener Zeilen (int) |
+| execute(sql) | unbekannt oder mehrere Ergebnisse | boolean (true = ResultSet vorhanden) |
+| executeBatch() | viele Befehle bündeln | int\[\] mit Zählern je Befehl |
+
+**Merke**
+
+
+- `Statement` führt Text aus. Sobald **Benutzereingaben** im Spiel sind: `PreparedStatement`.
+:::
+:::
+
+## SELECT mit PreparedStatement und ResultSet
+
+![](/vorlesung/bilder/vl10-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+String sql = "SELECT vname, nname, gehalt "
+           + "FROM mitarbeiter WHERE abt = ? ORDER BY nname";
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setInt(1, 1);                       // Parameter 1: abt
+    try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {                // Cursor weiter
+            String vn = rs.getString("vname");
+            String nn = rs.getString("nname");
+            BigDecimal g = rs.getBigDecimal("gehalt");
+            System.out.printf("%s %s: %s%n", vn, nn, g);
+        }
+    }
+}
+```
+
+**ResultSet**
+
+- Cursor steht vor der ersten Zeile
+- `next()` liefert `false` am Ende
+- Zugriff über Spaltenname oder Index (1-basiert)
+- `wasNull()` prüft SQL-NULL bei Zahlen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+String sql = "SELECT vname, nname, gehalt "
+           + "FROM mitarbeiter WHERE abt = ? ORDER BY nname";
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setInt(1, 1);                       // Parameter 1: abt
+    try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {                // Cursor weiter
+            String vn = rs.getString("vname");
+            String nn = rs.getString("nname");
+            BigDecimal g = rs.getBigDecimal("gehalt");
+            System.out.printf("%s %s: %s%n", vn, nn, g);
+        }
+    }
+}
+```
+
+**ResultSet**
+
+- Cursor steht vor der ersten Zeile
+- `next()` liefert `false` am Ende
+- Zugriff über Spaltenname oder Index (1-basiert)
+- `wasNull()` prüft SQL-NULL bei Zahlen
+:::
+:::
+
+## Typabbildung SQL ↔ Java
+
+![](/vorlesung/bilder/vl10-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| SQL | Java | ResultSet-Methode |
+|---|---|---|
+| INTEGER | int | getInt |
+| BIGINT | long | getLong |
+| NUMERIC(9,2) | BigDecimal | getBigDecimal |
+| VARCHAR, TEXT | String | getString |
+| DATE | LocalDate | getObject(…, LocalDate.class) |
+| TIMESTAMP | LocalDateTime / Instant | getObject(…, LocalDateTime.class) |
+| BOOLEAN | boolean | getBoolean |
+
+**Warnung**
+
+
+- Geld nie als `double` einlesen (Rundungsfehler): `BigDecimal` verwenden.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| SQL | Java | ResultSet-Methode |
+|---|---|---|
+| INTEGER | int | getInt |
+| BIGINT | long | getLong |
+| NUMERIC(9,2) | BigDecimal | getBigDecimal |
+| VARCHAR, TEXT | String | getString |
+| DATE | LocalDate | getObject(…, LocalDate.class) |
+| TIMESTAMP | LocalDateTime / Instant | getObject(…, LocalDateTime.class) |
+| BOOLEAN | boolean | getBoolean |
+
+**Warnung**
+
+
+- Geld nie als `double` einlesen (Rundungsfehler): `BigDecimal` verwenden.
+:::
+:::
+
+## PreparedStatement: Vorteile
+
+![](/vorlesung/bilder/vl10-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+PreparedStatement ps = conn.prepareStatement(
+    "UPDATE mitarbeiter SET gehalt = ? WHERE mnr = ?");
+
+ps.setBigDecimal(1, new BigDecimal("65000.00"));
+ps.setInt(2, 2);
+int n = ps.executeUpdate();     // 1 Zeile geändert
+```
+
+**Vorteile**
+
+- **Sicherheit**: Parameter werden nie als SQL interpretiert (SQL-Injection)
+- **Typsicherheit**: richtige Typen, Formatierung durch den Treiber
+- **Performance**: Plan kann wiederverwendet werden
+- **Lesbarkeit**: SQL und Daten getrennt
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+PreparedStatement ps = conn.prepareStatement(
+    "UPDATE mitarbeiter SET gehalt = ? WHERE mnr = ?");
+
+ps.setBigDecimal(1, new BigDecimal("65000.00"));
+ps.setInt(2, 2);
+int n = ps.executeUpdate();     // 1 Zeile geändert
+```
+
+**Vorteile**
+
+- **Sicherheit**: Parameter werden nie als SQL interpretiert (SQL-Injection)
+- **Typsicherheit**: richtige Typen, Formatierung durch den Treiber
+- **Performance**: Plan kann wiederverwendet werden
+- **Lesbarkeit**: SQL und Daten getrennt
+:::
+:::
+
+## Batch und generierte Schlüssel
+
+![](/vorlesung/bilder/vl10-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+try (PreparedStatement ps = conn.prepareStatement(
+        "INSERT INTO arbeitet_an (mnr, pnr, stunden) "
+      + "VALUES (?, ?, ?)")) {
+    int[][] daten = { {2, 3, 10}, {5, 4, 8}, {6, 3, 12} };
+    for (int[] z : daten) {
+        ps.setInt(1, z[0]);
+        ps.setInt(2, z[1]);
+        ps.setInt(3, z[2]);
+        ps.addBatch();                      // vormerken
+    }
+    int[] zaehler = ps.executeBatch();      // ein Roundtrip
+}
+
+// Schlüssel zurücklesen
+PreparedStatement p2 = conn.prepareStatement(
+    "INSERT INTO projekt (ptitel, kontr_abt) VALUES (?, ?)",
+    Statement.RETURN_GENERATED_KEYS);
+```
+
+**Batch**
+
+- viele Befehle in **einem** Netzwerkaufruf
+- 10 bis 100 mal schneller bei Massenimport
+**Keys**
+
+- `getGeneratedKeys()` liefert neue IDs
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+try (PreparedStatement ps = conn.prepareStatement(
+        "INSERT INTO arbeitet_an (mnr, pnr, stunden) "
+      + "VALUES (?, ?, ?)")) {
+    int[][] daten = { {2, 3, 10}, {5, 4, 8}, {6, 3, 12} };
+    for (int[] z : daten) {
+        ps.setInt(1, z[0]);
+        ps.setInt(2, z[1]);
+        ps.setInt(3, z[2]);
+        ps.addBatch();                      // vormerken
+    }
+    int[] zaehler = ps.executeBatch();      // ein Roundtrip
+}
+
+// Schlüssel zurücklesen
+PreparedStatement p2 = conn.prepareStatement(
+    "INSERT INTO projekt (ptitel, kontr_abt) VALUES (?, ?)",
+    Statement.RETURN_GENERATED_KEYS);
+```
+
+**Batch**
+
+- viele Befehle in **einem** Netzwerkaufruf
+- 10 bis 100 mal schneller bei Massenimport
+**Keys**
+
+- `getGeneratedKeys()` liefert neue IDs
+:::
+:::
+
+## Transaktionen in JDBC
+
+![](/vorlesung/bilder/vl10-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+conn.setAutoCommit(false);               // Transaktion beginnt
+try {
+    try (PreparedStatement ab = conn.prepareStatement(
+         "UPDATE arbeitet_an SET stunden = stunden - ? "
+       + "WHERE mnr = ? AND pnr = ?");
+         PreparedStatement zu = conn.prepareStatement(
+         "UPDATE arbeitet_an SET stunden = stunden + ? "
+       + "WHERE mnr = ? AND pnr = ?")) {
+        ab.setInt(1, 5); ab.setInt(2, 2); ab.setInt(3, 1);
+        zu.setInt(1, 5); zu.setInt(2, 2); zu.setInt(3, 2);
+        ab.executeUpdate();
+        zu.executeUpdate();
+    }
+    conn.commit();                           // beides oder nichts
+} catch (SQLException e) {
+    conn.rollback();                         // alles zurück
+    throw e;
+}
+```
+
+**Regeln**
+
+- Standard ist **Autocommit**
+- Isolationsebene: `setTransactionIsolation(…)`
+- Bei Fehler `rollback()`
+- Transaktionen **kurz** halten
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+conn.setAutoCommit(false);               // Transaktion beginnt
+try {
+    try (PreparedStatement ab = conn.prepareStatement(
+         "UPDATE arbeitet_an SET stunden = stunden - ? "
+       + "WHERE mnr = ? AND pnr = ?");
+         PreparedStatement zu = conn.prepareStatement(
+         "UPDATE arbeitet_an SET stunden = stunden + ? "
+       + "WHERE mnr = ? AND pnr = ?")) {
+        ab.setInt(1, 5); ab.setInt(2, 2); ab.setInt(3, 1);
+        zu.setInt(1, 5); zu.setInt(2, 2); zu.setInt(3, 2);
+        ab.executeUpdate();
+        zu.executeUpdate();
+    }
+    conn.commit();                           // beides oder nichts
+} catch (SQLException e) {
+    conn.rollback();                         // alles zurück
+    throw e;
+}
+```
+
+**Regeln**
+
+- Standard ist **Autocommit**
+- Isolationsebene: `setTransactionIsolation(…)`
+- Bei Fehler `rollback()`
+- Transaktionen **kurz** halten
+:::
+:::
+
+## SQLException richtig behandeln
+
+![](/vorlesung/bilder/vl10-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Information | Methode | Beispiel |
+|---|---|---|
+| SQLState (5 Zeichen, Standard) | getSQLState() | 23505 = Unique-Verletzung, 23503 = Fremdschlüssel |
+| Herstellercode | getErrorCode() | DBMS-spezifisch |
+| Wiederholbare Fehler | SQLState 40001, 40P01 | Serialisierungsfehler, Deadlock: neu versuchen |
+| Verkettung | getNextException(), getCause() | mehrere Ursachen |
+
+**Praxis**
+
+
+- Fachliche Fehler (Constraint-Verletzung) in verständliche Rückmeldungen übersetzen, technische Details nur ins Log, nicht an den Benutzer.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Information | Methode | Beispiel |
+|---|---|---|
+| SQLState (5 Zeichen, Standard) | getSQLState() | 23505 = Unique-Verletzung, 23503 = Fremdschlüssel |
+| Herstellercode | getErrorCode() | DBMS-spezifisch |
+| Wiederholbare Fehler | SQLState 40001, 40P01 | Serialisierungsfehler, Deadlock: neu versuchen |
+| Verkettung | getNextException(), getCause() | mehrere Ursachen |
+
+**Praxis**
+
+
+- Fachliche Fehler (Constraint-Verletzung) in verständliche Rückmeldungen übersetzen, technische Details nur ins Log, nicht an den Benutzer.
+:::
+:::
+
+## Das komplette Muster
+
+![](/vorlesung/bilder/vl10-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+try (Connection conn = DriverManager.getConnection(url, cfg)) {
+    conn.setAutoCommit(false);
+    try (Statement stmt = conn.createStatement()) {
+        stmt.execute("CREATE TABLE IF NOT EXISTS kontakt ("
+            + " id SERIAL PRIMARY KEY, vname VARCHAR(25),"
+            + " nname VARCHAR(25), email VARCHAR(100))");
+        try (PreparedStatement p = conn.prepareStatement(
+                "INSERT INTO kontakt (vname, nname, email) VALUES (?,?,?)")) {
+            p.setString(1, "John"); p.setString(2, "Smith");
+            p.setString(3, "john@example.com"); p.addBatch();
+            p.setString(1, "Jon");  p.setString(2, "Smith");
+            p.setString(3, "jon@example.com");  p.addBatch();
+            p.executeBatch();
+        }
+        conn.commit();
+        try (ResultSet rs = stmt.executeQuery(
+                "SELECT vname, nname, email FROM kontakt")) {
+            while (rs.next()) System.out.println(rs.getString("email"));
+        }
+    } catch (SQLException ex) { ex.printStackTrace(); conn.rollback(); }
+} catch (SQLException e) { e.printStackTrace(); }
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+try (Connection conn = DriverManager.getConnection(url, cfg)) {
+    conn.setAutoCommit(false);
+    try (Statement stmt = conn.createStatement()) {
+        stmt.execute("CREATE TABLE IF NOT EXISTS kontakt ("
+            + " id SERIAL PRIMARY KEY, vname VARCHAR(25),"
+            + " nname VARCHAR(25), email VARCHAR(100))");
+        try (PreparedStatement p = conn.prepareStatement(
+                "INSERT INTO kontakt (vname, nname, email) VALUES (?,?,?)")) {
+            p.setString(1, "John"); p.setString(2, "Smith");
+            p.setString(3, "john@example.com"); p.addBatch();
+            p.setString(1, "Jon");  p.setString(2, "Smith");
+            p.setString(3, "jon@example.com");  p.addBatch();
+            p.executeBatch();
+        }
+        conn.commit();
+        try (ResultSet rs = stmt.executeQuery(
+                "SELECT vname, nname, email FROM kontakt")) {
+            while (rs.next()) System.out.println(rs.getString("email"));
+        }
+    } catch (SQLException ex) { ex.printStackTrace(); conn.rollback(); }
+} catch (SQLException e) { e.printStackTrace(); }
+```
+:::
+:::
+
+## Prozeduren und Metadaten
+
+![](/vorlesung/bilder/vl10-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+// Stored Procedure aufrufen
+try (CallableStatement cs =
+        conn.prepareCall("CALL stunden_buchen(?, ?, ?)")) {
+    cs.setInt(1, 2); cs.setInt(2, 1); cs.setInt(3, 5);
+    cs.execute();
+}
+
+// Struktur der Datenbank erkunden
+DatabaseMetaData md = conn.getMetaData();
+try (ResultSet t = md.getTables(null, "public", "%", null)) {
+    while (t.next()) System.out.println(t.getString("TABLE_NAME"));
+}
+```
+
+**Metadaten**
+
+- `DatabaseMetaData`: Tabellen, Spalten, Schlüssel
+- `ResultSetMetaData`: Spaltenanzahl, -typen eines Ergebnisses
+- Grundlage für generische Werkzeuge (DBeaver, Reporting)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+// Stored Procedure aufrufen
+try (CallableStatement cs =
+        conn.prepareCall("CALL stunden_buchen(?, ?, ?)")) {
+    cs.setInt(1, 2); cs.setInt(2, 1); cs.setInt(3, 5);
+    cs.execute();
+}
+
+// Struktur der Datenbank erkunden
+DatabaseMetaData md = conn.getMetaData();
+try (ResultSet t = md.getTables(null, "public", "%", null)) {
+    while (t.next()) System.out.println(t.getString("TABLE_NAME"));
+}
+```
+
+**Metadaten**
+
+- `DatabaseMetaData`: Tabellen, Spalten, Schlüssel
+- `ResultSetMetaData`: Spaltenanzahl, -typen eines Ergebnisses
+- Grundlage für generische Werkzeuge (DBeaver, Reporting)
+:::
+:::
+
+# Python und JavaScript
+
+## Python: psycopg 3
+
+![](/vorlesung/bilder/vl10-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+import psycopg
+from decimal import Decimal
+
+with psycopg.connect("dbname=pixelwerk user=app") as conn:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT vname, gehalt FROM mitarbeiter "
+            "WHERE abt = %s ORDER BY gehalt DESC", (1,))
+        for vname, gehalt in cur:       # Zeilen als Tupel
+            print(vname, gehalt)
+
+        cur.execute(
+            "UPDATE mitarbeiter SET gehalt = %s WHERE mnr = %s",
+            (Decimal("65000"), 2))
+    # Commit beim Verlassen des with-Blocks
+```
+
+**DB-API (PEP 249)**
+
+- Parameter mit `%s` (psycopg), `?` (sqlite3)
+- **Niemals** f-Strings für Werte
+- `with` committet bei Erfolg, rollt bei Exception zurück
+- `fetchone()`, `fetchall()` oder Iteration
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+import psycopg
+from decimal import Decimal
+
+with psycopg.connect("dbname=pixelwerk user=app") as conn:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT vname, gehalt FROM mitarbeiter "
+            "WHERE abt = %s ORDER BY gehalt DESC", (1,))
+        for vname, gehalt in cur:       # Zeilen als Tupel
+            print(vname, gehalt)
+
+        cur.execute(
+            "UPDATE mitarbeiter SET gehalt = %s WHERE mnr = %s",
+            (Decimal("65000"), 2))
+    # Commit beim Verlassen des with-Blocks
+```
+
+**DB-API (PEP 249)**
+
+- Parameter mit `%s` (psycopg), `?` (sqlite3)
+- **Niemals** f-Strings für Werte
+- `with` committet bei Erfolg, rollt bei Exception zurück
+- `fetchone()`, `fetchall()` oder Iteration
+:::
+:::
+
+## Python: sqlite3 und pandas
+
+![](/vorlesung/bilder/vl10-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+import sqlite3, pandas as pd
+
+con = sqlite3.connect("spielstand.db")   # eine Datei
+con.execute("""CREATE TABLE IF NOT EXISTS score
+               (spieler TEXT, punkte INT)""")
+con.execute("INSERT INTO score VALUES (?, ?)", ("anna", 4200))
+con.commit()
+
+df = pd.read_sql_query(
+    "SELECT spieler, MAX(punkte) AS best "
+    "FROM score GROUP BY spieler", con)
+print(df.sort_values("best", ascending=False).head())
+```
+
+**Einsatz**
+
+- **sqlite3** ist in Python eingebaut: ideal für Prototypen und Spielstände
+- **pandas**: SQL-Ergebnis direkt als DataFrame (Analyse, KI)
+- Für größere Daten: Auswertung **in SQL**, nicht in Python-Schleifen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+import sqlite3, pandas as pd
+
+con = sqlite3.connect("spielstand.db")   # eine Datei
+con.execute("""CREATE TABLE IF NOT EXISTS score
+               (spieler TEXT, punkte INT)""")
+con.execute("INSERT INTO score VALUES (?, ?)", ("anna", 4200))
+con.commit()
+
+df = pd.read_sql_query(
+    "SELECT spieler, MAX(punkte) AS best "
+    "FROM score GROUP BY spieler", con)
+print(df.sort_values("best", ascending=False).head())
+```
+
+**Einsatz**
+
+- **sqlite3** ist in Python eingebaut: ideal für Prototypen und Spielstände
+- **pandas**: SQL-Ergebnis direkt als DataFrame (Analyse, KI)
+- Für größere Daten: Auswertung **in SQL**, nicht in Python-Schleifen
+:::
+:::
+
+## Zugriff in anderen Sprachen
+
+| Sprache | Bibliothek | Parameter | Hinweis |
+|---|---|---|---|
+| Java | JDBC + HikariCP | ? | Standard in Enterprise |
+| Python | psycopg, SQLAlchemy | %s oder :name | Data Science, Web (Django, FastAPI) |
+| JavaScript/Node | pg, Knex, Prisma | \$1, \$2 | Promises/async verwenden |
+| C# | ADO.NET, Entity Framework | @name | Unity, .NET Backends |
+| PHP | PDO | ?, :name | WordPress, klassisches Web |
+
+# SQL-Injection
+
+## Der klassische Fehler
+
+![](/vorlesung/bilder/vl10-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+// Suche nach Nachname aus einem Web-Formular
+String eingabe = request.getParameter("nname");
+
+String sql = "SELECT mnr, vname, gehalt FROM mitarbeiter "
+           + "WHERE nname = '" + eingabe + "'";
+
+ResultSet rs = conn.createStatement().executeQuery(sql);
+```
+
+**Warum gefährlich?**
+
+- Eingabe wird in den SQL-**Text** eingefügt
+- Der Angreifer kann SQL-Syntax einschleusen
+- Zugriff, Änderung, Löschung beliebiger Daten
+- Platz 3 der OWASP Top 10 (2021, unter „Injection“)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+// Suche nach Nachname aus einem Web-Formular
+String eingabe = request.getParameter("nname");
+
+String sql = "SELECT mnr, vname, gehalt FROM mitarbeiter "
+           + "WHERE nname = '" + eingabe + "'";
+
+ResultSet rs = conn.createStatement().executeQuery(sql);
+```
+
+**Warum gefährlich?**
+
+- Eingabe wird in den SQL-**Text** eingefügt
+- Der Angreifer kann SQL-Syntax einschleusen
+- Zugriff, Änderung, Löschung beliebiger Daten
+- Platz 3 der OWASP Top 10 (2021, unter „Injection“)
+:::
+:::
+
+## Angriff am Beispiel
+
+![](/vorlesung/bilder/vl10-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Eingabe | Entstehender SQL-Text | Wirkung |
+|---|---|---|
+| Krause | … WHERE nname = 'Krause' | normal |
+| x' OR '1'='1 | … WHERE nname = 'x' OR '1'='1' | Bedingung immer wahr: alle Mitarbeiter inkl. Gehalt |
+| x'; DROP TABLE arbeitet\_an; -- | … 'x'; DROP TABLE arbeitet\_an; --' | weiterer Befehl (nur bei Mehrfachanweisungen) |
+| x' UNION SELECT … -- | ergänzte Abfrage | fremde Tabellen auslesen |
+
+**Aus der Praxis**
+
+
+- SQL-Injection gehört seit Jahrzehnten zu den häufigsten Ursachen für Datenlecks in Webanwendungen, auch bei Spiele- und Medienplattformen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Eingabe | Entstehender SQL-Text | Wirkung |
+|---|---|---|
+| Krause | … WHERE nname = 'Krause' | normal |
+| x' OR '1'='1 | … WHERE nname = 'x' OR '1'='1' | Bedingung immer wahr: alle Mitarbeiter inkl. Gehalt |
+| x'; DROP TABLE arbeitet\_an; -- | … 'x'; DROP TABLE arbeitet\_an; --' | weiterer Befehl (nur bei Mehrfachanweisungen) |
+| x' UNION SELECT … -- | ergänzte Abfrage | fremde Tabellen auslesen |
+
+**Aus der Praxis**
+
+
+- SQL-Injection gehört seit Jahrzehnten zu den häufigsten Ursachen für Datenlecks in Webanwendungen, auch bei Spiele- und Medienplattformen.
+:::
+:::
+
+## Die Lösung: Parameter statt Konkatenation
+
+![](/vorlesung/bilder/vl10-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```python
+String sql = "SELECT mnr, vname, gehalt "
+           + "FROM mitarbeiter WHERE nname = ?";
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setString(1, eingabe);      // Wert, kein SQL-Text
+    ResultSet rs = ps.executeQuery();
+}
+```
+
+**Warum sicher?**
+
+- SQL-Text und Parameter werden **getrennt** an die Datenbank gegeben
+- Der Wert `x' OR '1'='1` wird als **Zeichenkette** gesucht, nicht als Syntax
+- Funktioniert in allen Sprachen mit Platzhaltern
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+String sql = "SELECT mnr, vname, gehalt "
+           + "FROM mitarbeiter WHERE nname = ?";
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setString(1, eingabe);      // Wert, kein SQL-Text
+    ResultSet rs = ps.executeQuery();
+}
+```
+
+**Warum sicher?**
+
+- SQL-Text und Parameter werden **getrennt** an die Datenbank gegeben
+- Der Wert `x' OR '1'='1` wird als **Zeichenkette** gesucht, nicht als Syntax
+- Funktioniert in allen Sprachen mit Platzhaltern
+:::
+:::
+
+## Weitere Schutzmaßnahmen
+
+| Maßnahme | Erläuterung |
+|---|---|
+| Prepared Statements überall | auch in internen Werkzeugen, Reports, Skripten |
+| Identifier-Whitelist | Tabellen-/Spaltennamen und ORDER BY nicht als Parameter möglich: gegen feste Liste prüfen |
+| Minimale Rechte | Anwendungsbenutzer ohne DDL, ohne DELETE auf sensiblen Tabellen (Vorlesung 7) |
+| Fehlermeldungen | keine SQL-Fehler an den Client; Details nur ins Log |
+| Validierung | Typ, Länge, Format der Eingaben prüfen (zusätzlich, nicht ersetzend) |
+| ORM/Query Builder | binden Parameter automatisch, aber Vorsicht bei Raw-SQL |
+
+## Dynamisches ORDER BY: Whitelist
+
+![](/vorlesung/bilder/vl10-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+Set<String> erlaubt = Set.of("nname", "gehalt", "gebdatum");
+String spalte = request.getParameter("sort");
+if (!erlaubt.contains(spalte)) spalte = "nname";
+
+String sql = "SELECT vname, nname, gehalt FROM mitarbeiter "
+           + "WHERE abt = ? ORDER BY " + spalte;   // geprüft
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setInt(1, abt);
+    // ...
+}
+```
+
+**Warum?**
+
+- Platzhalter `?` gibt es nur für **Werte**
+- Spaltennamen kommen aus dem Code, nie aus der Eingabe
+- Auswahl über Zuordnung („sortiere nach 1/2/3“)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+Set<String> erlaubt = Set.of("nname", "gehalt", "gebdatum");
+String spalte = request.getParameter("sort");
+if (!erlaubt.contains(spalte)) spalte = "nname";
+
+String sql = "SELECT vname, nname, gehalt FROM mitarbeiter "
+           + "WHERE abt = ? ORDER BY " + spalte;   // geprüft
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setInt(1, abt);
+    // ...
+}
+```
+
+**Warum?**
+
+- Platzhalter `?` gibt es nur für **Werte**
+- Spaltennamen kommen aus dem Code, nie aus der Eingabe
+- Auswahl über Zuordnung („sortiere nach 1/2/3“)
+:::
+:::
+
+# Objektrelationales Mapping (ORM)
+
+## ORM: Idee
+
+![](/vorlesung/bilder/vl10-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Objektwelt | Datenbankwelt |
+|---|---|
+| Klasse Mitarbeiter | Tabelle mitarbeiter |
+| Objekt | Zeile |
+| Attribut gehalt | Spalte gehalt |
+| Referenz abteilung | Fremdschlüssel abt |
+| List\<Projekt\> projekte | Beziehung über arbeitet\_an |
+
+**Werkzeuge**
+
+
+- Java: Hibernate/JPA. Python: SQLAlchemy, Django ORM. JavaScript: Prisma, TypeORM. C#: Entity Framework. Das ORM erzeugt SQL und füllt Objekte.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Objektwelt | Datenbankwelt |
+|---|---|
+| Klasse Mitarbeiter | Tabelle mitarbeiter |
+| Objekt | Zeile |
+| Attribut gehalt | Spalte gehalt |
+| Referenz abteilung | Fremdschlüssel abt |
+| List\<Projekt\> projekte | Beziehung über arbeitet\_an |
+
+**Werkzeuge**
+
+
+- Java: Hibernate/JPA. Python: SQLAlchemy, Django ORM. JavaScript: Prisma, TypeORM. C#: Entity Framework. Das ORM erzeugt SQL und füllt Objekte.
+:::
+:::
+
+## JPA: Entity-Klassen
+
+![](/vorlesung/bilder/vl10-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```java
+@Entity @Table(name = "mitarbeiter")
+public class Mitarbeiter {
+    @Id private Integer mnr;
+    private String vname;
+    private String nname;
+    private BigDecimal gehalt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "abt")
+    private Abteilung abteilung;
+
+    @ManyToMany
+    @JoinTable(name = "arbeitet_an",
+        joinColumns = @JoinColumn(name = "mnr"),
+        inverseJoinColumns = @JoinColumn(name = "pnr"))
+    private Set<Projekt> projekte;
+}
+```
+
+**Annotationen**
+
+- `@Entity`: Klasse ist Tabelle
+- `@Id`: Primärschlüssel
+- `@ManyToOne`, `@ManyToMany`: Beziehungen
+- `LAZY`: Beziehung erst bei Zugriff laden
+- Hier ohne Beziehungsattribut `stunden`: dafür wäre eine eigene Entity nötig
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```java
+@Entity @Table(name = "mitarbeiter")
+public class Mitarbeiter {
+    @Id private Integer mnr;
+    private String vname;
+    private String nname;
+    private BigDecimal gehalt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "abt")
+    private Abteilung abteilung;
+
+    @ManyToMany
+    @JoinTable(name = "arbeitet_an",
+        joinColumns = @JoinColumn(name = "mnr"),
+        inverseJoinColumns = @JoinColumn(name = "pnr"))
+    private Set<Projekt> projekte;
+}
+```
+
+**Annotationen**
+
+- `@Entity`: Klasse ist Tabelle
+- `@Id`: Primärschlüssel
+- `@ManyToOne`, `@ManyToMany`: Beziehungen
+- `LAZY`: Beziehung erst bei Zugriff laden
+- Hier ohne Beziehungsattribut `stunden`: dafür wäre eine eigene Entity nötig
+:::
+:::
+
+## Abfragen mit JPQL und Criteria
+
+![](/vorlesung/bilder/vl10-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```text
+// JPQL: Abfrage auf Objekten
+List<Mitarbeiter> liste = em.createQuery(
+    "SELECT m FROM Mitarbeiter m "
+  + "WHERE m.abteilung.aname = :abt AND m.gehalt > :min",
+    Mitarbeiter.class)
+  .setParameter("abt", "Entwicklung")
+  .setParameter("min", new BigDecimal("55000"))
+  .getResultList();
+
+// Änderung im Persistenzkontext
+Mitarbeiter m = em.find(Mitarbeiter.class, 2);
+m.setGehalt(new BigDecimal("65000"));   // UPDATE beim Commit
+```
+
+**Persistenzkontext**
+
+- Geladene Objekte werden **überwacht**
+- Änderungen werden bei Commit als UPDATE gesendet (**Dirty Checking**)
+- First-Level-Cache pro Transaktion
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+// JPQL: Abfrage auf Objekten
+List<Mitarbeiter> liste = em.createQuery(
+    "SELECT m FROM Mitarbeiter m "
+  + "WHERE m.abteilung.aname = :abt AND m.gehalt > :min",
+    Mitarbeiter.class)
+  .setParameter("abt", "Entwicklung")
+  .setParameter("min", new BigDecimal("55000"))
+  .getResultList();
+
+// Änderung im Persistenzkontext
+Mitarbeiter m = em.find(Mitarbeiter.class, 2);
+m.setGehalt(new BigDecimal("65000"));   // UPDATE beim Commit
+```
+
+**Persistenzkontext**
+
+- Geladene Objekte werden **überwacht**
+- Änderungen werden bei Commit als UPDATE gesendet (**Dirty Checking**)
+- First-Level-Cache pro Transaktion
+:::
+:::
+
+## N+1-Problem und Lösungen im ORM
+
+![](/vorlesung/bilder/vl10-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Ansatz | Wirkung | Beispiel |
+|---|---|---|
+| Lazy Loading (Standard) | für jedes Projekt eigene Abfrage der Meilensteine | 1 + N Abfragen |
+| JOIN FETCH | ein Join lädt alles | SELECT p FROM Projekt p JOIN FETCH p.meilensteine |
+| Batch Fetching | Meilensteine paketweise nachladen | @BatchSize(50) |
+| Projektion / DTO | nur benötigte Spalten | Abfrage direkt auf DTO-Klasse |
+
+**Kontrolle**
+
+
+- SQL-Log einschalten und die **tatsächlichen** Abfragen zählen. Tests, die die Anzahl der Abfragen prüfen, verhindern Regressionen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Ansatz | Wirkung | Beispiel |
+|---|---|---|
+| Lazy Loading (Standard) | für jedes Projekt eigene Abfrage der Meilensteine | 1 + N Abfragen |
+| JOIN FETCH | ein Join lädt alles | SELECT p FROM Projekt p JOIN FETCH p.meilensteine |
+| Batch Fetching | Meilensteine paketweise nachladen | @BatchSize(50) |
+| Projektion / DTO | nur benötigte Spalten | Abfrage direkt auf DTO-Klasse |
+
+**Kontrolle**
+
+
+- SQL-Log einschalten und die **tatsächlichen** Abfragen zählen. Tests, die die Anzahl der Abfragen prüfen, verhindern Regressionen.
+:::
+:::
+
+## ORM oder direktes SQL?
+
+![](/vorlesung/bilder/vl10-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Kriterium | ORM | SQL / Query Builder |
+|---|---|---|
+| CRUD, Standardoperationen | sehr bequem | viel Schreibarbeit |
+| Komplexe Auswertungen | umständlich | Window Functions, CTEs direkt |
+| Performance | Gefahr: N+1, Überladen | volle Kontrolle |
+| Portabilität | DBMS-unabhängiger | Dialekt |
+| Lernkurve | Frameworkwissen | SQL-Kenntnis |
+
+**Pragmatisch**
+
+
+- Viele Projekte kombinieren beides: ORM für CRUD, handgeschriebenes SQL für Berichte und Hotspots.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Kriterium | ORM | SQL / Query Builder |
+|---|---|---|
+| CRUD, Standardoperationen | sehr bequem | viel Schreibarbeit |
+| Komplexe Auswertungen | umständlich | Window Functions, CTEs direkt |
+| Performance | Gefahr: N+1, Überladen | volle Kontrolle |
+| Portabilität | DBMS-unabhängiger | Dialekt |
+| Lernkurve | Frameworkwissen | SQL-Kenntnis |
+
+**Pragmatisch**
+
+
+- Viele Projekte kombinieren beides: ORM für CRUD, handgeschriebenes SQL für Berichte und Hotspots.
+:::
+:::
+
+## Schemaänderungen: Migrationen
+
+![](/vorlesung/bilder/vl10-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Werkzeug | Sprache | Prinzip |
+|---|---|---|
+| Flyway | Java, SQL | nummerierte SQL-Skripte: V3\_\_add\_homeoffice.sql |
+| Liquibase | Java, XML/YAML/SQL | Changesets mit Rollback |
+| Alembic | Python (SQLAlchemy) | Revisionsskripte |
+| Prisma Migrate, EF Migrations | JS, C# | aus Modellen erzeugt |
+
+**Praxis**
+
+
+- Das Schema gehört wie der Code ins Versionskontrollsystem und wird über die Pipeline eingespielt: reproduzierbar, nachvollziehbar, testbar.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Werkzeug | Sprache | Prinzip |
+|---|---|---|
+| Flyway | Java, SQL | nummerierte SQL-Skripte: V3\_\_add\_homeoffice.sql |
+| Liquibase | Java, XML/YAML/SQL | Changesets mit Rollback |
+| Alembic | Python (SQLAlchemy) | Revisionsskripte |
+| Prisma Migrate, EF Migrations | JS, C# | aus Modellen erzeugt |
+
+**Praxis**
+
+
+- Das Schema gehört wie der Code ins Versionskontrollsystem und wird über die Pipeline eingespielt: reproduzierbar, nachvollziehbar, testbar.
+:::
+:::
+
+# Connection Pooling und Architektur
+
+## Connection Pooling
+
+![](/vorlesung/bilder/vl10-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Request 1
+
+- Request 2
+
+- Request 3
+
+**Pool**
+
+**5 offene**
+
+**Verbindungen**
+
+
+**PostgreSQL**
+
+
+**Warum ein Pool?**
+
+- Verbindungsaufbau kostet Zeit (TCP, TLS, Authentifizierung)
+- PostgreSQL startet **einen Prozess je Verbindung**: Hunderte sind teuer
+- Pool hält wenige Verbindungen offen und verleiht sie kurz
+- HikariCP (Java), `psycopg_pool`, PgBouncer
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Request 1
+
+- Request 2
+
+- Request 3
+
+**Pool**
+
+**5 offene**
+
+**Verbindungen**
+
+
+**PostgreSQL**
+
+
+**Warum ein Pool?**
+
+- Verbindungsaufbau kostet Zeit (TCP, TLS, Authentifizierung)
+- PostgreSQL startet **einen Prozess je Verbindung**: Hunderte sind teuer
+- Pool hält wenige Verbindungen offen und verleiht sie kurz
+- HikariCP (Java), `psycopg_pool`, PgBouncer
+:::
+:::
+
+## Pool richtig dimensionieren
+
+![](/vorlesung/bilder/vl10-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Regel | Erläuterung |
+|---|---|
+| Kleiner als gedacht | Faustregel: Verbindungen ≈ (Kerne × 2) + Anzahl Festplatten; oft 10 bis 30 |
+| Warteschlange statt Überlast | zu viele Verbindungen senken den Durchsatz (Kontextwechsel, Sperren) |
+| Verbindungen kurz halten | Connection nach der Transaktion sofort zurückgeben |
+| Zeitlimits | connectionTimeout, maxLifetime, Statement-Timeouts |
+| Mehrere Instanzen | Summe aller Pools ≤ max\_connections des Servers |
+
+**Anti-Muster**
+
+
+- Eine Verbindung pro Webanfrage ohne Pool: Bei hoher Last bricht der Server unter Verbindungen zusammen.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Regel | Erläuterung |
+|---|---|
+| Kleiner als gedacht | Faustregel: Verbindungen ≈ (Kerne × 2) + Anzahl Festplatten; oft 10 bis 30 |
+| Warteschlange statt Überlast | zu viele Verbindungen senken den Durchsatz (Kontextwechsel, Sperren) |
+| Verbindungen kurz halten | Connection nach der Transaktion sofort zurückgeben |
+| Zeitlimits | connectionTimeout, maxLifetime, Statement-Timeouts |
+| Mehrere Instanzen | Summe aller Pools ≤ max\_connections des Servers |
+
+**Anti-Muster**
+
+
+- Eine Verbindung pro Webanfrage ohne Pool: Bei hoher Last bricht der Server unter Verbindungen zusammen.
+:::
+:::
+
+## Schichtenarchitektur
+
+![](/vorlesung/bilder/vl10-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Client (Web, App)
+
+- REST-API
+
+**Service (Transaktion)**
+
+
+- Repository / DAO
+
+- Connection Pool
+
+**DBMS**
+
+
+**HTTP/JSON**
+
+
+**Aufgaben**
+
+- **API**: Eingaben validieren, Format
+- **Service**: Geschäftslogik, **Transaktionsgrenze**
+- **Repository**: SQL oder ORM, kein Fachwissen
+- **Pool**: Verbindungen
+- Transaktion gehört in den Service, nicht in jede einzelne Abfrage
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Client (Web, App)
+
+- REST-API
+
+**Service (Transaktion)**
+
+
+- Repository / DAO
+
+- Connection Pool
+
+**DBMS**
+
+
+**HTTP/JSON**
+
+
+**Aufgaben**
+
+- **API**: Eingaben validieren, Format
+- **Service**: Geschäftslogik, **Transaktionsgrenze**
+- **Repository**: SQL oder ORM, kein Fachwissen
+- **Pool**: Verbindungen
+- Transaktion gehört in den Service, nicht in jede einzelne Abfrage
+:::
+:::
+
+## Konfiguration und Betrieb
+
+![](/vorlesung/bilder/vl10-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Thema | Empfehlung |
+|---|---|
+| Zugangsdaten | Umgebungsvariablen, Secret-Manager (Vault, Kubernetes Secrets), nie im Repository |
+| Umgebungen | getrennte Datenbanken für Entwicklung, Test, Produktion |
+| Timeouts | Statement-, Lock- und Connection-Timeouts setzen |
+| Monitoring | langsame Abfragen, Pool-Auslastung, offene Transaktionen |
+| Retry | bei 40001/40P01 wiederholen, bei Verbindungsabbruch mit Backoff |
+
+**Beispiel Medieninformatik**
+
+
+- Ein Game-Backend läuft auf mehreren Instanzen. Jede nutzt einen eigenen kleinen Pool, die Gesamtzahl bleibt unter dem Serverlimit.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Thema | Empfehlung |
+|---|---|
+| Zugangsdaten | Umgebungsvariablen, Secret-Manager (Vault, Kubernetes Secrets), nie im Repository |
+| Umgebungen | getrennte Datenbanken für Entwicklung, Test, Produktion |
+| Timeouts | Statement-, Lock- und Connection-Timeouts setzen |
+| Monitoring | langsame Abfragen, Pool-Auslastung, offene Transaktionen |
+| Retry | bei 40001/40P01 wiederholen, bei Verbindungsabbruch mit Backoff |
+
+**Beispiel Medieninformatik**
+
+
+- Ein Game-Backend läuft auf mehreren Instanzen. Jede nutzt einen eigenen kleinen Pool, die Gesamtzahl bleibt unter dem Serverlimit.
+:::
+:::
+
+## Übung: Anwendung mit Datenbankanbindung
+
+![](/vorlesung/bilder/vl10-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Kleine Java- oder Python-Anwendung, die die Stundenbuchung von PixelWerk bedient
+- Abfragen mit PreparedStatement, Batch-Import einer CSV-Datei, Transaktion für die Umbuchung
+- SQL-Injection an einer absichtlich verwundbaren Suche **demonstrieren** und beheben
+- Optional: Mini-REST-API mit Connection Pool
+- Zugangsdaten über Umgebungsvariablen
+
+**Übungsblatt 10**
+
+
+- Datenbankzugriff, Prepared Statements, SQL-Injection.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Kleine Java- oder Python-Anwendung, die die Stundenbuchung von PixelWerk bedient
+- Abfragen mit PreparedStatement, Batch-Import einer CSV-Datei, Transaktion für die Umbuchung
+- SQL-Injection an einer absichtlich verwundbaren Suche **demonstrieren** und beheben
+- Optional: Mini-REST-API mit Connection Pool
+- Zugangsdaten über Umgebungsvariablen
+
+**Übungsblatt 10**
+
+
+- Datenbankzugriff, Prepared Statements, SQL-Injection.
+:::
+:::
+
+## Quiz: Ist das sicher?
+
+![](/vorlesung/bilder/vl10-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Welche der Varianten schützt gegen SQL-Injection? (a) Eingabe mit `replace("'", "''")` bearbeiten und konkatenieren (b) PreparedStatement mit Platzhalter für den Nachnamen (c) ORDER BY-Spalte direkt aus dem Request übernehmen (d) Spalte gegen eine feste Liste prüfen
+
+- (b) und (d) sind sicher
+- (a) ist fragil (Zeichensätze, Sonderfälle), (c) ist offen für Injection
+- Immer: Werte als Parameter, Bezeichner aus Whitelist
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Welche der Varianten schützt gegen SQL-Injection? (a) Eingabe mit `replace("'", "''")` bearbeiten und konkatenieren (b) PreparedStatement mit Platzhalter für den Nachnamen (c) ORDER BY-Spalte direkt aus dem Request übernehmen (d) Spalte gegen eine feste Liste prüfen
+
+- (b) und (d) sind sicher
+- (a) ist fragil (Zeichensätze, Sonderfälle), (c) ist offen für Injection
+- Immer: Werte als Parameter, Bezeichner aus Whitelist
+:::
+:::
+
+## Zusammenfassung
+
+- JDBC/DB-API: Verbindung, PreparedStatement, ResultSet, Transaktion und Fehlerbehandlung
+- Parameter statt String-Konkatenation: einzige verlässliche Abwehr der SQL-Injection
+- Bezeichner (ORDER BY, Spalten) nur aus Whitelist
+- ORM bringt Komfort, aber Impedance Mismatch und N+1 bleiben Aufgabe des Entwicklers
+- Migrationen versionieren das Schema, Pools sichern Leistung und Stabilität
+- Transaktionsgrenzen gehören in die Service-Schicht
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: NoSQL I**
+
+- CAP-Theorem, Key-Value, Dokumentdatenbank (MongoDB), JSON in SQL
+**Übung 10**
+
+- Anwendung mit Datenbankanbindung
+**Literatur**
+
+- Kleuker: Grundkurs Datenbankentwicklung, Kap. 11
+- JDBC-Tutorial (Oracle), psycopg-Dokumentation, OWASP SQL Injection Prevention Cheat Sheet

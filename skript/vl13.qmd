@@ -1,0 +1,12 @@
+---
+title: "Vorlesung 13 · Verteilte Datenbanken, Analytik, Trends"
+subtitle: "Lernskript: alle Folien als eine Seite zum Nachlesen, Durchsuchen und Drucken"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Folien](../vorlesung/vl13.html) · [⬇ PDF](../vorlesung/downloads/vl13.pdf) · [⬇ PPTX](../vorlesung/downloads/vl13.pptx)
+
+{{< include ../vorlesung/_vl13-inhalt.qmd >}}

@@ -1,0 +1,10 @@
+---
+title: "NoSQL II und KI"
+subtitle: "Vorlesung 12 · Modul Datenbanken (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Hochschule Osnabrück · Fakultät IuI"
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl12.html">📖 Lernskript</a> · <a href="../index.html">Übersicht</a>'
+---
+
+{{< include _vl12-inhalt.qmd >}}

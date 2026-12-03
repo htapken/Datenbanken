@@ -1,0 +1,83 @@
+---
+title: "Übungsblatt 8: Transaktionen: Isolation, Sperren und Deadlocks"
+subtitle: "Ausgabe Woche 8 · Abgabe Woche 9 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung08_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 8 (Transaktionen) | Woche 8 → Woche 9 | 90 Minuten Übung + ca. 3 bis 4 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Anomalien (Lost Update, Non-repeatable Read, Phantom, Write Skew) mit zwei Sitzungen selbst erzeugen
+- Isolationsebenen und Serialisierungsfehler beobachten
+- Deadlocks erzeugen, deuten und vermeiden; blockierte Sitzungen analysieren
+- Sperren (`SKIP LOCKED`, `NOWAIT`) und optimistisches Sperren einsetzen
+
+## Vorbereitung und Hilfsmittel
+
+- PixelWerk-Datenbank, dazu `uebung08_hilfstabellen.sql` (Tabellen `bereitschaft`, `render_job`)
+- **Zwei bis drei** parallele `psql`-Fenster (T1, T2, Administrator) auf derselben Datenbank; Aufteilung in der Gruppe: eine Person bedient T1, die andere T2
+- Autocommit ist in `psql` standardmäßig an: Mit `BEGIN` beginnen Sie eine Transaktion
+
+## Ausgangslage
+
+Mehrere Mitarbeiter und Dienste greifen gleichzeitig auf PixelWerk zu. Sie untersuchen mit mehreren Sitzungen, was dabei schiefgehen kann, und wie PostgreSQL damit umgeht. Notieren Sie bei jedem Experiment die **Reihenfolge** der Befehle in beiden Sitzungen (T1/T2) und das beobachtete Ergebnis. Vor jedem Experiment: Ausgangswerte wiederherstellen (`stunden` für Mitarbeiter 2 in Projekt 1 auf 20, Gehalt von Mitarbeiter 2 auf 62 000).
+
+## Aufgabe 1: Lost Update (20 Punkte)
+
+Zwei Mitarbeiter buchen gleichzeitig Stunden auf (Mitarbeiter 2, Projekt 1): T1 addiert 5, T2 addiert 3. Beide **lesen** den Wert zuerst (Anwendung rechnet), dann schreiben sie `stunden = gelesener Wert + Δ`.
+
+1. Führen Sie das Experiment unter READ COMMITTED aus. Welcher Endwert entsteht? Erwartet wäre 28.
+2. Wiederholen Sie es mit `REPEATABLE READ`. Was passiert bei T2?
+3. Beheben Sie das Problem auf zwei Arten: (a) atomares UPDATE, (b) `SELECT … FOR UPDATE`.
+
+## Aufgabe 2: Non-repeatable Read und Phantom (15 Punkte)
+
+T1 liest das Gehalt von Mitarbeiter 2 und die Anzahl der Mitarbeiter in Abteilung 1, T2 ändert das Gehalt auf 65 000 und fügt einen Mitarbeiter in Abteilung 1 ein (commit). T1 liest danach beide Werte erneut (T1 noch in derselben Transaktion). Führen Sie das Experiment unter READ COMMITTED und unter REPEATABLE READ aus und tragen Sie die Werte ein.
+
+## Aufgabe 3: Write Skew: Bereitschaftsdienst (15 Punkte)
+
+Regel: Mindestens ein Entwickler ist in Bereitschaft. Die Tabelle `bereitschaft` enthält Ben (2) und Clara (3). Jede Transaktion prüft `COUNT(*) > 1` und meldet dann **sich selbst** ab (`DELETE`). Führen Sie das parallel in T1 (Ben) und T2 (Clara) aus: einmal unter REPEATABLE READ, einmal unter SERIALIZABLE. Was geschieht, und wie muss die Anwendung reagieren?
+
+## Aufgabe 4: Deadlock (20 Punkte)
+
+Erzeugen Sie einen Deadlock mit zwei Buchungen von Mitarbeiter 2 (Projekt 1 und Projekt 2), die in **umgekehrter Reihenfolge** aktualisiert werden. Beschreiben Sie den Ablauf, die Fehlermeldung und die Rolle des Wartegraphen. Wie lässt sich der Deadlock vermeiden?
+
+## Aufgabe 5: Blockierte Sitzungen analysieren (15 Punkte)
+
+T1 ändert die Buchung (Mitarbeiter 2, Projekt 1) und lässt die Transaktion **offen**. T2 versucht dieselbe Zeile zu ändern und **wartet**. Analysieren Sie aus einem dritten Fenster (Administrator):
+
+1. Welche Sitzungen sind aktiv, in welchem Zustand (`state`), worauf wartet T2 (`wait_event_type`, `wait_event`)?
+2. Welche Sitzung blockiert T2 (`pg_blocking_pids`)?
+3. Welche Sperre wurde nicht gewährt (`pg_locks`, `granted = false`)?
+4. Wie lösen Sie die Situation auf, ohne T1s Änderung zu verlieren, und wie, wenn T1 „vergessen“ wurde?
+
+## Aufgabe 6: SKIP LOCKED und optimistisches Sperren (15 Punkte)
+
+1. Mehrere Render-Worker holen sich Aufträge aus `render_job`. Zeigen Sie mit `FOR UPDATE SKIP LOCKED`, dass zwei gleichzeitige Worker **verschiedene** Aufträge bekommen. Was passiert mit `NOWAIT`?
+2. Optimistisches Sperren: Fügen Sie `projekt` eine Spalte `version` hinzu und formulieren Sie ein UPDATE des Budgets, das nur erfolgreich ist, wenn niemand zwischenzeitlich geändert hat. Wie erkennt die Anwendung den Konflikt?
+
+## Abgabe
+
+- Protokoll (max. 5 Seiten) mit Ablauftabellen (Zeit \| T1 \| T2), Beobachtungen und Erklärungen
+- Bei Abweichungen von der erwarteten Beobachtung: Ursache beschreiben (Autocommit, Isolationsebene vergessen, …)
+- Backup und WAL werden in Übungsblatt 13 behandelt
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Lost Update | 20 |  |
+| 2 | Non-repeatable Read und Phantom | 15 |  |
+| 3 | Write Skew: Bereitschaftsdienst | 15 |  |
+| 4 | Deadlock | 20 |  |
+| 5 | Blockierte Sitzungen analysieren | 15 |  |
+| 6 | SKIP LOCKED und optimistisches Sperren | 15 |  |
+|  | Summe | 100 |  |
+

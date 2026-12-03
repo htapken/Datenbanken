@@ -1,0 +1,80 @@
+---
+title: "Übungsblatt 10: Anwendung mit Datenbankanbindung und SQL-Injection"
+subtitle: "Ausgabe Woche 10 · Abgabe Woche 11 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung10_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 10 (Datenbankzugriff aus Programmen) | Woche 10 → Woche 11 | 90 Minuten Übung + ca. 3 bis 4 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Mit JDBC (Java) oder psycopg (Python) auf PostgreSQL zugreifen
+- Parametrisierte Abfragen (Prepared Statements) einsetzen
+- Transaktionen aus der Anwendung steuern (commit/rollback)
+- SQL-Injection nachvollziehen und beheben
+
+## Vorbereitung und Hilfsmittel
+
+- Java 17 mit PostgreSQL-JDBC-Treiber **oder** Python 3.10+ mit `psycopg[binary]`
+- Datenbank PixelWerk, dazu `stunden_ok.csv` und `stunden_fehler.csv`
+- Zugangsdaten aus Umgebungsvariablen lesen (Java: `PW_USER`, `PW_PASSWORD`, `PW_URL`; Python: `PW_DSN`), **nicht** im Quelltext
+
+## Ausgangslage
+
+Das Zeiterfassungsportal von PixelWerk soll Stunden über eine kleine Anwendung buchen. Sie implementieren die Datenbankschicht (Java **oder** Python) und prüfen sie auf Sicherheitslücken.
+
+## Aufgabe 1: Verbindung und Abfrage (15 Punkte)
+
+Stellen Sie eine Verbindung zu PixelWerk her (Zugangsdaten aus der Umgebung, Verbindung automatisch schließen). Implementieren Sie `mitarbeiterVonAbteilung(abt)`, die Personalnummer, Name und Gehalt aller Mitarbeiter einer Abteilung sortiert nach Nachname liefert, und geben Sie die Abteilung 1 aus.
+
+## Aufgabe 2: Parametrisierte Suche (15 Punkte)
+
+Implementieren Sie `suche(praefix)`: Mitarbeiter, deren Nachname mit dem Präfix beginnt (unabhängig von der Groß-/Kleinschreibung). Das Präfix kommt aus einer Benutzereingabe.
+
+## Aufgabe 3: Atomarer Batch-Import (20 Punkte)
+
+Lesen Sie `stunden_ok.csv` (Spalten `mnr;pnr;stunden`) und importieren Sie die Zeilen in `arbeitet_an` mit Batch-Insert in **einer** Transaktion. Importieren Sie danach `stunden_fehler.csv`: Sie enthält ungültige Zeilen (Projekt 99 existiert nicht). Zeigen Sie, dass bei einem Fehler **nichts** importiert wird.
+
+## Aufgabe 4: Umbuchung in einer Transaktion (20 Punkte)
+
+Implementieren Sie `umbuchen(mnr, von, nach, std)`: Reduziert die Stunden im Quellprojekt und erhöht sie im Zielprojekt (legt die Buchung an, falls sie nicht existiert). Beides gehört in **eine** Transaktion. Testen Sie (a) einen erfolgreichen Fall, (b) einen Fehlerfall (Zielprojekt 99 existiert nicht), und zeigen Sie, dass die Quellbuchung im Fehlerfall unverändert bleibt.
+
+## Aufgabe 5: SQL-Injection erkennen und beheben (30 Punkte)
+
+Gegeben ist die folgende Funktion:
+
+```python
+def suche_unsicher(conn, nname):
+    sql = "SELECT mnr, vname, nname FROM mitarbeiter WHERE nname = '" + nname + "'"
+    return conn.execute(sql).fetchall()
+```
+
+1. Welche Eingabe liefert **alle** Mitarbeiter statt nur eines Nachnamens? Erklären Sie anhand des entstehenden SQL-Textes.
+2. Wie könnte ein Angreifer mit einer `UNION`-Eingabe das **Gehalt** der Geschäftsführerin (mnr 1) auslesen? (nur in der Testdatenbank ausführen!)
+3. Beheben Sie die Schwachstelle mit Platzhaltern. Zeigen Sie, dass derselbe Angriff nun wirkungslos ist.
+4. Die Sortierung soll vom Benutzer wählbar sein (`nname`, `gehalt`, `gebdatum`). Warum geht das nicht mit einem Platzhalter? Lösen Sie es sicher.
+5. Nennen Sie zwei weitere Schutzmaßnahmen (außerhalb des Codes).
+
+## Abgabe
+
+- Quelltext (eine Datei oder ein Projektordner) mit Kommentaren, ohne Zugangsdaten
+- Kurzprotokoll (max. 2 Seiten) mit den Ausgaben der Tests aus Aufgabe 3 bis 5
+- Aufgabe 5: Beschreibung des Angriffs und der Gegenmaßnahmen (je 3 bis 5 Sätze)
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Verbindung und Abfrage | 15 |  |
+| 2 | Parametrisierte Suche | 15 |  |
+| 3 | Atomarer Batch-Import | 20 |  |
+| 4 | Umbuchung in einer Transaktion | 20 |  |
+| 5 | SQL-Injection erkennen und beheben | 30 |  |
+|  | Summe | 100 |  |
+

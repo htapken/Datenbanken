@@ -1,0 +1,88 @@
+---
+title: "Übungsblatt 1: Setup und erste Abfragen"
+subtitle: "Ausgabe Woche 1 · Abgabe Woche 2 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung01_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 1 (Einführung und Architektur) | Woche 1 → Woche 2 | 90 Minuten Übung + ca. 1 Stunde Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Eine PostgreSQL-Umgebung mit Docker einrichten und mit `psql` bedienen
+- Das Beispielschema von PixelWerk Studio einspielen und erkunden
+- Erste SELECT-Abfragen formulieren und das Ergebnis deuten
+- Grundbegriffe (DBMS, Schema, Instanz, Datenunabhängigkeit) an einem Beispiel anwenden
+
+## Vorbereitung und Hilfsmittel
+
+- Docker Desktop oder Docker Engine installiert (alternativ PostgreSQL 16 lokal)
+- Dateien `pw_schema.sql` und `pw_daten.sql` aus dem Übungspaket
+- Optional: DBeaver oder pgAdmin als grafischer Client
+
+## Ausgangslage
+
+PixelWerk Studio ist ein Medienstudio mit den Abteilungen Entwicklung, Grafik, Audio, Produktion und Marketing. Das Studio realisiert Projekte (Spiele, AR-Apps, Imagefilme, Soundlogos). Alle Übungsblätter dieses Moduls verwenden diese Datenbank.
+
+## Aufgabe 1: PostgreSQL mit Docker starten (15 Punkte)
+
+Starten Sie einen PostgreSQL-Container mit dem Namen `pixelwerk-db`, der eine Datenbank `pixelwerk` anlegt und auf Port 5432 erreichbar ist. Öffnen Sie anschließend eine `psql`-Sitzung im Container.
+
+- Dokumentieren Sie die verwendeten Befehle.
+- Geben Sie mit `SELECT version();` die Version aus.
+- Beenden Sie die Sitzung und starten/stoppen Sie den Container einmal.
+
+## Aufgabe 2: Schema und Daten einspielen (15 Punkte)
+
+Kopieren Sie `pw_schema.sql` und `pw_daten.sql` in den Container und führen Sie beide mit `psql -f` aus. Prüfen Sie mit `\dt`, welche Tabellen entstanden sind, und zählen Sie die Zeilen jeder Tabelle.
+
+## Aufgabe 3: Das Schema erkunden (20 Punkte)
+
+Beantworten Sie mit `\d` und mit Abfragen auf `information_schema`:
+
+1. Welche Tabellen enthält das Schema `public`?
+2. Welche Primärschlüssel haben `mitarbeiter` und `arbeitet_an`?
+3. Welche Fremdschlüssel hat `mitarbeiter`, und worauf verweisen sie?
+4. Welche Spalte von `mitarbeiter` besitzt einen CHECK-Constraint, und mit welcher Bedingung?
+
+## Aufgabe 4: Erste Abfragen (30 Punkte)
+
+Formulieren Sie SQL-Abfragen für:
+
+1. alle Abteilungen mit Nummer und Name, sortiert nach Name
+2. Vor- und Nachname aller Mitarbeiter der Abteilung 1 (Entwicklung)
+3. Titel und Budget aller Projekte mit Budget über 100 000, absteigend nach Budget
+4. die Anzahl der Mitarbeiter
+5. die drei bestbezahlten Mitarbeiter mit Name und Gehalt
+6. alle verschiedenen Wohnorte der Mitarbeiter in alphabetischer Reihenfolge
+
+## Aufgabe 5: Begriffe an der Datenbank erklären (20 Punkte)
+
+Beantworten Sie in je 2 bis 4 Sätzen am Beispiel von PixelWerk:
+
+1. Was ist hier das DBMS, was die Datenbank, was das Datenbanksystem?
+2. Was ist das Schema, was die Instanz? Nennen Sie je ein Beispiel.
+3. Wann ist ein neuer Index ein Beispiel für physische Datenunabhängigkeit?
+4. Warum würde PixelWerk die Stundenbuchungen nicht in einer CSV-Datei führen? Nennen Sie drei Probleme.
+
+## Abgabe
+
+- Kurzprotokoll als PDF (max. 2 Seiten) mit Befehlen, Ausgaben (Screenshots oder Text) und den Antworten zu Aufgabe 5
+- Skript `uebung01.sql` mit den Abfragen aus Aufgabe 4 (läuft auf einer frisch aufgesetzten Datenbank fehlerfrei durch)
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | PostgreSQL mit Docker starten | 15 |  |
+| 2 | Schema und Daten einspielen | 15 |  |
+| 3 | Das Schema erkunden | 20 |  |
+| 4 | Erste Abfragen | 30 |  |
+| 5 | Begriffe an der Datenbank erklären | 20 |  |
+|  | Summe | 100 |  |
+

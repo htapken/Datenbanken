@@ -1,0 +1,1568 @@
+## Agenda
+
+- Warum NoSQL? Skalierung, Flexibilität, Verfügbarkeit
+- Verteilte Datenbanken: Replikation, Sharding, CAP-Theorem, Konsistenzmodelle
+- Key-Value-Stores am Beispiel Redis
+- Dokumentdatenbanken am Beispiel MongoDB
+- JSON in relationalen Datenbanken (PostgreSQL JSONB)
+- Entscheidungshilfen und Fallbeispiel PixelWerk
+
+## Lernziele
+
+![](/vorlesung/bilder/vl11-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Wissen**
+
+
+- NoSQL-Familien und ihre Stärken
+- CAP-Theorem, BASE, Konsistenzmodelle
+
+**Verstehen**
+
+
+- Aggregat-Orientierung und Einbetten vs. Referenzieren
+- Wann relational, wann Dokument?
+
+**Anwenden**
+
+
+- Abfragen in Redis und MongoDB formulieren
+- JSONB in PostgreSQL nutzen
+
+**Leitfrage**
+
+
+- PixelWerk verwaltet Tausende Assets (Texturen, Sounds, Modelle) mit je völlig verschiedenen Metadaten. Passt dafür eine feste Tabelle?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Wissen**
+
+
+- NoSQL-Familien und ihre Stärken
+- CAP-Theorem, BASE, Konsistenzmodelle
+
+**Verstehen**
+
+
+- Aggregat-Orientierung und Einbetten vs. Referenzieren
+- Wann relational, wann Dokument?
+
+**Anwenden**
+
+
+- Abfragen in Redis und MongoDB formulieren
+- JSONB in PostgreSQL nutzen
+
+**Leitfrage**
+
+
+- PixelWerk verwaltet Tausende Assets (Texturen, Sounds, Modelle) mit je völlig verschiedenen Metadaten. Passt dafür eine feste Tabelle?
+:::
+:::
+
+# Warum NoSQL?
+
+## Treiber der NoSQL-Bewegung
+
+![](/vorlesung/bilder/vl11-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Treiber | Problem im relationalen Umfeld | NoSQL-Antwort |
+|---|---|---|
+| Skalierung | Single-Server-Grenze, Sharding aufwendig | horizontale Verteilung eingebaut |
+| Verfügbarkeit | Ausfall eines Servers = Ausfall des Dienstes | Replikation, keine Single Points of Failure |
+| Flexible Strukturen | Schemaänderungen aufwendig, heterogene Daten | Schema-on-read, JSON |
+| Passende Modelle | Graphen, Zeitreihen, Dokumente unhandlich | spezialisierte Datenmodelle |
+| Entwicklungstempo | Impedance Mismatch, ORM-Aufwand | Objekte als Dokumente speichern |
+
+**Historie**
+
+
+- Google BigTable (2006) und Amazon Dynamo (2007) lösten die Welle aus. „NoSQL“ heißt heute meist „Not only SQL“.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Treiber | Problem im relationalen Umfeld | NoSQL-Antwort |
+|---|---|---|
+| Skalierung | Single-Server-Grenze, Sharding aufwendig | horizontale Verteilung eingebaut |
+| Verfügbarkeit | Ausfall eines Servers = Ausfall des Dienstes | Replikation, keine Single Points of Failure |
+| Flexible Strukturen | Schemaänderungen aufwendig, heterogene Daten | Schema-on-read, JSON |
+| Passende Modelle | Graphen, Zeitreihen, Dokumente unhandlich | spezialisierte Datenmodelle |
+| Entwicklungstempo | Impedance Mismatch, ORM-Aufwand | Objekte als Dokumente speichern |
+
+**Historie**
+
+
+- Google BigTable (2006) und Amazon Dynamo (2007) lösten die Welle aus. „NoSQL“ heißt heute meist „Not only SQL“.
+:::
+:::
+
+## Die NoSQL-Familien
+
+| Familie | Datenmodell | Beispiele | Vorlesung |
+|---|---|---|---|
+| Key-Value | Schlüssel → opaker Wert | Redis, DynamoDB, etcd | 12 |
+| Dokument | JSON/BSON-Dokumente | MongoDB, CouchDB, Firestore | 12 |
+| Wide-Column | Zeilen mit dynamischen Spaltenfamilien | Cassandra, HBase, ScyllaDB | 13 |
+| Graph | Knoten und Kanten | Neo4j, ArangoDB | 13 |
+| Time-Series | Zeitstempel + Werte | InfluxDB, TimescaleDB | 13 |
+| Vektor | Embeddings, Ähnlichkeit | pgvector, Milvus, Qdrant | 13 |
+
+## Vertikal vs. horizontal skalieren
+
+![](/vorlesung/bilder/vl11-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- kleiner Server
+
+**größerer Server**
+
+
+**Hochleistungs-Server**
+
+
+- Knoten 1
+
+- Knoten 2
+
+- Knoten 3
+
+- Knoten 4
+
+- vertikal (scale up)
+
+- horizontal (scale out)
+
+**Vertikal**
+
+- größere Maschine: einfach, aber teuer und begrenzt
+**Horizontal**
+
+- viele Standardserver: **Verteilung** der Daten nötig
+- Ausfall einzelner Knoten verkraftbar
+- Grundlage großer Webdienste
+- Relationale Systeme skalieren Lesezugriffe gut, Schreibzugriffe schwer.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- kleiner Server
+
+**größerer Server**
+
+
+**Hochleistungs-Server**
+
+
+- Knoten 1
+
+- Knoten 2
+
+- Knoten 3
+
+- Knoten 4
+
+- vertikal (scale up)
+
+- horizontal (scale out)
+
+**Vertikal**
+
+- größere Maschine: einfach, aber teuer und begrenzt
+**Horizontal**
+
+- viele Standardserver: **Verteilung** der Daten nötig
+- Ausfall einzelner Knoten verkraftbar
+- Grundlage großer Webdienste
+- Relationale Systeme skalieren Lesezugriffe gut, Schreibzugriffe schwer.
+:::
+:::
+
+## Aggregat-Orientierung
+
+- Ein **Aggregat** ist eine Einheit zusammengehöriger Daten, die gemeinsam gelesen und geändert wird (Domain-Driven Design)
+- Beispiel: Projekt mit Meilensteinen und Team als **ein Dokument**
+- Aggregate sind die natürliche Einheit für **Verteilung** (Sharding) und **Atomarität**
+- Relationale Modelle zerlegen Aggregate in Tabellen und fügen sie per Join wieder zusammen
+- Preis: Abfragen **quer** zu den Aggregaten (alle Meilensteine aller Projekte) sind aufwendiger
+
+## Mythen über NoSQL
+
+| Mythos | Wirklichkeit |
+|---|---|
+| „NoSQL ist schneller“ | Nur für passende Zugriffsmuster; schlechter Entwurf ist in jedem System langsam |
+| „NoSQL braucht kein Schema“ | Das Schema liegt in der Anwendung (Schema-on-read): Pflege und Dokumentation bleiben nötig |
+| „NoSQL hat keine Transaktionen“ | Viele Systeme bieten ACID in begrenztem Umfang (pro Dokument, pro Partition) |
+| „SQL skaliert nicht“ | PostgreSQL bewältigt Terabytes und tausende Anfragen pro Sekunde; Verteilung (Citus, Spanner) existiert |
+| „Eines für alles“ | Polyglot Persistence: das passende System je Problem |
+
+# Verteilte Datenbanken und CAP
+
+## Replikation und Partitionierung
+
+![](/vorlesung/bilder/vl11-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Partition A**
+
+- Spieler 1 bis 1000
+
+**Partition B**
+
+- Spieler 1001 bis 2000
+
+- Replik A1
+
+- Replik A2
+
+- Replik B1
+
+- Replik B2
+
+**Zwei Techniken**
+
+- **Partitionierung (Sharding)**: Daten auf Knoten **aufteilen** (Skalierung)
+- **Replikation**: Daten **kopieren** (Verfügbarkeit, Lesedurchsatz)
+- Meist kombiniert
+- Sharding-Schlüssel entscheidet über Lastverteilung: zum Beispiel `spieler_id`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Partition A**
+
+- Spieler 1 bis 1000
+
+**Partition B**
+
+- Spieler 1001 bis 2000
+
+- Replik A1
+
+- Replik A2
+
+- Replik B1
+
+- Replik B2
+
+**Zwei Techniken**
+
+- **Partitionierung (Sharding)**: Daten auf Knoten **aufteilen** (Skalierung)
+- **Replikation**: Daten **kopieren** (Verfügbarkeit, Lesedurchsatz)
+- Meist kombiniert
+- Sharding-Schlüssel entscheidet über Lastverteilung: zum Beispiel `spieler_id`
+:::
+:::
+
+## CAP-Theorem
+
+![](/vorlesung/bilder/vl11-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**Consistency**
+
+**jeder liest den neuesten Wert**
+
+
+**Availability**
+
+**jede Anfrage wird beantwortet**
+
+
+**Partition tolerance**
+
+**Netzwerkteilung wird überlebt**
+
+
+- CP
+
+- AP
+
+- CA (nur ohne Partition)
+
+**Aussage (Brewer, Gilbert/Lynch)**
+
+- Bei einer **Netzwerkpartition** muss ein verteiltes System zwischen **Konsistenz** und **Verfügbarkeit** wählen.
+- Partitionen kommen vor: P ist nicht optional
+- CP: lehnt Anfragen ab, um konsistent zu bleiben
+- AP: antwortet weiter, ggf. mit veralteten Daten
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Consistency**
+
+**jeder liest den neuesten Wert**
+
+
+**Availability**
+
+**jede Anfrage wird beantwortet**
+
+
+**Partition tolerance**
+
+**Netzwerkteilung wird überlebt**
+
+
+- CP
+
+- AP
+
+- CA (nur ohne Partition)
+
+**Aussage (Brewer, Gilbert/Lynch)**
+
+- Bei einer **Netzwerkpartition** muss ein verteiltes System zwischen **Konsistenz** und **Verfügbarkeit** wählen.
+- Partitionen kommen vor: P ist nicht optional
+- CP: lehnt Anfragen ab, um konsistent zu bleiben
+- AP: antwortet weiter, ggf. mit veralteten Daten
+:::
+:::
+
+## CAP in der Praxis
+
+![](/vorlesung/bilder/vl11-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| System | Tendenz | Verhalten bei Partition |
+|---|---|---|
+| PostgreSQL (einzelner Server) | – | keine Verteilung |
+| MongoDB (Replica Set, majority) | CP | Minderheit nimmt keine Schreibzugriffe an |
+| Cassandra (Standard) | AP, einstellbar | beide Seiten bedienen Schreib-/Lesezugriffe |
+| DynamoDB | AP, einstellbar | eventually consistent Reads als Standard |
+| etcd, ZooKeeper | CP | Quorum nötig |
+
+**PACELC**
+
+
+- Auch **ohne** Partition gibt es einen Kompromiss: Latenz (L) gegen Konsistenz (C). Das PACELC-Modell erweitert CAP.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| System | Tendenz | Verhalten bei Partition |
+|---|---|---|
+| PostgreSQL (einzelner Server) | – | keine Verteilung |
+| MongoDB (Replica Set, majority) | CP | Minderheit nimmt keine Schreibzugriffe an |
+| Cassandra (Standard) | AP, einstellbar | beide Seiten bedienen Schreib-/Lesezugriffe |
+| DynamoDB | AP, einstellbar | eventually consistent Reads als Standard |
+| etcd, ZooKeeper | CP | Quorum nötig |
+
+**PACELC**
+
+
+- Auch **ohne** Partition gibt es einen Kompromiss: Latenz (L) gegen Konsistenz (C). Das PACELC-Modell erweitert CAP.
+:::
+:::
+
+## Konsistenzmodelle
+
+| Modell | Garantie | Beispiel |
+|---|---|---|
+| Starke Konsistenz | jede Lese sieht den letzten Schreibzugriff | Kontostand, Lizenzzähler |
+| Eventual Consistency | ohne neue Schreibzugriffe gleichen sich Replikate irgendwann an | Like-Zähler, Feed |
+| Read-your-writes | eigene Schreibzugriffe sofort sichtbar | Profiländerung im Account |
+| Causal Consistency | Ursache vor Wirkung geordnet | Kommentar nach Beitrag |
+| Monotonic Reads | nie älteren Stand als zuvor gesehen | Timeline ohne „Rücksprünge“ |
+
+## Quorum: N, R, W
+
+![](/vorlesung/bilder/vl11-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| N (Replikate) | W (Schreibquorum) | R (Lesequorum) | R + W \> N? | Wirkung |
+|---|---|---|---|---|
+| 3 | 2 | 2 | ja (4 \> 3) | starke Konsistenz (Lesen sieht letzten Schreibzugriff) |
+| 3 | 1 | 1 | nein (2 ≤ 3) | schnell, aber eventuell konsistent |
+| 3 | 3 | 1 | ja | langsames Schreiben, schnelles Lesen |
+| 3 | 1 | 3 | ja | schnelles Schreiben, langsames Lesen |
+
+**Idee**
+
+
+- Wenn sich Schreib- und Lesemenge **überlappen**, liest mindestens ein Replikat den aktuellen Wert. Einstellbar je Anfrage (Cassandra: `CONSISTENCY QUORUM`).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| N (Replikate) | W (Schreibquorum) | R (Lesequorum) | R + W \> N? | Wirkung |
+|---|---|---|---|---|
+| 3 | 2 | 2 | ja (4 \> 3) | starke Konsistenz (Lesen sieht letzten Schreibzugriff) |
+| 3 | 1 | 1 | nein (2 ≤ 3) | schnell, aber eventuell konsistent |
+| 3 | 3 | 1 | ja | langsames Schreiben, schnelles Lesen |
+| 3 | 1 | 3 | ja | schnelles Schreiben, langsames Lesen |
+
+**Idee**
+
+
+- Wenn sich Schreib- und Lesemenge **überlappen**, liest mindestens ein Replikat den aktuellen Wert. Einstellbar je Anfrage (Cassandra: `CONSISTENCY QUORUM`).
+:::
+:::
+
+## BASE
+
+![](/vorlesung/bilder/vl11-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Buchstabe | Bedeutung | Beispiel |
+|---|---|---|
+| Basically Available | System antwortet auch bei Teilausfällen | Feed lädt weiter |
+| Soft state | Zustand kann sich ohne Eingabe ändern (Replikation) | Likes unterschiedlich je Server |
+| Eventual consistency | schließlich gleicher Zustand | Zähler gleichen sich an |
+
+**Entwurfsfrage**
+
+
+- Für jeden Datenbestand klären: Darf kurzfristig Veraltetes gelesen werden? Ein Like-Zähler ja, ein Lizenzzähler oder eine Zahlung nein.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Buchstabe | Bedeutung | Beispiel |
+|---|---|---|
+| Basically Available | System antwortet auch bei Teilausfällen | Feed lädt weiter |
+| Soft state | Zustand kann sich ohne Eingabe ändern (Replikation) | Likes unterschiedlich je Server |
+| Eventual consistency | schließlich gleicher Zustand | Zähler gleichen sich an |
+
+**Entwurfsfrage**
+
+
+- Für jeden Datenbestand klären: Darf kurzfristig Veraltetes gelesen werden? Ein Like-Zähler ja, ein Lizenzzähler oder eine Zahlung nein.
+:::
+:::
+
+# Key-Value-Stores
+
+## Key-Value: Modell und Operationen
+
+![](/vorlesung/bilder/vl11-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Operation | Bedeutung | Redis |
+|---|---|---|
+| put(k, v) | speichern | SET k v |
+| get(k) | lesen | GET k |
+| delete(k) | löschen | DEL k |
+| TTL | Verfallszeit | EXPIRE k 3600 |
+
+**Merke**
+
+
+- Der Wert ist für das DBMS **undurchsichtig**: Abfragen laufen ausschließlich über den Schlüssel. Dafür sehr schnell und gut verteilbar (Hash des Schlüssels).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Operation | Bedeutung | Redis |
+|---|---|---|
+| put(k, v) | speichern | SET k v |
+| get(k) | lesen | GET k |
+| delete(k) | löschen | DEL k |
+| TTL | Verfallszeit | EXPIRE k 3600 |
+
+**Merke**
+
+
+- Der Wert ist für das DBMS **undurchsichtig**: Abfragen laufen ausschließlich über den Schlüssel. Dafür sehr schnell und gut verteilbar (Hash des Schlüssels).
+:::
+:::
+
+## Redis-Datentypen
+
+| Typ | Operationen (Auswahl) | Einsatz bei PixelWerk |
+|---|---|---|
+| String | SET, GET, INCR, EXPIRE | Sessions, Zähler, Cache |
+| Hash | HSET, HGET, HGETALL | Spielerprofil-Felder |
+| List | LPUSH, RPOP, LRANGE | Job-Warteschlange, letzte Ereignisse |
+| Set | SADD, SISMEMBER, SINTER | Tags, „Spieler online“ |
+| Sorted Set | ZADD, ZRANGE, ZREVRANK | Highscore-Ranking |
+| Stream, Pub/Sub | XADD, PUBLISH | Event-Verteilung |
+
+## Redis: Session und Cache mit TTL
+
+![](/vorlesung/bilder/vl11-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+SET session:af93 '{"user":2,"rolle":"entwickler"}' EX 3600
+GET session:af93
+TTL session:af93              -- Restzeit in Sekunden
+
+HSET spieler:4711 name "anna" level 17 punkte 4200
+HGET spieler:4711 level
+HGETALL spieler:4711
+
+INCR zugriffe:projekt:1       -- atomarer Zähler
+EXPIRE zugriffe:projekt:1 86400
+```
+
+**Eigenschaften**
+
+- Operationen sind **atomar** (ein Thread verarbeitet Befehle seriell)
+- `INCR` vermeidet Lost Update ohne Transaktion
+- TTL räumt automatisch auf
+- Daten im **Arbeitsspeicher**: Mikrosekunden-Latenz
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SET session:af93 '{"user":2,"rolle":"entwickler"}' EX 3600
+GET session:af93
+TTL session:af93              -- Restzeit in Sekunden
+
+HSET spieler:4711 name "anna" level 17 punkte 4200
+HGET spieler:4711 level
+HGETALL spieler:4711
+
+INCR zugriffe:projekt:1       -- atomarer Zähler
+EXPIRE zugriffe:projekt:1 86400
+```
+
+**Eigenschaften**
+
+- Operationen sind **atomar** (ein Thread verarbeitet Befehle seriell)
+- `INCR` vermeidet Lost Update ohne Transaktion
+- TTL räumt automatisch auf
+- Daten im **Arbeitsspeicher**: Mikrosekunden-Latenz
+:::
+:::
+
+## Redis: Leaderboard mit Sorted Set
+
+![](/vorlesung/bilder/vl11-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```text
+ZADD highscore 4200 "anna"
+ZADD highscore 3900 "ben"
+ZADD highscore 5100 "clara"
+
+ZREVRANGE highscore 0 2 WITHSCORES
+-- 1) "clara" 2) "5100" 3) "anna" 4) "4200" ...
+
+ZREVRANK highscore "ben"       -- Platz (0-basiert)
+ZINCRBY highscore 300 "ben"    -- Punkte addieren
+```
+
+**Warum Sorted Set?**
+
+- Elemente nach **Score** sortiert (Skip-List)
+- Top-N und Rang in O(log N)
+- Millionen Spieler, Ergebnis in Millisekunden
+- Klassiker für Games, Ranglisten, Zeitleisten
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+ZADD highscore 4200 "anna"
+ZADD highscore 3900 "ben"
+ZADD highscore 5100 "clara"
+
+ZREVRANGE highscore 0 2 WITHSCORES
+-- 1) "clara" 2) "5100" 3) "anna" 4) "4200" ...
+
+ZREVRANK highscore "ben"       -- Platz (0-basiert)
+ZINCRBY highscore 300 "ben"    -- Punkte addieren
+```
+
+**Warum Sorted Set?**
+
+- Elemente nach **Score** sortiert (Skip-List)
+- Top-N und Rang in O(log N)
+- Millionen Spieler, Ergebnis in Millisekunden
+- Klassiker für Games, Ranglisten, Zeitleisten
+:::
+:::
+
+## Cache-Aside-Muster
+
+![](/vorlesung/bilder/vl11-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**1. Lesen**
+
+- Anwendung fragt Redis nach `projekt:1`
+
+**2. Treffer?**
+
+- ja: Wert zurückgeben
+
+**3. Miss**
+
+- aus PostgreSQL lesen
+
+**4. Füllen**
+
+- Ergebnis mit TTL in Redis legen
+
+**Fallen**
+
+
+- Invalidierung (Änderung in der Datenbank → Cache löschen), Cache-Stampede bei gleichzeitigen Misses, veraltete Daten. „There are only two hard things in computer science: cache invalidation and naming things.“
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Lesen**
+
+- Anwendung fragt Redis nach `projekt:1`
+
+**2. Treffer?**
+
+- ja: Wert zurückgeben
+
+**3. Miss**
+
+- aus PostgreSQL lesen
+
+**4. Füllen**
+
+- Ergebnis mit TTL in Redis legen
+
+**Fallen**
+
+
+- Invalidierung (Änderung in der Datenbank → Cache löschen), Cache-Stampede bei gleichzeitigen Misses, veraltete Daten. „There are only two hard things in computer science: cache invalidation and naming things.“
+:::
+:::
+
+## Redis: Persistenz und Grenzen
+
+| Thema | Beschreibung |
+|---|---|
+| RDB-Snapshots | periodisches Abbild auf Platte, schnell, Datenverlust seit letztem Snapshot möglich |
+| AOF (Append Only File) | jede Schreiboperation protokollieren, fsync einstellbar |
+| Speicherbegrenzung | Datenmenge ≤ RAM; Verdrängungsrichtlinien (LRU) für Caches |
+| Replikation, Cluster | Replikate, Sharding über Hash-Slots |
+| Grenzen | keine Joins, keine komplexen Abfragen, Modellierung über Schlüsselnamen |
+
+## Weitere Key-Value-Systeme
+
+| System | Besonderheit | Einsatz |
+|---|---|---|
+| DynamoDB | verwaltet (AWS), Partitionsschlüssel, praktisch unbegrenzte Skalierung | Serverless-Backends, Spiele |
+| etcd, Consul | stark konsistent, Konfiguration und Service-Discovery | Kubernetes |
+| RocksDB, LevelDB | eingebettet, LSM-Baum | Baustein anderer Datenbanken |
+| Memcached | reiner Cache, einfach | Webanwendungen |
+
+# Dokumentdatenbanken (MongoDB)
+
+## Begriffe: SQL ↔ MongoDB
+
+![](/vorlesung/bilder/vl11-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Relational | MongoDB |
+|---|---|
+| Datenbank | Datenbank |
+| Tabelle | Collection |
+| Zeile | Dokument (BSON) |
+| Spalte | Feld |
+| Primärschlüssel | \_id (automatisch ObjectId) |
+| Fremdschlüssel, Join | Referenz oder Einbettung, \$lookup |
+
+**BSON**
+
+
+- Binary JSON: JSON-ähnlich, mit zusätzlichen Typen (Datum, Decimal128, ObjectId, Binary). Dokumente bis 16 MB.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Relational | MongoDB |
+|---|---|
+| Datenbank | Datenbank |
+| Tabelle | Collection |
+| Zeile | Dokument (BSON) |
+| Spalte | Feld |
+| Primärschlüssel | \_id (automatisch ObjectId) |
+| Fremdschlüssel, Join | Referenz oder Einbettung, \$lookup |
+
+**BSON**
+
+
+- Binary JSON: JSON-ähnlich, mit zusätzlichen Typen (Datum, Decimal128, ObjectId, Binary). Dokumente bis 16 MB.
+:::
+:::
+
+## Das Projekt als Dokument
+
+![](/vorlesung/bilder/vl11-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```javascript
+{
+  "_id": 1,
+  "titel": "Dungeon Dash",
+  "typ": "mobile-game",
+  "kontr_abt": "Entwicklung",
+  "budget": 250000,
+  "team": [
+    { "mnr": 2, "name": "Ben Krause",  "stunden": 20 },
+    { "mnr": 3, "name": "Clara Wolf",  "stunden": 10 },
+    { "mnr": 8, "name": "Hannes Vogel","stunden": 30 }
+  ],
+  "meilensteine": [
+    { "nr": 1, "name": "Prototyp", "faellig": "2026-03-01" },
+    { "nr": 2, "name": "Beta",     "faellig": "2026-06-15" }
+  ]
+}
+```
+
+**Ein Aggregat**
+
+- Meilensteine (schwache Entität!) liegen **im** Projekt
+- Das Team ist eingebettet (Stunden als Beziehungsattribut)
+- Ein Zugriff liefert alles, was die Projektseite zeigt
+- Name im Team dupliziert: Änderungsanomalie möglich
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```javascript
+{
+  "_id": 1,
+  "titel": "Dungeon Dash",
+  "typ": "mobile-game",
+  "kontr_abt": "Entwicklung",
+  "budget": 250000,
+  "team": [
+    { "mnr": 2, "name": "Ben Krause",  "stunden": 20 },
+    { "mnr": 3, "name": "Clara Wolf",  "stunden": 10 },
+    { "mnr": 8, "name": "Hannes Vogel","stunden": 30 }
+  ],
+  "meilensteine": [
+    { "nr": 1, "name": "Prototyp", "faellig": "2026-03-01" },
+    { "nr": 2, "name": "Beta",     "faellig": "2026-06-15" }
+  ]
+}
+```
+
+**Ein Aggregat**
+
+- Meilensteine (schwache Entität!) liegen **im** Projekt
+- Das Team ist eingebettet (Stunden als Beziehungsattribut)
+- Ein Zugriff liefert alles, was die Projektseite zeigt
+- Name im Team dupliziert: Änderungsanomalie möglich
+:::
+:::
+
+## CRUD in MongoDB
+
+![](/vorlesung/bilder/vl11-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```javascript
+db.projekt.insertOne({ _id: 2, titel: "AR-Museumsführer",
+    budget: 180000, meilensteine: [] })
+
+db.projekt.find({ budget: { $gt: 100000 } },
+                { titel: 1, budget: 1, _id: 0 })
+          .sort({ budget: -1 }).limit(5)
+
+db.projekt.updateOne({ _id: 1 },
+    { $set: { budget: 260000 },
+      $push: { meilensteine: { nr: 3, name: "Release" } } })
+
+db.projekt.deleteOne({ _id: 2 })
+```
+
+**Operatoren**
+
+- Filter als JSON-Dokument
+- `$gt`, `$lt`, `$in`, `$and`, `$or`
+- Update-Operatoren: `$set`, `$inc`, `$push`, `$pull`
+- Projektion: `{ feld: 1 }`
+- Vergleich: `INSERT`, `SELECT … WHERE`, `UPDATE`, `DELETE`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```javascript
+db.projekt.insertOne({ _id: 2, titel: "AR-Museumsführer",
+    budget: 180000, meilensteine: [] })
+
+db.projekt.find({ budget: { $gt: 100000 } },
+                { titel: 1, budget: 1, _id: 0 })
+          .sort({ budget: -1 }).limit(5)
+
+db.projekt.updateOne({ _id: 1 },
+    { $set: { budget: 260000 },
+      $push: { meilensteine: { nr: 3, name: "Release" } } })
+
+db.projekt.deleteOne({ _id: 2 })
+```
+
+**Operatoren**
+
+- Filter als JSON-Dokument
+- `$gt`, `$lt`, `$in`, `$and`, `$or`
+- Update-Operatoren: `$set`, `$inc`, `$push`, `$pull`
+- Projektion: `{ feld: 1 }`
+- Vergleich: `INSERT`, `SELECT … WHERE`, `UPDATE`, `DELETE`
+:::
+:::
+
+## Verschachtelte Felder und Arrays
+
+![](/vorlesung/bilder/vl11-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```javascript
+// Punktnotation für eingebettete Felder
+db.projekt.find({ "team.name": "Ben Krause" })
+
+// Bedingungen auf EINEM Array-Element
+db.projekt.find({ meilensteine: { $elemMatch:
+    { name: "Beta", faellig: { $lt: "2026-07-01" } } } })
+
+// Anzahl Meilensteine
+db.projekt.find({ meilensteine: { $size: 3 } })
+
+// Array-Element ändern (positional operator)
+db.projekt.updateOne(
+  { _id: 1, "meilensteine.nr": 2 },
+  { $set: { "meilensteine.$.faellig": "2026-07-01" } })
+```
+
+**Arrays**
+
+- Suche in Arrays ist eingebaut
+- `$elemMatch`: mehrere Bedingungen am selben Element
+- Positionaler Operator `$` für gezieltes Ändern
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```javascript
+// Punktnotation für eingebettete Felder
+db.projekt.find({ "team.name": "Ben Krause" })
+
+// Bedingungen auf EINEM Array-Element
+db.projekt.find({ meilensteine: { $elemMatch:
+    { name: "Beta", faellig: { $lt: "2026-07-01" } } } })
+
+// Anzahl Meilensteine
+db.projekt.find({ meilensteine: { $size: 3 } })
+
+// Array-Element ändern (positional operator)
+db.projekt.updateOne(
+  { _id: 1, "meilensteine.nr": 2 },
+  { $set: { "meilensteine.$.faellig": "2026-07-01" } })
+```
+
+**Arrays**
+
+- Suche in Arrays ist eingebaut
+- `$elemMatch`: mehrere Bedingungen am selben Element
+- Positionaler Operator `$` für gezieltes Ändern
+:::
+:::
+
+## Aggregation Pipeline
+
+![](/vorlesung/bilder/vl11-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```javascript
+db.projekt.aggregate([
+  { $match:  { typ: "mobile-game" } },
+  { $unwind: "$team" },
+  { $group:  { _id: "$team.name",
+               stunden: { $sum: "$team.stunden" } } },
+  { $sort:   { stunden: -1 } },
+  { $limit:  3 }
+])
+
+-- SQL-Entsprechung
+SELECT m.vname, SUM(a.stunden) AS stunden
+  FROM arbeitet_an a JOIN mitarbeiter m USING (mnr)
+  JOIN projekt p USING (pnr)
+ WHERE p.typ = 'mobile-game'
+ GROUP BY m.vname ORDER BY stunden DESC LIMIT 3;
+```
+
+**Pipeline**
+
+- Stufen: `$match`, `$group`, `$sort`, `$project`, `$lookup`
+- Jede Stufe verarbeitet das Ergebnis der vorigen
+- Alternative zu SQL-Aggregation
+- `$lookup` = Left Outer Join (aufwendiger)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```javascript
+db.projekt.aggregate([
+  { $match:  { typ: "mobile-game" } },
+  { $unwind: "$team" },
+  { $group:  { _id: "$team.name",
+               stunden: { $sum: "$team.stunden" } } },
+  { $sort:   { stunden: -1 } },
+  { $limit:  3 }
+])
+
+-- SQL-Entsprechung
+SELECT m.vname, SUM(a.stunden) AS stunden
+  FROM arbeitet_an a JOIN mitarbeiter m USING (mnr)
+  JOIN projekt p USING (pnr)
+ WHERE p.typ = 'mobile-game'
+ GROUP BY m.vname ORDER BY stunden DESC LIMIT 3;
+```
+
+**Pipeline**
+
+- Stufen: `$match`, `$group`, `$sort`, `$project`, `$lookup`
+- Jede Stufe verarbeitet das Ergebnis der vorigen
+- Alternative zu SQL-Aggregation
+- `$lookup` = Left Outer Join (aufwendiger)
+:::
+:::
+
+## Einbetten oder Referenzieren?
+
+![](/vorlesung/bilder/vl11-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Kriterium | Einbetten | Referenzieren |
+|---|---|---|
+| Beziehung | 1:1, 1:wenige | 1:viele, N:M |
+| Zugriff | immer gemeinsam gelesen | unabhängig gelesen |
+| Wachstum | begrenzt (Dokument ≤ 16 MB) | unbegrenzt |
+| Änderungshäufigkeit | selten | häufig, gemeinsam genutzte Daten |
+| Beispiel PixelWerk | Meilensteine im Projekt | Mitarbeiter-Stammdaten als eigene Collection |
+
+**Faustregel**
+
+
+- Wie die Anwendung die Daten liest, bestimmt das Modell (anfragegetriebenes Design) – anders als bei relationaler Modellierung nach den Daten selbst.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Kriterium | Einbetten | Referenzieren |
+|---|---|---|
+| Beziehung | 1:1, 1:wenige | 1:viele, N:M |
+| Zugriff | immer gemeinsam gelesen | unabhängig gelesen |
+| Wachstum | begrenzt (Dokument ≤ 16 MB) | unbegrenzt |
+| Änderungshäufigkeit | selten | häufig, gemeinsam genutzte Daten |
+| Beispiel PixelWerk | Meilensteine im Projekt | Mitarbeiter-Stammdaten als eigene Collection |
+
+**Faustregel**
+
+
+- Wie die Anwendung die Daten liest, bestimmt das Modell (anfragegetriebenes Design) – anders als bei relationaler Modellierung nach den Daten selbst.
+:::
+:::
+
+## Modellierung N:M: Mitarbeiter und Projekte
+
+![](/vorlesung/bilder/vl11-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Variante | Struktur | Eignung |
+|---|---|---|
+| A: Team im Projekt | \`projekt.team = \[{mnr, stunden}\]\` | „Wer arbeitet im Projekt?“ schnell |
+| B: Projekte beim Mitarbeiter | \`mitarbeiter.projekte = \[{pnr, stunden}\]\` | „Woran arbeitet Ben?“ schnell |
+| C: eigene Collection | \`arbeitet\_an\` wie in SQL | beide Richtungen, Updates einfach, Joins nötig |
+| D: beides (redundant) | Variante A und B | schnelle Lesezugriffe, Konsistenz in der Anwendung |
+
+**Lehre**
+
+
+- Es gibt keine „richtige“ Struktur: Ohne Kenntnis der häufigsten Abfragen ist Dokumentmodellierung Raten.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Variante | Struktur | Eignung |
+|---|---|---|
+| A: Team im Projekt | \`projekt.team = \[{mnr, stunden}\]\` | „Wer arbeitet im Projekt?“ schnell |
+| B: Projekte beim Mitarbeiter | \`mitarbeiter.projekte = \[{pnr, stunden}\]\` | „Woran arbeitet Ben?“ schnell |
+| C: eigene Collection | \`arbeitet\_an\` wie in SQL | beide Richtungen, Updates einfach, Joins nötig |
+| D: beides (redundant) | Variante A und B | schnelle Lesezugriffe, Konsistenz in der Anwendung |
+
+**Lehre**
+
+
+- Es gibt keine „richtige“ Struktur: Ohne Kenntnis der häufigsten Abfragen ist Dokumentmodellierung Raten.
+:::
+:::
+
+## Schema-Validierung in MongoDB
+
+![](/vorlesung/bilder/vl11-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```text
+db.createCollection("projekt", {
+  validator: { $jsonSchema: {
+    bsonType: "object",
+    required: ["titel", "budget"],
+    properties: {
+      titel:  { bsonType: "string" },
+      budget: { bsonType: "number", minimum: 0 },
+      typ:    { enum: ["mobile-game", "film", "audio", "ar-app"] }
+    }
+  } },
+  validationAction: "error"
+})
+```
+
+**Flexibel mit Leitplanken**
+
+- Schema optional, aber **empfohlen**
+- Pflichtfelder, Typen, Wertebereiche
+- Validierung beim Schreiben (Schema-on-write teilweise)
+- Alte Dokumente bleiben gültig, wenn `moderate`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+db.createCollection("projekt", {
+  validator: { $jsonSchema: {
+    bsonType: "object",
+    required: ["titel", "budget"],
+    properties: {
+      titel:  { bsonType: "string" },
+      budget: { bsonType: "number", minimum: 0 },
+      typ:    { enum: ["mobile-game", "film", "audio", "ar-app"] }
+    }
+  } },
+  validationAction: "error"
+})
+```
+
+**Flexibel mit Leitplanken**
+
+- Schema optional, aber **empfohlen**
+- Pflichtfelder, Typen, Wertebereiche
+- Validierung beim Schreiben (Schema-on-write teilweise)
+- Alte Dokumente bleiben gültig, wenn `moderate`
+:::
+:::
+
+## Indexe in MongoDB
+
+![](/vorlesung/bilder/vl11-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Typ | Beispiel | Zweck |
+|---|---|---|
+| Einzelfeld | createIndex({ titel: 1 }) | Gleichheit, Sortierung |
+| Zusammengesetzt | createIndex({ typ: 1, budget: -1 }) | wie in SQL: Reihenfolge zählt |
+| Multikey (Array) | createIndex({ "team.mnr": 1 }) | Suche in Arrays |
+| Text | createIndex({ beschreibung: "text" }) | Volltextsuche |
+| TTL | createIndex({ erstellt: 1 }, { expireAfterSeconds: 86400 }) | automatisches Löschen (Logs, Sessions) |
+| Geo (2dsphere) | createIndex({ ort: "2dsphere" }) | Standortabfragen |
+
+**Analog**
+
+
+- Alles aus Vorlesung 9 (B-Baum, Selektivität, `explain()`) gilt entsprechend.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Typ | Beispiel | Zweck |
+|---|---|---|
+| Einzelfeld | createIndex({ titel: 1 }) | Gleichheit, Sortierung |
+| Zusammengesetzt | createIndex({ typ: 1, budget: -1 }) | wie in SQL: Reihenfolge zählt |
+| Multikey (Array) | createIndex({ "team.mnr": 1 }) | Suche in Arrays |
+| Text | createIndex({ beschreibung: "text" }) | Volltextsuche |
+| TTL | createIndex({ erstellt: 1 }, { expireAfterSeconds: 86400 }) | automatisches Löschen (Logs, Sessions) |
+| Geo (2dsphere) | createIndex({ ort: "2dsphere" }) | Standortabfragen |
+
+**Analog**
+
+
+- Alles aus Vorlesung 9 (B-Baum, Selektivität, `explain()`) gilt entsprechend.
+:::
+:::
+
+## Konsistenz in MongoDB
+
+![](/vorlesung/bilder/vl11-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Thema | Beschreibung |
+|---|---|
+| Atomarität | garantiert pro Dokument, auch bei verschachtelten Feldern |
+| Multi-Dokument-Transaktionen | seit Version 4.0 (Replica Set), 4.2 (Sharding): teurer, bewusst einsetzen |
+| Write Concern | w: 1 (Primary), w: "majority" (Mehrheit der Replikate), j: true (Journal) |
+| Read Concern | local, majority, snapshot |
+| Replica Set | ein Primary, mehrere Secondaries, automatische Wahl bei Ausfall |
+
+**Konsequenz**
+
+
+- Gutes Dokumentdesign macht Mehr-Dokument-Transaktionen selten notwendig: Zusammengehöriges in **einem** Dokument.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Thema | Beschreibung |
+|---|---|
+| Atomarität | garantiert pro Dokument, auch bei verschachtelten Feldern |
+| Multi-Dokument-Transaktionen | seit Version 4.0 (Replica Set), 4.2 (Sharding): teurer, bewusst einsetzen |
+| Write Concern | w: 1 (Primary), w: "majority" (Mehrheit der Replikate), j: true (Journal) |
+| Read Concern | local, majority, snapshot |
+| Replica Set | ein Primary, mehrere Secondaries, automatische Wahl bei Ausfall |
+
+**Konsequenz**
+
+
+- Gutes Dokumentdesign macht Mehr-Dokument-Transaktionen selten notwendig: Zusammengehöriges in **einem** Dokument.
+:::
+:::
+
+## MongoDB: Replica Set und Sharding
+
+![](/vorlesung/bilder/vl11-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+**mongos (Router)**
+
+
+- Shard 1 (Replica Set)
+
+- Shard 2 (Replica Set)
+
+- Shard 3 (Replica Set)
+
+- Config Server
+
+**Aufbau**
+
+- Daten werden über einen **Shard-Key** auf Shards verteilt
+- Jeder Shard ist ein Replica Set (Ausfallsicherheit)
+- `mongos` verteilt Anfragen
+- Shard-Key bestimmt Verteilung: schlecht gewählt = Hotspots
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**mongos (Router)**
+
+
+- Shard 1 (Replica Set)
+
+- Shard 2 (Replica Set)
+
+- Shard 3 (Replica Set)
+
+- Config Server
+
+**Aufbau**
+
+- Daten werden über einen **Shard-Key** auf Shards verteilt
+- Jeder Shard ist ein Replica Set (Ausfallsicherheit)
+- `mongos` verteilt Anfragen
+- Shard-Key bestimmt Verteilung: schlecht gewählt = Hotspots
+:::
+:::
+
+# JSON in relationalen Datenbanken
+
+## PostgreSQL JSONB
+
+![](/vorlesung/bilder/vl11-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+CREATE TABLE asset (
+  id     SERIAL PRIMARY KEY,
+  titel  TEXT NOT NULL,
+  typ    TEXT NOT NULL,
+  meta   JSONB
+);
+
+INSERT INTO asset (titel, typ, meta) VALUES
+ ('Boss-Theme',  'audio',
+  '{"bpm": 120, "codec": "ogg", "tags": ["boss","orchester"]}'),
+ ('Burg-Textur', 'textur',
+  '{"aufloesung": [4096, 4096], "tags": ["stein","burg"]}');
+```
+
+**Hybrid**
+
+- Feste Kernspalten (`titel`, `typ`)
+- Flexible Metadaten in `JSONB`
+- JSONB: binär gespeichert, indizierbar
+- `JSON`: Text, erhält Formatierung
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE TABLE asset (
+  id     SERIAL PRIMARY KEY,
+  titel  TEXT NOT NULL,
+  typ    TEXT NOT NULL,
+  meta   JSONB
+);
+
+INSERT INTO asset (titel, typ, meta) VALUES
+ ('Boss-Theme',  'audio',
+  '{"bpm": 120, "codec": "ogg", "tags": ["boss","orchester"]}'),
+ ('Burg-Textur', 'textur',
+  '{"aufloesung": [4096, 4096], "tags": ["stein","burg"]}');
+```
+
+**Hybrid**
+
+- Feste Kernspalten (`titel`, `typ`)
+- Flexible Metadaten in `JSONB`
+- JSONB: binär gespeichert, indizierbar
+- `JSON`: Text, erhält Formatierung
+:::
+:::
+
+## JSONB abfragen
+
+![](/vorlesung/bilder/vl11-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+```sql
+-- Feld lesen
+SELECT titel, meta->>'bpm' AS bpm FROM asset
+ WHERE typ = 'audio';
+
+-- enthält (nutzt GIN-Index)
+SELECT titel FROM asset WHERE meta @> '{"codec": "ogg"}';
+
+-- Typumwandlung
+SELECT titel FROM asset WHERE (meta->>'bpm')::int > 100;
+
+-- Array auflösen
+SELECT titel, jsonb_array_elements_text(meta->'tags') AS tag
+  FROM asset;
+
+CREATE INDEX idx_meta ON asset USING GIN (meta);
+```
+
+**Operatoren**
+
+- `->` Feld als JSON, `->>` als Text
+- `@>` enthält
+- `?` Schlüssel vorhanden
+- `jsonb_path_query` (SQL/JSON Path)
+- Standard seit SQL:2016, `JSON_TABLE` in neueren Versionen
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Feld lesen
+SELECT titel, meta->>'bpm' AS bpm FROM asset
+ WHERE typ = 'audio';
+
+-- enthält (nutzt GIN-Index)
+SELECT titel FROM asset WHERE meta @> '{"codec": "ogg"}';
+
+-- Typumwandlung
+SELECT titel FROM asset WHERE (meta->>'bpm')::int > 100;
+
+-- Array auflösen
+SELECT titel, jsonb_array_elements_text(meta->'tags') AS tag
+  FROM asset;
+
+CREATE INDEX idx_meta ON asset USING GIN (meta);
+```
+
+**Operatoren**
+
+- `->` Feld als JSON, `->>` als Text
+- `@>` enthält
+- `?` Schlüssel vorhanden
+- `jsonb_path_query` (SQL/JSON Path)
+- Standard seit SQL:2016, `JSON_TABLE` in neueren Versionen
+:::
+:::
+
+## Relational mit JSONB oder Dokumentdatenbank?
+
+![](/vorlesung/bilder/vl11-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Aspekt | PostgreSQL + JSONB | MongoDB |
+|---|---|---|
+| Transaktionen über Tabellen | voll ACID | eingeschränkt, teurer |
+| Joins und SQL | ja, voll | \$lookup, begrenzt |
+| Horizontale Skalierung | schwerer (Citus, Partitionierung) | eingebaut (Sharding) |
+| Schemaflexibilität | in JSONB-Teil | durchgängig |
+| Betrieb | ein System für alles | zusätzliches System |
+| Entwicklungsfluss | SQL + JSON | native Objekte |
+
+**Tendenz**
+
+
+- Für die meisten Projekte genügt PostgreSQL mit JSONB. Ein separates Dokumentsystem lohnt bei sehr großem Maßstab oder wenn das gesamte Modell dokumentorientiert ist.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Aspekt | PostgreSQL + JSONB | MongoDB |
+|---|---|---|
+| Transaktionen über Tabellen | voll ACID | eingeschränkt, teurer |
+| Joins und SQL | ja, voll | \$lookup, begrenzt |
+| Horizontale Skalierung | schwerer (Citus, Partitionierung) | eingebaut (Sharding) |
+| Schemaflexibilität | in JSONB-Teil | durchgängig |
+| Betrieb | ein System für alles | zusätzliches System |
+| Entwicklungsfluss | SQL + JSON | native Objekte |
+
+**Tendenz**
+
+
+- Für die meisten Projekte genügt PostgreSQL mit JSONB. Ein separates Dokumentsystem lohnt bei sehr großem Maßstab oder wenn das gesamte Modell dokumentorientiert ist.
+:::
+:::
+
+## Entscheidungshilfe: Relational oder Dokument?
+
+| Frage | Relational | Dokument |
+|---|---|---|
+| Viele Beziehungen und Abfragen quer? | ja | eher nein |
+| Strenge Konsistenz über mehrere Entitäten? | ja | eher nein |
+| Heterogene, sich ändernde Struktur? | eher nein | ja |
+| Zugriff meist auf ein ganzes Aggregat? | eher nein | ja |
+| Extreme horizontale Skalierung? | eher nein | ja |
+
+## Fallbeispiel: Asset-Katalog von PixelWerk
+
+![](/vorlesung/bilder/vl11-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+| Anforderung | Lösung A: PostgreSQL + JSONB | Lösung B: MongoDB |
+|---|---|---|
+| Stammdaten (Titel, Typ, Lizenz, Besitzer) | Spalten mit Constraints, FK auf Mitarbeiter | Felder im Dokument, Referenz auf Mitarbeiter-ID |
+| Variable Metadaten je Asset-Typ | JSONB, GIN-Index | beliebige Felder |
+| Suche „Audio, 120 bpm, Tag boss“ | JSONB-Operatoren, Index | Filter auf Felder, Multikey-Index |
+| Lizenzablauf mit Berichten | SQL, Joins, Window Functions | Aggregation Pipeline |
+| Rechte und Datenschutz | Rollen, RLS (Vorlesung 7) | Rollen, feldbezogene Verschlüsselung |
+
+**Empfehlung**
+
+
+- Hybrid (A): Stammdaten relational, nur das variable Metadatenobjekt als JSONB.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Anforderung | Lösung A: PostgreSQL + JSONB | Lösung B: MongoDB |
+|---|---|---|
+| Stammdaten (Titel, Typ, Lizenz, Besitzer) | Spalten mit Constraints, FK auf Mitarbeiter | Felder im Dokument, Referenz auf Mitarbeiter-ID |
+| Variable Metadaten je Asset-Typ | JSONB, GIN-Index | beliebige Felder |
+| Suche „Audio, 120 bpm, Tag boss“ | JSONB-Operatoren, Index | Filter auf Felder, Multikey-Index |
+| Lizenzablauf mit Berichten | SQL, Joins, Window Functions | Aggregation Pipeline |
+| Rechte und Datenschutz | Rollen, RLS (Vorlesung 7) | Rollen, feldbezogene Verschlüsselung |
+
+**Empfehlung**
+
+
+- Hybrid (A): Stammdaten relational, nur das variable Metadatenobjekt als JSONB.
+:::
+:::
+
+## Übung: Dokument- und Key-Value-Modell (Teil 1)
+
+![](/vorlesung/bilder/vl11-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Docker: `redis` und `mongo` starten
+- Redis: Session mit TTL, Leaderboard mit Sorted Set, Cache-Aside-Skizze
+- MongoDB: Projekte mit Meilensteinen als Dokumente, CRUD, Aggregation „Stunden je Mitarbeiter“
+- PostgreSQL: Asset-Tabelle mit JSONB und GIN-Index; Vergleich mit MongoDB
+- Dokumentieren: welches Modell für welche Abfrage?
+
+**Übungsblatt 11**
+
+
+- Redis, MongoDB, JSONB. Graph und Vektorsuche folgen in Übungsblatt 12.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Docker: `redis` und `mongo` starten
+- Redis: Session mit TTL, Leaderboard mit Sorted Set, Cache-Aside-Skizze
+- MongoDB: Projekte mit Meilensteinen als Dokumente, CRUD, Aggregation „Stunden je Mitarbeiter“
+- PostgreSQL: Asset-Tabelle mit JSONB und GIN-Index; Vergleich mit MongoDB
+- Dokumentieren: welches Modell für welche Abfrage?
+
+**Übungsblatt 11**
+
+
+- Redis, MongoDB, JSONB. Graph und Vektorsuche folgen in Übungsblatt 12.
+:::
+:::
+
+## Quiz: Welches System wofür?
+
+![](/vorlesung/bilder/vl11-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Text der Folie</summary>
+
+- Ordnen Sie zu: (a) Warenkorb mit Verfallszeit, (b) Katalog von Assets mit sehr unterschiedlichen Feldern, (c) Abrechnung der Stunden mit strenger Konsistenz, (d) globale Rangliste für Millionen Spieler.
+
+- (a) Redis (String/Hash mit TTL)
+- (b) MongoDB oder PostgreSQL JSONB
+- (c) PostgreSQL (ACID, Constraints)
+- (d) Redis Sorted Set
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Ordnen Sie zu: (a) Warenkorb mit Verfallszeit, (b) Katalog von Assets mit sehr unterschiedlichen Feldern, (c) Abrechnung der Stunden mit strenger Konsistenz, (d) globale Rangliste für Millionen Spieler.
+
+- (a) Redis (String/Hash mit TTL)
+- (b) MongoDB oder PostgreSQL JSONB
+- (c) PostgreSQL (ACID, Constraints)
+- (d) Redis Sorted Set
+:::
+:::
+
+## Zusammenfassung
+
+- NoSQL-Systeme antworten auf Skalierung, Verfügbarkeit und Flexibilität: jedes mit eigenem Datenmodell
+- Verteilung erfordert Kompromisse: CAP, PACELC, Konsistenzmodelle, Quorum
+- Key-Value (Redis): schnell, einfach, ideal für Cache, Sessions, Rankings
+- Dokumentdatenbanken (MongoDB): Aggregate, flexible Schemata, Einbetten vs. Referenzieren
+- JSONB macht PostgreSQL zur Hybrid-Datenbank
+- Entscheidung nach Zugriffsmustern und Konsistenzbedarf, nicht nach Mode
+
+## Ausblick und Übung
+
+**Nächste Vorlesung: NoSQL II und KI**
+
+- Graphdatenbanken (Cypher), Wide-Column, Time-Series
+- Vektordatenbanken und RAG
+**Übung 11**
+
+- Redis, MongoDB, JSONB
+**Literatur**
+
+- Edlich u. a.: NoSQL
+- Kleppmann: Designing Data-Intensive Applications, Kap. 2, 5, 7, 9

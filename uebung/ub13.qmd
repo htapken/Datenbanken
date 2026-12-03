@@ -1,0 +1,78 @@
+---
+title: "Übungsblatt 13: Verteilte Datenbanken, Analytik und Betrieb: Sternschema, OLAP, Quorum, Backup"
+subtitle: "Ausgabe Woche 13 · Abgabe Woche 14 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung13_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 13 (Verteilte Datenbanken, Analytik, Trends) | Woche 13 → Woche 14 | 90 Minuten Übung + ca. 3 bis 4 Stunden Eigenarbeit je Gruppe | 95 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Ein Sternschema für Auswertungen entwerfen und aus OLTP-Daten befüllen
+- OLAP-Abfragen mit `ROLLUP` und `GROUPING SETS` formulieren
+- Quorum- und Sharding-Entscheidungen berechnen und begründen
+- Backup, Wiederherstellung und WAL praktisch erproben
+- Eine Datenarchitektur begründet entwerfen
+
+## Vorbereitung und Hilfsmittel
+
+- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`)
+- Client-Programme `pg_dump` und `pg_restore` (im PostgreSQL-Container enthalten: `docker exec …`)
+- Vorlesung 13
+
+## Ausgangslage
+
+PixelWerk wächst: Das Controlling will Auswertungen über Stunden je Abteilung, Projekt und Zeit, und die IT will Backup- und Ausfallkonzepte. Sie entwerfen ein kleines Data Warehouse und beschäftigen sich mit Verteilung und Betrieb.
+
+## Aufgabe 1: Sternschema aufbauen (25 Punkte)
+
+Das Controlling möchte Stunden je Woche auswerten. Die Tabelle `arbeitet_an` enthält nur den aktuellen Stand. Erzeugen Sie dazu für die Wochen 5. Januar bis 23. Februar 2026 (acht Montage) eine Faktentabelle `fakt_stunden(mnr, pnr, datum, stunden)` mit `stunden = GREATEST(0, stunden aus arbeitet_an + (Kalenderwoche modulo 3) − 1)` (synthetische Variation). Legen Sie außerdem die Dimensionstabellen `dim_mitarbeiter(mnr, name, abteilung)`, `dim_projekt(pnr, titel)` und `dim_datum(datum, woche, monat, quartal)` an, und verknüpfen Sie sie per Fremdschlüssel mit der Faktentabelle. Welche Vorteile und Nachteile hat dieses Schema gegenüber dem normalisierten OLTP-Schema?
+
+## Aufgabe 2: OLAP-Abfragen (20 Punkte)
+
+Formulieren Sie auf dem Sternschema:
+
+1. Stunden je Abteilung und Projekt mit Zwischensummen je Abteilung und Gesamtsumme (`ROLLUP`)
+2. Stunden je Abteilung, je Projekt und insgesamt in **einer** Abfrage (`GROUPING SETS`)
+3. Stunden je Woche und kumuliert über die Wochen (Window Function)
+4. Welche Operationen (Roll-up, Drill-down, Slice, Dice, Pivot) entsprechen Ihren Abfragen?
+
+## Aufgabe 3: Quorum und Sharding (15 Punkte)
+
+1. Ein Cluster hat N = 5 Replikate. Welche Kombinationen (W, R) garantieren, dass ein Lesezugriff den letzten Schreibzugriff sieht (`R + W > N`)? Nennen Sie je Variante Vor- und Nachteil: (W=1, R=5), (W=3, R=3), (W=5, R=1), (W=2, R=2).
+2. Wie viele Knoten dürfen bei N = 5 und Mehrheitsquorum (Raft) ausfallen, ohne dass Schreibzugriffe blockieren?
+3. Verteilen Sie die Mitarbeiter-ID `mnr` mit `mnr mod 3` auf drei Shards und zählen Sie die Mitarbeiter je Shard. Warum ist Range-Sharding nach Einstellungsdatum problematisch?
+
+## Aufgabe 4: Backup, Wiederherstellung und WAL (25 Punkte)
+
+1. Sichern Sie die Datenbank logisch mit `pg_dump` (Custom-Format), erzeugen Sie eine neue leere Datenbank und stellen Sie die Sicherung mit `pg_restore` wieder her. Prüfen Sie durch Zeilenzählung, dass beide Datenbanken übereinstimmen.
+2. Messen Sie mit `pg_current_wal_lsn()`, wie viel WAL das Einfügen von 100 000 Zeilen erzeugt. Vergleichen Sie mit der Größe der Tabelle. Was sagen `wal_level`, `synchronous_commit` und `fsync`?
+3. Erklären Sie den Unterschied zwischen logischem Backup, physischem Basis-Backup und Point-in-Time-Recovery (PITR). Welche Kennzahlen (RPO, RTO) sind relevant? Warum ist Replikation kein Backup?
+
+## Aufgabe 5: Architekturentwurf (10 Punkte)
+
+PixelWerk wächst auf 400 Mitarbeiter an drei Standorten und betreibt ein Online-Spiel mit 1 Million Spielern. Skizzieren Sie eine Datenarchitektur (Systeme, Datenflüsse, Replikation, Analyse) und begründen Sie jede Komponente mit Zugriffsmuster und Konsistenzbedarf. Nennen Sie drei Risiken.
+
+## Abgabe
+
+- Skript `uebung13.sql` (Aufgaben 1 und 2), das auf einer frischen Datenbank durchläuft
+- Protokoll (max. 4 Seiten) mit Antworten zu Aufgabe 3, 4 und 5
+- Eine Abgabe je Gruppe (siehe Kopf des Blattes)
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Sternschema aufbauen | 25 |  |
+| 2 | OLAP-Abfragen | 20 |  |
+| 3 | Quorum und Sharding | 15 |  |
+| 4 | Backup, Wiederherstellung und WAL | 25 |  |
+| 5 | Architekturentwurf | 10 |  |
+|  | Summe | 95 |  |
+

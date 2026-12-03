@@ -1,0 +1,97 @@
+---
+title: "Übungsblatt 4: SQL I: DDL, DML, Selektion und Joins"
+subtitle: "Ausgabe Woche 4 · Abgabe Woche 5 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung04_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 4 (SQL I) | Woche 4 → Woche 5 | 90 Minuten Übung + ca. 2 bis 3 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Tabellen mit DDL anlegen und mit INSERT/UPDATE/DELETE pflegen
+- Selektionen mit Vergleichen, LIKE, IN, BETWEEN und CASE formulieren
+- Mit NULL-Werten und dreiwertiger Logik korrekt umgehen
+- Daten über Inner, Left und Self Joins verknüpfen
+- Typische SQL-Fehler erkennen
+
+## Vorbereitung und Hilfsmittel
+
+- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`)
+- Dokumentation: PostgreSQL-Handbuch, Kapitel 2 und 5
+
+## Ausgangslage
+
+Alle Aufgaben beziehen sich auf die Datenbank PixelWerk (Tabellen `abteilung`, `mitarbeiter`, `projekt`, `arbeitet_an`, `meilenstein`, `abt_standort`). Führen Sie jede Abfrage aus und prüfen Sie das Ergebnis auf Plausibilität.
+
+## Aufgabe 1: DDL und DML (15 Punkte)
+
+Legen Sie die Tabelle `mit_kompetenz` an: `mnr` (Fremdschlüssel auf `mitarbeiter`), `kompetenz` (Text) und `niveau` (1 bis 5, CHECK). Primärschlüssel ist (`mnr`, `kompetenz`). Fügen Sie mindestens acht Zeilen für fünf Mitarbeiter ein. Erhöhen Sie danach das Niveau von Mitarbeiter 2 in „C#“ um 1, und löschen Sie alle Kompetenzen mit Niveau 1.
+
+## Aufgabe 2: Selektion und Ausdrücke (20 Punkte)
+
+Formulieren Sie:
+
+1. Mitarbeiter mit Gehalt zwischen 50 000 und 65 000 (einschließlich), sortiert nach Nachname
+2. Mitarbeiter, deren Vorname mit G oder H beginnt
+3. Mitarbeiter der Abteilungen 1 oder 3 mit Gehalt über 55 000
+4. Für die Abteilung 2: Vorname, Gehalt und das auf ganze Euro gerundete Monatsgehalt (Jahresgehalt / 12) als `monatlich`
+5. Alle Mitarbeiter mit einer Gehaltsstufe: „niedrig“ (unter 50 000), „mittel“ (bis 65 000), „hoch“ (darüber)
+
+## Aufgabe 3: NULL (15 Punkte)
+
+Beantworten Sie mit SQL:
+
+1. Welche Mitarbeiter haben keine Abteilung?
+2. Wie viele Mitarbeiter gibt es, und für wie viele ist die Abteilung bekannt? (ein Befehl, zwei Spalten)
+3. Mitarbeiter, die **nicht** in Abteilung 1 arbeiten, einschließlich der ohne Abteilung
+4. Welche Abteilungen haben keinen Leiter?
+5. Erklären Sie, warum `WHERE abt <> 1` Jonas Berg nicht liefert.
+
+## Aufgabe 4: Joins (30 Punkte)
+
+Formulieren Sie mit **expliziter** JOIN-Syntax:
+
+1. Vorname und Abteilungsname aller weiblichen Mitarbeiterinnen
+2. Alle Mitarbeiter mit Abteilungsname, auch die ohne Abteilung
+3. Projekttitel, Meilensteinbezeichnung und Fälligkeitsdatum, sortiert nach Fälligkeit
+4. Mitarbeitername, Projekttitel und Stunden für alle Buchungen der Abteilung 1 (drei Tabellen)
+5. Untergebener und Vorgesetzter (Namen) für alle Mitarbeiter mit Vorgesetztem (Selbstjoin)
+6. Abteilungsname und Name des Leiters (nur Abteilungen mit Leiter)
+
+## Aufgabe 5: Mengenoperationen (10 Punkte)
+
+(a) Personalnummern aller Mitarbeiter, die in Abteilung 1 sind **oder** an Projekt 1 arbeiten (ohne Duplikate). (b) Vornamen aller Mitarbeiter außer denen der Abteilung 1 (ohne Duplikate, per Mengenoperation).
+
+## Aufgabe 6: Fehlersuche (10 Punkte)
+
+Die folgenden Befehle enthalten Fehler oder sind gefährlich. Beschreiben Sie das Problem und korrigieren Sie den Befehl:
+
+1. `SELECT * FROM mitarbeiter WHERE abt = NULL;`
+2. `UPDATE mitarbeiter SET gehalt = 1.1 * gehalt;` (Absicht: Erhöhung nur in Abteilung 2)
+3. `SELECT vname FROM mitarbeiter ORDER BY gehalt LIMIT 3 WHERE abt = 1;`
+4. `INSERT INTO abteilung (abtnr, aname) VALUES (5, 'Support');`
+5. `SELECT vname, aname FROM mitarbeiter JOIN abteilung;`
+
+## Abgabe
+
+- SQL-Skript `uebung04.sql` mit Kommentar je Aufgabe (z. B. `-- 2c`); es muss auf einer frischen Datenbank fehlerfrei laufen
+- Aufgabe 6: Kurzbegründung zu jedem Fehler (als Kommentar im Skript)
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | DDL und DML | 15 |  |
+| 2 | Selektion und Ausdrücke | 20 |  |
+| 3 | NULL | 15 |  |
+| 4 | Joins | 30 |  |
+| 5 | Mengenoperationen | 10 |  |
+| 6 | Fehlersuche | 10 |  |
+|  | Summe | 100 |  |
+

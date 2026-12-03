@@ -1,0 +1,15 @@
+format:
+  revealjs:
+    theme: [default, ../assets/hs-theme.scss]
+    slide-number: c
+    width: 1280
+    height: 720
+    footer: "Prof. Dr. Heiko Tapken"
+    center: false
+    margin: 0
+    menu: false
+    code-line-numbers: false
+    chalkboard: false
+    transition: none
+# PPTX-Export (optional): Hochschul-Template nach assets/VorlageFolien.pptx legen, dann
+#   quarto render vorlesung/vl01.qmd --to pptx -M reference-doc:../assets/VorlageFolien.pptx

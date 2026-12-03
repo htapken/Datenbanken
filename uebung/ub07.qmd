@@ -1,0 +1,78 @@
+---
+title: "Übungsblatt 7: Integrität, Trigger, Rechte und Datenschutz"
+subtitle: "Ausgabe Woche 7 · Abgabe Woche 8 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung07_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 7 (Integrität, Rechte und Datenschutz) | Woche 7 → Woche 8 | 90 Minuten Übung + ca. 3 bis 4 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Integritätsregeln deklarativ (Constraints) und prozedural (Trigger, Prozeduren) umsetzen
+- Ein Rollen- und Rechtekonzept nach dem Minimalprinzip aufbauen und testen
+- Row-Level-Security einsetzen
+- Datenschutzanforderungen (Löschkonzept, Anonymisierung, Datenminimierung) technisch umsetzen
+
+## Vorbereitung und Hilfsmittel
+
+- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`), Superuser-Zugang (`postgres`)
+- Vorlesung 7, PostgreSQL-Dokumentation: „Triggers“, „Privileges“, „Row Security Policies“
+
+## Ausgangslage
+
+Das Studio wächst, und die Datenbank wird von mehreren Gruppen genutzt: Personalabteilung, Projektleitungen und Analysten. Die Datenbank soll Fehleingaben verhindern, Änderungen nachvollziehbar machen und personenbezogene Daten schützen.
+
+## Aufgabe 1: Constraints (20 Punkte)
+
+1. Ergänzen Sie per `ALTER TABLE` zwei CHECK-Constraints für `mitarbeiter` (Gehalt kleiner 1 000 000, Geburtsdatum nach 1.1.1940). Vergeben Sie Namen.
+2. Provozieren Sie für beide Constraints sowie für den Fremdschlüssel `abt` je einen Fehler und notieren Sie die Meldung.
+3. Der Fremdschlüssel `abteilung.leiter` ist zirkulär zu `mitarbeiter.abt`. Machen Sie ihn `DEFERRABLE INITIALLY DEFERRED` und legen Sie in **einer Transaktion** eine neue Abteilung „Support“ mit neuem Leiter an (Mitarbeiter 11 gehört selbst zu der neuen Abteilung 6).
+4. Nennen Sie eine Regel, die nicht als CHECK-Constraint ausdrückbar ist, und begründen Sie.
+
+## Aufgabe 2: Trigger (25 Punkte)
+
+1. Legen Sie die Tabelle `audit_log` an (Zeitpunkt, Benutzer, Tabelle, Operation, alter und neuer Datensatz als `JSONB`). Schreiben Sie einen Trigger auf `mitarbeiter`, der jede **Gehaltsänderung** protokolliert. Testen Sie ihn.
+2. Schreiben Sie einen `BEFORE`-Trigger auf `arbeitet_an`, der verhindert, dass ein Mitarbeiter insgesamt mehr als 40 Wochenstunden gebucht hat. Die Fehlermeldung soll Mitarbeiter und Summe nennen. Testen Sie mit Mitarbeiter 2 (bereits 35 Stunden).
+3. Welche Schwäche hat der Trigger aus 2 bei parallelen Sitzungen? (Hinweis: Vorlesung 8)
+
+## Aufgabe 3: Prozedur (15 Punkte)
+
+Schreiben Sie die Prozedur `stunden_buchen(p_mnr, p_pnr, p_std)`: Sie lehnt Stunden ≤ 0 mit Fehler ab und erhöht ansonsten die Buchung des Mitarbeiters im Projekt oder legt sie an. Rufen Sie sie für Mitarbeiter 4 in Projekt 3 mit 5 Stunden auf, und zeigen Sie das Ergebnis.
+
+## Aufgabe 4: Rollen und Rechte (25 Punkte)
+
+1. Legen Sie die Rollen `personal`, `projektleitung` und `analyst` an (ohne Login).
+2. `personal` darf `mitarbeiter` und `abteilung` lesen und ändern. `projektleitung` darf `projekt`, `arbeitet_an` und `meilenstein` lesen sowie in `mitarbeiter` nur `mnr`, `vname`, `nname`, `abt` lesen. `analyst` darf nur die View `abt_statistik` lesen (legen Sie sie an).
+3. Testen Sie mit `SET ROLE` je zwei erlaubte und zwei verbotene Operationen und dokumentieren Sie die Fehlermeldungen.
+4. Row-Level-Security: Eine Projektleitung soll nur Mitarbeiter der Abteilung sehen, die in der Sitzungsvariable `app.abt` steht.
+5. Erklären Sie das Minimalprinzip an einem Beispiel aus Ihrem Rechtekonzept.
+
+## Aufgabe 5: Datenschutz: Löschkonzept und Anonymisierung (15 Punkte)
+
+1. Ergänzen Sie `mitarbeiter` um `austritt` und `loeschen_ab`. Mitarbeiter 6 ist zum 31.12.2020 ausgeschieden; die Daten sollen sechs Jahre aufbewahrt werden. Setzen Sie die Werte und schreiben Sie eine Abfrage, die zum Stichtag 1.1.2027 alle Mitarbeiter mit abgelaufener Frist liefert.
+2. Schreiben Sie die Prozedur `mitarbeiter_anonymisieren(p_mnr)`: Sie überschreibt Namen, Geburtsdatum, Wohnort und Gehalt, behält aber die Stundenbuchungen. Wenden Sie sie auf Mitarbeiter 6 an.
+3. Erklären Sie den Unterschied zwischen Anonymisierung und Pseudonymisierung. Was von beidem ist Ihre Prozedur? Nennen Sie zwei weitere Maßnahmen für „Privacy by Design“.
+
+## Abgabe
+
+- SQL-Skript `uebung07.sql`, das auf einer frischen Datenbank durchläuft (ohne Rollen-Altlasten: zu Beginn `DROP ROLE IF EXISTS …`)
+- Kurzprotokoll (max. 3 Seiten) mit den Testergebnissen aus Aufgabe 1 und 4 sowie den Texten aus Aufgabe 5
+- Hinweis: Rollenänderungen betreffen den ganzen Datenbankserver; im Container-Setup ist das unkritisch
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Constraints | 20 |  |
+| 2 | Trigger | 25 |  |
+| 3 | Prozedur | 15 |  |
+| 4 | Rollen und Rechte | 25 |  |
+| 5 | Datenschutz: Löschkonzept und Anonymisierung | 15 |  |
+|  | Summe | 100 |  |
+

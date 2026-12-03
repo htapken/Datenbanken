@@ -1,0 +1,81 @@
+---
+title: "Übungsblatt 9: Indexe und EXPLAIN: Performance messen und verbessern"
+subtitle: "Ausgabe Woche 9 · Abgabe Woche 10 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung09_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 9 (Indexe und Anfrageoptimierung) | Woche 9 → Woche 10 | 90 Minuten Übung + ca. 2 bis 3 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Ausführungspläne mit `EXPLAIN (ANALYZE, BUFFERS)` lesen und deuten
+- B-Baum-Indexe gezielt anlegen und ihre Wirkung messen
+- Zusammengesetzte, Covering- und partielle Indexe einsetzen
+- Nicht SARGable Bedingungen erkennen und umschreiben
+- Die Kosten von Indexen beim Schreiben abschätzen
+
+## Vorbereitung und Hilfsmittel
+
+- PostgreSQL 16 mit mindestens 1 GB freiem Speicher
+- `uebung09_daten.sql` (erzeugt `spiel_event` mit 1 Million Zeilen)
+- Vorlesung 9
+
+## Ausgangslage
+
+Die Telemetrie-Tabelle `spiel_event` von Dungeon Dash protokolliert Spielereignisse (`login`, `level_up`, `boss_kill`, `kauf`, `logout`) von 100 000 Spielern über 300 Tage. Das Team klagt über langsame Abfragen. Sie untersuchen die Ursachen und bringen die Antwortzeiten auf Millisekunden.
+
+Wichtig: Absolute Zeiten hängen von Hardware und Caching ab. Vergleichen Sie **Pläne und Verhältnisse**, nicht Millisekunden einzelner Läufe (jede Messung dreimal wiederholen, den schnellsten Lauf notieren).
+
+## Aufgabe 1: Daten erzeugen und erkunden (10 Punkte)
+
+Führen Sie `uebung09_daten.sql` aus. Bestimmen Sie Anzahl der Zeilen, die Größe der Tabelle und die Zahl verschiedener Spieler. Wie viele Ereignisse hat Spieler 4711?
+
+## Aufgabe 2: Baseline: Pläne ohne Index (15 Punkte)
+
+Messen Sie mit `EXPLAIN (ANALYZE, BUFFERS)` (a) die Abfrage nach allen Ereignissen von Spieler 4711, (b) die Anzahl der Ereignisse seit dem 20.10.2026. Welcher Scan wird verwendet? Wie viele Zeilen werden verworfen (`Rows Removed by Filter`)? Wie viele Seiten werden gelesen?
+
+## Aufgabe 3: B-Baum-Index auf spieler\_id (20 Punkte)
+
+Legen Sie einen Index auf `spieler_id` an und messen Sie die Abfrage (a) erneut. Vergleichen Sie Plan und Laufzeit. Wie groß ist der Index im Verhältnis zur Tabelle? Warum benutzt der Optimierer den Index für Abfrage (b) auch jetzt nicht?
+
+## Aufgabe 4: Zusammengesetzte Indexe (15 Punkte)
+
+(a) Messen Sie `WHERE spieler_id = 4711 AND zeit >= '2026-06-01'` mit dem vorhandenen Index. (b) Legen Sie `(spieler_id, zeit)` an und messen Sie erneut. Ist der Einzelindex auf `spieler_id` noch nötig? (c) Legen Sie einen Index auf `zeit` an und messen Sie Abfrage 2(b) erneut. (d) Nutzt der Index `(spieler_id, zeit)` die Abfrage `WHERE zeit >= …` allein? Begründen Sie.
+
+## Aufgabe 5: SARGable Bedingungen (15 Punkte)
+
+Die Abfrage `SELECT COUNT(*) FROM spiel_event WHERE EXTRACT(MONTH FROM zeit) = 10` ist langsam, obwohl ein Index auf `zeit` existiert. (a) Zeigen Sie den Plan und erklären Sie das Verhalten. (b) Schreiben Sie die Abfrage so um, dass der Index genutzt werden kann (Oktober 2026). (c) Alternativ: Welcher Index würde die ursprüngliche Formulierung unterstützen?
+
+## Aufgabe 6: Covering und partielle Indexe (10 Punkte)
+
+(a) Die Abfrage `SELECT spieler_id, punkte FROM spiel_event WHERE spieler_id = 4711` soll **ohne** Zugriff auf die Tabelle auskommen (Index-Only Scan). (b) Die Abfrage nach `typ = 'boss_kill'` und hohen Punkten (\> 990) kommt oft vor: Legen Sie einen kleinen partiellen Index an und vergleichen Sie die Größe mit einem vollständigen Index auf `(punkte)`.
+
+## Aufgabe 7: Indexe kosten Schreibleistung (15 Punkte)
+
+(a) Messen Sie, wie lange das Einfügen von 300 000 Zeilen dauert, einmal ohne zusätzliche Indexe (nur Primärschlüssel), einmal mit drei zusätzlichen Indexen. (b) Fassen Sie zusammen: Wann lohnt sich ein Index, wann nicht? (c) Wie finden Sie ungenutzte Indexe?
+
+## Abgabe
+
+- Protokoll (PDF, max. 4 Seiten): Tabelle „Abfrage × Plan × Laufzeit (vorher/nachher)“ mit den relevanten Plan-Ausschnitten
+- Skript `uebung09.sql` mit allen `CREATE INDEX`-Befehlen
+- Antworten auf die Fragen in Aufgabe 7
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Daten erzeugen und erkunden | 10 |  |
+| 2 | Baseline: Pläne ohne Index | 15 |  |
+| 3 | B-Baum-Index auf spieler\_id | 20 |  |
+| 4 | Zusammengesetzte Indexe | 15 |  |
+| 5 | SARGable Bedingungen | 15 |  |
+| 6 | Covering und partielle Indexe | 10 |  |
+| 7 | Indexe kosten Schreibleistung | 15 |  |
+|  | Summe | 100 |  |
+

@@ -1,0 +1,85 @@
+---
+title: "Übungsblatt 2: ER- und EER-Modellierung: Equipment-Verleih"
+subtitle: "Ausgabe Woche 2 · Abgabe Woche 3 · Gruppe (2 Personen) · 100 Punkte"
+---
+
+[⬇ DOCX](downloads/Uebung02_Aufgabenblatt.docx) · [Übersicht der Übungen](index.qmd)
+
+| Modul | Bezug | Ausgabe → Abgabe | Bearbeitung (Richtwert) | Punkte |
+|---|---|---|---|---|
+| Datenbanken (11B0077) | VL 2 (Konzeptionelle Modellierung) | Woche 2 → Woche 3 | 90 Minuten Übung + ca. 2 bis 3 Stunden Eigenarbeit je Gruppe | 100 |
+
+**Gruppenarbeit:** Die Bearbeitung erfolgt in Gruppen von **zwei Studierenden**; es gibt **eine gemeinsame Abgabe** je Gruppe. Der Übungstermin (90 Minuten pro Woche, getrennt von der Vorlesung) dient zur Bearbeitung und Betreuung; die Abgabe ist in der folgenden Woche fällig.
+
+## Lernziele
+
+- Aus einem Anforderungstext Entitäts-, Beziehungstypen und Attribute ableiten
+- Ein ER-Diagramm in der Notation nach Elmasri/Navathe zeichnen
+- Kardinalitäten und Partizipation bestimmen und begründen
+- Spezialisierung im EER-Modell einsetzen
+- Fehler in Modellierungsentwürfen erkennen
+
+## Vorbereitung und Hilfsmittel
+
+- Papier und Stift oder ein Zeichenwerkzeug (draw.io, Visio, PowerPoint)
+- Notationsübersicht aus Vorlesung 2 (Rechteck, Raute, Ellipse, Doppellinie, 1/N/M)
+
+## Ausgangslage
+
+PixelWerk Studio will den Verleih von Equipment (Kameras, Mikrofone, Drohnen, Grafiktabletts) an Mitarbeiter verwalten. Die Anforderungen lauten:
+
+- Jedes **Equipment** hat eine eindeutige Inventarnummer, eine Bezeichnung, ein Anschaffungsdatum, einen Anschaffungspreis und einen Zustand (neu, gut, defekt). Der Zeitwert lässt sich aus Preis und Alter berechnen.
+- Jedes Equipment wird von genau einer **Abteilung** verwaltet; eine Abteilung verwaltet viele Geräte, aber nicht jede Abteilung hat welche.
+- **Mitarbeiter** (mit Personalnummer) leihen Equipment aus. Zu jeder **Ausleihe** gibt es eine eindeutige Ausleihnummer, das Ausleihdatum, das Rückgabedatum (zunächst leer) und das **Projekt**, für das ausgeliehen wird. Dasselbe Gerät wird im Lauf der Zeit vielfach ausgeliehen.
+- Jedes Equipment wird regelmäßig **gewartet**. Eine Wartung hat eine laufende Nummer **innerhalb des Geräts**, ein Datum, eine Beschreibung und Kosten. Wartungen gibt es nur zu existierenden Geräten.
+- Mitarbeiter können mehrere **Zertifikate** besitzen (z. B. Drohnenführerschein).
+- Kameras haben Sensorgröße und maximale Auflösung, Mikrofone eine Richtcharakteristik, Drohnen eine maximale Flugzeit und erfordern ein bestimmtes Zertifikat. Es gibt auch sonstiges Equipment ohne Spezialattribute.
+
+## Aufgabe 1: Textanalyse (15 Punkte)
+
+Markieren Sie im Anforderungstext Nomen und Verben. Tragen Sie in eine Tabelle ein: Entitätstypen, Beziehungstypen (mit Verb), Attribute je Entitätstyp (Schlüsselattribute kennzeichnen) und besondere Attributarten (mehrwertig, abgeleitet).
+
+## Aufgabe 2: ER-Diagramm (Elmasri-Notation) (30 Punkte)
+
+Zeichnen Sie das ER-Diagramm ohne Spezialisierung. Verwenden Sie die Notation nach Elmasri/Navathe mit allen Attributen, Schlüsseln, Kardinalitäten (1, N) und totaler/partieller Teilnahme (Doppellinie).
+
+## Aufgabe 3: Kardinalität und Partizipation (15 Punkte)
+
+Vervollständigen Sie die Tabelle für alle Beziehungstypen Ihres Diagramms: Kardinalitätsverhältnis, Partizipation beider Seiten (total/partiell) und die (min,max)-Angabe für die jeweils erste Seite.
+
+## Aufgabe 4: Erweiterung: EER (25 Punkte)
+
+Erweitern Sie das Modell um die Spezialisierung von EQUIPMENT in Kamera, Mikrofon und Drohne. Zertifikate werden jetzt als eigener Entitätstyp ZERTIFIKAT modelliert: Mitarbeiter besitzen Zertifikate (mit Erwerbsdatum), Drohnen erfordern genau ein Zertifikat.
+
+- Zeichnen Sie den EER-Ausschnitt (Spezialisierung, spezifische Attribute und Beziehungen).
+- Geben Sie an, ob die Spezialisierung disjunkt oder überlappend, total oder partiell ist, und begründen Sie.
+- Welche Attribute und Beziehungen erbt DROHNE?
+
+## Aufgabe 5: Fehlersuche (15 Punkte)
+
+Ein Kollege hat folgenden Entwurf vorgeschlagen. Finden Sie mindestens fünf Fehler oder Schwächen und schlagen Sie Korrekturen vor:
+
+- EQUIPMENT hat ein Attribut `abtnr` (Fremdschlüssel zur Abteilung).
+- MITARBEITER hat ein Attribut `alter` als gewöhnliches Attribut.
+- Die Wartung (WARTUNG) hat den Schlüssel `wnr` als normales unterstrichenes Attribut; `wnr` beginnt bei jedem Gerät wieder bei 1.
+- AUSLEIHE ist als N:M-Beziehung `MITARBEITER–EQUIPMENT` modelliert; Ausleihdatum wird als Beziehungsattribut gespeichert und bildet mit den beiden Schlüsseln den Schlüssel.
+- Der Entitätstyp heißt „Mitarbeiter\_Equipment\_Ausleihen\_Liste“.
+- Es gibt zusätzlich eine direkte Beziehung ABTEILUNG–AUSLEIHE.
+
+## Abgabe
+
+- PDF mit allen Diagrammen (Foto der Handzeichnung ist ausreichend, wenn lesbar) und der Tabelle aus Aufgabe 1 und 3
+- Beschriften Sie jeden Entitätstyp, jede Beziehung, jedes Attribut und alle Kardinalitäten
+- **Gruppenabgabe:** Namen und Matrikelnummern **beider** Gruppenmitglieder auf dem Deckblatt bzw. im Kopf der Dateien; eine Abgabe je Gruppe, fristgerecht in der Woche nach der Ausgabe
+
+### Bewertungsübersicht
+
+| Aufgabe | Thema | Maximal | Erreicht |
+|---|---|---|---|
+| 1 | Textanalyse | 15 |  |
+| 2 | ER-Diagramm (Elmasri-Notation) | 30 |  |
+| 3 | Kardinalität und Partizipation | 15 |  |
+| 4 | Erweiterung: EER | 25 |  |
+| 5 | Fehlersuche | 15 |  |
+|  | Summe | 100 |  |
+
