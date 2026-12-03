@@ -1,0 +1,1672 @@
+## Agenda
+
+- Architecture: application, driver, DBMS
+- JDBC: connection, statement, PreparedStatement, ResultSet, transactions
+- Python (psycopg, sqlite3) and JavaScript compared
+- SQL injection: attack and defense
+- Object-relational mapping (JPA, SQLAlchemy), N+1 problem, migrations
+- Connection pooling and layered architecture
+
+## Learning objectives
+
+![](/en/vorlesung/bilder/vl10-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Know**
+
+
+- Access layers and APIs
+- Principle of ORM and connection pooling
+
+**Understand**
+
+
+- How SQL injection works
+- When to use an ORM, when direct SQL
+
+**Apply**
+
+
+- Access PostgreSQL securely with JDBC and Python
+- Set transaction boundaries in applications
+
+**Key question**
+
+
+- The PixelWerk time-tracking portal fetches hours via a web form. How does the value get from the form into the database safely?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Know**
+
+
+- Access layers and APIs
+- Principle of ORM and connection pooling
+
+**Understand**
+
+
+- How SQL injection works
+- When to use an ORM, when direct SQL
+
+**Apply**
+
+
+- Access PostgreSQL securely with JDBC and Python
+- Set transaction boundaries in applications
+
+**Key question**
+
+
+- The PixelWerk time-tracking portal fetches hours via a web form. How does the value get from the form into the database safely?
+:::
+:::
+
+# Architecture of database access
+
+## Application, driver, DBMS
+
+![](/en/vorlesung/bilder/vl10-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Anwendung (Java, Python, JS)
+
+**API (JDBC, DB-API)**
+
+
+- Treiber
+
+- Netzwerk (TCP, TLS)
+
+**DBMS
+(PostgreSQL)**
+
+
+**Interplay**
+
+- The application calls a **uniform API**
+- The **driver** translates into the DBMS protocol
+- Results come back as a stream of rows
+- By swapping the driver, you can switch the DBMS (with portable SQL)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Anwendung (Java, Python, JS)
+
+**API (JDBC, DB-API)**
+
+
+- Treiber
+
+- Netzwerk (TCP, TLS)
+
+**DBMS
+(PostgreSQL)**
+
+
+**Interplay**
+
+- The application calls a **uniform API**
+- The **driver** translates into the DBMS protocol
+- Results come back as a stream of rows
+- By swapping the driver, you can switch the DBMS (with portable SQL)
+:::
+:::
+
+## Access options at a glance
+
+| Level | Examples | Character |
+|---|---|---|
+| Command line / GUI | psql, DBeaver, pgAdmin | interactive, administration |
+| Call-level interface | JDBC, ODBC, Python DB-API, Node pg | SQL as text, full control |
+| Query builder | jOOQ, SQLAlchemy Core, Knex | build SQL in a type-safe way |
+| ORM | Hibernate/JPA, SQLAlchemy ORM, Prisma, Entity Framework | Objects instead of tables |
+| Data API | REST/GraphQL over a database (PostgREST, Hasura) | Database directly as a web API |
+
+## Impedance mismatch: object vs. relation
+
+![](/en/vorlesung/bilder/vl10-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Object-oriented | Relational | Problem |
+|---|---|---|
+| Object graph, references | Tables, foreign keys | Navigation vs. joins |
+| Inheritance, polymorphism | no inheritance | Mapping to tables (rule 8) |
+| Arbitrarily nested properties | flat, atomic values | Decomposition needed |
+| Identity = reference | Identity = primary key | Equality, caching |
+| Pointer-oriented access | Set-oriented queries | N+1 problem |
+
+**Consequence**
+
+
+- ORM tools bridge the gap but do not hide it completely. Whoever does not understand SQL produces slow queries with ORMs.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Object-oriented | Relational | Problem |
+|---|---|---|
+| Object graph, references | Tables, foreign keys | Navigation vs. joins |
+| Inheritance, polymorphism | no inheritance | Mapping to tables (rule 8) |
+| Arbitrarily nested properties | flat, atomic values | Decomposition needed |
+| Identity = reference | Identity = primary key | Equality, caching |
+| Pointer-oriented access | Set-oriented queries | N+1 problem |
+
+**Consequence**
+
+
+- ORM tools bridge the gap but do not hide it completely. Whoever does not understand SQL produces slow queries with ORMs.
+:::
+:::
+
+# JDBC
+
+## JDBC at a glance
+
+| Component | Meaning |
+|---|---|
+| java.sql, javax.sql | Standard API: Connection, Statement, ResultSet, … |
+| Treiber | JAR file from the DBMS vendor (type 4: pure Java, speaks the network protocol) |
+| DriverManager / DataSource | Establish a connection (DataSource preferred, with pooling) |
+| Connection | Session with the database, transaction boundary |
+| Statement / PreparedStatement | Execute SQL |
+| ResultSet | Result rows, cursor-based |
+
+## JDBC URLs
+
+![](/en/vorlesung/bilder/vl10-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| DBMS | URL scheme | Default port |
+|---|---|---|
+| PostgreSQL | jdbc:postgresql://host:5432/pixelwerk | 5432 |
+| MariaDB / MySQL | jdbc:mariadb://host:3306/pixelwerk | 3306 |
+| SQLite | jdbc:sqlite:pixelwerk.db | File |
+| Oracle | jdbc:oracle:thin:@host:1521/dienst | 1521 |
+
+**Note**
+
+
+- Drivers and URL syntax are vendor-specific. Everything else (apart from the SQL dialect) stays the same in `java.sql`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| DBMS | URL scheme | Default port |
+|---|---|---|
+| PostgreSQL | jdbc:postgresql://host:5432/pixelwerk | 5432 |
+| MariaDB / MySQL | jdbc:mariadb://host:3306/pixelwerk | 3306 |
+| SQLite | jdbc:sqlite:pixelwerk.db | File |
+| Oracle | jdbc:oracle:thin:@host:1521/dienst | 1521 |
+
+**Note**
+
+
+- Drivers and URL syntax are vendor-specific. Everything else (apart from the SQL dialect) stays the same in `java.sql`.
+:::
+:::
+
+## Establishing a connection
+
+![](/en/vorlesung/bilder/vl10-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+String url = "jdbc:postgresql://localhost:5432/pixelwerk";
+
+Properties cfg = new Properties();
+cfg.setProperty("user",     System.getenv("DB_USER"));
+cfg.setProperty("password", System.getenv("DB_PASSWORD"));
+// cfg.setProperty("sslmode", "verify-full");   // TLS
+
+try (Connection conn =
+         DriverManager.getConnection(url, cfg)) {
+    System.out.println("verbunden: "
+        + conn.getMetaData().getDatabaseProductName());
+}   // conn.close() automatisch
+```
+
+**Important**
+
+- `try-with-resources` closes connection, statement, ResultSet automatically
+- **Credentials not in the source code**: environment variables or secret manager
+- Enable TLS when the connection leaves the network
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+String url = "jdbc:postgresql://localhost:5432/pixelwerk";
+
+Properties cfg = new Properties();
+cfg.setProperty("user",     System.getenv("DB_USER"));
+cfg.setProperty("password", System.getenv("DB_PASSWORD"));
+// cfg.setProperty("sslmode", "verify-full");   // TLS
+
+try (Connection conn =
+         DriverManager.getConnection(url, cfg)) {
+    System.out.println("verbunden: "
+        + conn.getMetaData().getDatabaseProductName());
+}   // conn.close() automatisch
+```
+
+**Important**
+
+- `try-with-resources` closes connection, statement, ResultSet automatically
+- **Credentials not in the source code**: environment variables or secret manager
+- Enable TLS when the connection leaves the network
+:::
+:::
+
+## Statement methods
+
+![](/en/vorlesung/bilder/vl10-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Method | Usage | Return value |
+|---|---|---|
+| executeQuery(sql) | SELECT | ResultSet |
+| executeUpdate(sql) | INSERT, UPDATE, DELETE, DDL | Number of affected rows (int) |
+| execute(sql) | unknown or multiple results | boolean (true = ResultSet present) |
+| executeBatch() | bundle many commands | int\[\] with a count per command |
+
+**Remember**
+
+
+- `Statement` executes text. As soon as **user input** is involved: `PreparedStatement`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Method | Usage | Return value |
+|---|---|---|
+| executeQuery(sql) | SELECT | ResultSet |
+| executeUpdate(sql) | INSERT, UPDATE, DELETE, DDL | Number of affected rows (int) |
+| execute(sql) | unknown or multiple results | boolean (true = ResultSet present) |
+| executeBatch() | bundle many commands | int\[\] with a count per command |
+
+**Remember**
+
+
+- `Statement` executes text. As soon as **user input** is involved: `PreparedStatement`.
+:::
+:::
+
+## SELECT with PreparedStatement and ResultSet
+
+![](/en/vorlesung/bilder/vl10-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+String sql = "SELECT vname, nname, gehalt "
+           + "FROM mitarbeiter WHERE abt = ? ORDER BY nname";
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setInt(1, 1);                       // Parameter 1: abt
+    try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {                // Cursor weiter
+            String vn = rs.getString("vname");
+            String nn = rs.getString("nname");
+            BigDecimal g = rs.getBigDecimal("gehalt");
+            System.out.printf("%s %s: %s%n", vn, nn, g);
+        }
+    }
+}
+```
+
+**ResultSet**
+
+- The cursor is positioned before the first row
+- `next()` returns `false` at the end
+- Access by column name or index (1-based)
+- `wasNull()` checks for SQL NULL on numbers
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+String sql = "SELECT vname, nname, gehalt "
+           + "FROM mitarbeiter WHERE abt = ? ORDER BY nname";
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setInt(1, 1);                       // Parameter 1: abt
+    try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {                // Cursor weiter
+            String vn = rs.getString("vname");
+            String nn = rs.getString("nname");
+            BigDecimal g = rs.getBigDecimal("gehalt");
+            System.out.printf("%s %s: %s%n", vn, nn, g);
+        }
+    }
+}
+```
+
+**ResultSet**
+
+- The cursor is positioned before the first row
+- `next()` returns `false` at the end
+- Access by column name or index (1-based)
+- `wasNull()` checks for SQL NULL on numbers
+:::
+:::
+
+## Type mapping SQL ↔ Java
+
+![](/en/vorlesung/bilder/vl10-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| SQL | Java | ResultSet method |
+|---|---|---|
+| INTEGER | int | getInt |
+| BIGINT | long | getLong |
+| NUMERIC(9,2) | BigDecimal | getBigDecimal |
+| VARCHAR, TEXT | String | getString |
+| DATE | LocalDate | getObject(…, LocalDate.class) |
+| TIMESTAMP | LocalDateTime / Instant | getObject(…, LocalDateTime.class) |
+| BOOLEAN | boolean | getBoolean |
+
+**Warning**
+
+
+- Never read money as `double` (rounding errors): use `BigDecimal`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| SQL | Java | ResultSet method |
+|---|---|---|
+| INTEGER | int | getInt |
+| BIGINT | long | getLong |
+| NUMERIC(9,2) | BigDecimal | getBigDecimal |
+| VARCHAR, TEXT | String | getString |
+| DATE | LocalDate | getObject(…, LocalDate.class) |
+| TIMESTAMP | LocalDateTime / Instant | getObject(…, LocalDateTime.class) |
+| BOOLEAN | boolean | getBoolean |
+
+**Warning**
+
+
+- Never read money as `double` (rounding errors): use `BigDecimal`.
+:::
+:::
+
+## PreparedStatement: advantages
+
+![](/en/vorlesung/bilder/vl10-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+PreparedStatement ps = conn.prepareStatement(
+    "UPDATE mitarbeiter SET gehalt = ? WHERE mnr = ?");
+
+ps.setBigDecimal(1, new BigDecimal("65000.00"));
+ps.setInt(2, 2);
+int n = ps.executeUpdate();     // 1 Zeile geändert
+```
+
+**Advantages**
+
+- **Security**: parameters are never interpreted as SQL (SQL injection)
+- **Type safety**: correct types, formatting by the driver
+- **Performance**: plan can be reused
+- **Readability**: SQL and data separated
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+PreparedStatement ps = conn.prepareStatement(
+    "UPDATE mitarbeiter SET gehalt = ? WHERE mnr = ?");
+
+ps.setBigDecimal(1, new BigDecimal("65000.00"));
+ps.setInt(2, 2);
+int n = ps.executeUpdate();     // 1 Zeile geändert
+```
+
+**Advantages**
+
+- **Security**: parameters are never interpreted as SQL (SQL injection)
+- **Type safety**: correct types, formatting by the driver
+- **Performance**: plan can be reused
+- **Readability**: SQL and data separated
+:::
+:::
+
+## Batch and generated keys
+
+![](/en/vorlesung/bilder/vl10-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+try (PreparedStatement ps = conn.prepareStatement(
+        "INSERT INTO arbeitet_an (mnr, pnr, stunden) "
+      + "VALUES (?, ?, ?)")) {
+    int[][] daten = { {2, 3, 10}, {5, 4, 8}, {6, 3, 12} };
+    for (int[] z : daten) {
+        ps.setInt(1, z[0]);
+        ps.setInt(2, z[1]);
+        ps.setInt(3, z[2]);
+        ps.addBatch();                      // vormerken
+    }
+    int[] zaehler = ps.executeBatch();      // ein Roundtrip
+}
+
+// Schlüssel zurücklesen
+PreparedStatement p2 = conn.prepareStatement(
+    "INSERT INTO projekt (ptitel, kontr_abt) VALUES (?, ?)",
+    Statement.RETURN_GENERATED_KEYS);
+```
+
+**Batch**
+
+- many commands in **one** network call
+- 10 to 100 times faster for bulk import
+**Keys**
+
+- `getGeneratedKeys()` returns new IDs
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+try (PreparedStatement ps = conn.prepareStatement(
+        "INSERT INTO arbeitet_an (mnr, pnr, stunden) "
+      + "VALUES (?, ?, ?)")) {
+    int[][] daten = { {2, 3, 10}, {5, 4, 8}, {6, 3, 12} };
+    for (int[] z : daten) {
+        ps.setInt(1, z[0]);
+        ps.setInt(2, z[1]);
+        ps.setInt(3, z[2]);
+        ps.addBatch();                      // vormerken
+    }
+    int[] zaehler = ps.executeBatch();      // ein Roundtrip
+}
+
+// Schlüssel zurücklesen
+PreparedStatement p2 = conn.prepareStatement(
+    "INSERT INTO projekt (ptitel, kontr_abt) VALUES (?, ?)",
+    Statement.RETURN_GENERATED_KEYS);
+```
+
+**Batch**
+
+- many commands in **one** network call
+- 10 to 100 times faster for bulk import
+**Keys**
+
+- `getGeneratedKeys()` returns new IDs
+:::
+:::
+
+## Transactions in JDBC
+
+![](/en/vorlesung/bilder/vl10-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+conn.setAutoCommit(false);               // Transaktion beginnt
+try {
+    try (PreparedStatement ab = conn.prepareStatement(
+         "UPDATE arbeitet_an SET stunden = stunden - ? "
+       + "WHERE mnr = ? AND pnr = ?");
+         PreparedStatement zu = conn.prepareStatement(
+         "UPDATE arbeitet_an SET stunden = stunden + ? "
+       + "WHERE mnr = ? AND pnr = ?")) {
+        ab.setInt(1, 5); ab.setInt(2, 2); ab.setInt(3, 1);
+        zu.setInt(1, 5); zu.setInt(2, 2); zu.setInt(3, 2);
+        ab.executeUpdate();
+        zu.executeUpdate();
+    }
+    conn.commit();                           // beides oder nichts
+} catch (SQLException e) {
+    conn.rollback();                         // alles zurück
+    throw e;
+}
+```
+
+**Rules**
+
+- Default is **autocommit**
+- Isolation level: `setTransactionIsolation(…)`
+- On error `rollback()`
+- Keep transactions **short**
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+conn.setAutoCommit(false);               // Transaktion beginnt
+try {
+    try (PreparedStatement ab = conn.prepareStatement(
+         "UPDATE arbeitet_an SET stunden = stunden - ? "
+       + "WHERE mnr = ? AND pnr = ?");
+         PreparedStatement zu = conn.prepareStatement(
+         "UPDATE arbeitet_an SET stunden = stunden + ? "
+       + "WHERE mnr = ? AND pnr = ?")) {
+        ab.setInt(1, 5); ab.setInt(2, 2); ab.setInt(3, 1);
+        zu.setInt(1, 5); zu.setInt(2, 2); zu.setInt(3, 2);
+        ab.executeUpdate();
+        zu.executeUpdate();
+    }
+    conn.commit();                           // beides oder nichts
+} catch (SQLException e) {
+    conn.rollback();                         // alles zurück
+    throw e;
+}
+```
+
+**Rules**
+
+- Default is **autocommit**
+- Isolation level: `setTransactionIsolation(…)`
+- On error `rollback()`
+- Keep transactions **short**
+:::
+:::
+
+## Handling SQLException correctly
+
+![](/en/vorlesung/bilder/vl10-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Information | Method | Example |
+|---|---|---|
+| SQLState (5 characters, standard) | getSQLState() | 23505 = unique violation, 23503 = foreign key |
+| Vendor code | getErrorCode() | DBMS-specific |
+| Retryable errors | SQLState 40001, 40P01 | Serialization failure, deadlock: retry |
+| Chaining | getNextException(), getCause() | multiple causes |
+
+**In practice**
+
+
+- Translate business errors (constraint violations) into understandable feedback, put technical details only in the log, not to the user.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Information | Method | Example |
+|---|---|---|
+| SQLState (5 characters, standard) | getSQLState() | 23505 = unique violation, 23503 = foreign key |
+| Vendor code | getErrorCode() | DBMS-specific |
+| Retryable errors | SQLState 40001, 40P01 | Serialization failure, deadlock: retry |
+| Chaining | getNextException(), getCause() | multiple causes |
+
+**In practice**
+
+
+- Translate business errors (constraint violations) into understandable feedback, put technical details only in the log, not to the user.
+:::
+:::
+
+## The complete pattern
+
+![](/en/vorlesung/bilder/vl10-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+try (Connection conn = DriverManager.getConnection(url, cfg)) {
+    conn.setAutoCommit(false);
+    try (Statement stmt = conn.createStatement()) {
+        stmt.execute("CREATE TABLE IF NOT EXISTS kontakt ("
+            + " id SERIAL PRIMARY KEY, vname VARCHAR(25),"
+            + " nname VARCHAR(25), email VARCHAR(100))");
+        try (PreparedStatement p = conn.prepareStatement(
+                "INSERT INTO kontakt (vname, nname, email) VALUES (?,?,?)")) {
+            p.setString(1, "John"); p.setString(2, "Smith");
+            p.setString(3, "john@example.com"); p.addBatch();
+            p.setString(1, "Jon");  p.setString(2, "Smith");
+            p.setString(3, "jon@example.com");  p.addBatch();
+            p.executeBatch();
+        }
+        conn.commit();
+        try (ResultSet rs = stmt.executeQuery(
+                "SELECT vname, nname, email FROM kontakt")) {
+            while (rs.next()) System.out.println(rs.getString("email"));
+        }
+    } catch (SQLException ex) { ex.printStackTrace(); conn.rollback(); }
+} catch (SQLException e) { e.printStackTrace(); }
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+try (Connection conn = DriverManager.getConnection(url, cfg)) {
+    conn.setAutoCommit(false);
+    try (Statement stmt = conn.createStatement()) {
+        stmt.execute("CREATE TABLE IF NOT EXISTS kontakt ("
+            + " id SERIAL PRIMARY KEY, vname VARCHAR(25),"
+            + " nname VARCHAR(25), email VARCHAR(100))");
+        try (PreparedStatement p = conn.prepareStatement(
+                "INSERT INTO kontakt (vname, nname, email) VALUES (?,?,?)")) {
+            p.setString(1, "John"); p.setString(2, "Smith");
+            p.setString(3, "john@example.com"); p.addBatch();
+            p.setString(1, "Jon");  p.setString(2, "Smith");
+            p.setString(3, "jon@example.com");  p.addBatch();
+            p.executeBatch();
+        }
+        conn.commit();
+        try (ResultSet rs = stmt.executeQuery(
+                "SELECT vname, nname, email FROM kontakt")) {
+            while (rs.next()) System.out.println(rs.getString("email"));
+        }
+    } catch (SQLException ex) { ex.printStackTrace(); conn.rollback(); }
+} catch (SQLException e) { e.printStackTrace(); }
+```
+:::
+:::
+
+## Procedures and metadata
+
+![](/en/vorlesung/bilder/vl10-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+// Stored Procedure aufrufen
+try (CallableStatement cs =
+        conn.prepareCall("CALL stunden_buchen(?, ?, ?)")) {
+    cs.setInt(1, 2); cs.setInt(2, 1); cs.setInt(3, 5);
+    cs.execute();
+}
+
+// Struktur der Datenbank erkunden
+DatabaseMetaData md = conn.getMetaData();
+try (ResultSet t = md.getTables(null, "public", "%", null)) {
+    while (t.next()) System.out.println(t.getString("TABLE_NAME"));
+}
+```
+
+**Metadata**
+
+- `DatabaseMetaData`: tables, columns, keys
+- `ResultSetMetaData`: number and types of columns of a result
+- Basis for generic tools (DBeaver, reporting)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+// Stored Procedure aufrufen
+try (CallableStatement cs =
+        conn.prepareCall("CALL stunden_buchen(?, ?, ?)")) {
+    cs.setInt(1, 2); cs.setInt(2, 1); cs.setInt(3, 5);
+    cs.execute();
+}
+
+// Struktur der Datenbank erkunden
+DatabaseMetaData md = conn.getMetaData();
+try (ResultSet t = md.getTables(null, "public", "%", null)) {
+    while (t.next()) System.out.println(t.getString("TABLE_NAME"));
+}
+```
+
+**Metadata**
+
+- `DatabaseMetaData`: tables, columns, keys
+- `ResultSetMetaData`: number and types of columns of a result
+- Basis for generic tools (DBeaver, reporting)
+:::
+:::
+
+# Python and JavaScript
+
+## Python: psycopg 3
+
+![](/en/vorlesung/bilder/vl10-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+import psycopg
+from decimal import Decimal
+
+with psycopg.connect("dbname=pixelwerk user=app") as conn:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT vname, gehalt FROM mitarbeiter "
+            "WHERE abt = %s ORDER BY gehalt DESC", (1,))
+        for vname, gehalt in cur:       # Zeilen als Tupel
+            print(vname, gehalt)
+
+        cur.execute(
+            "UPDATE mitarbeiter SET gehalt = %s WHERE mnr = %s",
+            (Decimal("65000"), 2))
+    # Commit beim Verlassen des with-Blocks
+```
+
+**DB-API (PEP 249)**
+
+- Parameters with `%s` (psycopg), `?` (sqlite3)
+- **Never** use f-strings for values
+- `with` commits on success, rolls back on exception
+- `fetchone()`, `fetchall()` or iteration
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+import psycopg
+from decimal import Decimal
+
+with psycopg.connect("dbname=pixelwerk user=app") as conn:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT vname, gehalt FROM mitarbeiter "
+            "WHERE abt = %s ORDER BY gehalt DESC", (1,))
+        for vname, gehalt in cur:       # Zeilen als Tupel
+            print(vname, gehalt)
+
+        cur.execute(
+            "UPDATE mitarbeiter SET gehalt = %s WHERE mnr = %s",
+            (Decimal("65000"), 2))
+    # Commit beim Verlassen des with-Blocks
+```
+
+**DB-API (PEP 249)**
+
+- Parameters with `%s` (psycopg), `?` (sqlite3)
+- **Never** use f-strings for values
+- `with` commits on success, rolls back on exception
+- `fetchone()`, `fetchall()` or iteration
+:::
+:::
+
+## Python: sqlite3 and pandas
+
+![](/en/vorlesung/bilder/vl10-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+import sqlite3, pandas as pd
+
+con = sqlite3.connect("spielstand.db")   # eine Datei
+con.execute("""CREATE TABLE IF NOT EXISTS score
+               (spieler TEXT, punkte INT)""")
+con.execute("INSERT INTO score VALUES (?, ?)", ("anna", 4200))
+con.commit()
+
+df = pd.read_sql_query(
+    "SELECT spieler, MAX(punkte) AS best "
+    "FROM score GROUP BY spieler", con)
+print(df.sort_values("best", ascending=False).head())
+```
+
+**Usage**
+
+- **sqlite3** is built into Python: ideal for prototypes and game saves
+- **pandas**: SQL result directly as a DataFrame (analysis, AI)
+- For larger data: evaluate **in SQL**, not in Python loops
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+import sqlite3, pandas as pd
+
+con = sqlite3.connect("spielstand.db")   # eine Datei
+con.execute("""CREATE TABLE IF NOT EXISTS score
+               (spieler TEXT, punkte INT)""")
+con.execute("INSERT INTO score VALUES (?, ?)", ("anna", 4200))
+con.commit()
+
+df = pd.read_sql_query(
+    "SELECT spieler, MAX(punkte) AS best "
+    "FROM score GROUP BY spieler", con)
+print(df.sort_values("best", ascending=False).head())
+```
+
+**Usage**
+
+- **sqlite3** is built into Python: ideal for prototypes and game saves
+- **pandas**: SQL result directly as a DataFrame (analysis, AI)
+- For larger data: evaluate **in SQL**, not in Python loops
+:::
+:::
+
+## Access in other languages
+
+| Language | Library | Parameters | Note |
+|---|---|---|---|
+| Java | JDBC + HikariCP | ? | Standard in enterprise |
+| Python | psycopg, SQLAlchemy | %s or :name | Data science, web (Django, FastAPI) |
+| JavaScript/Node | pg, Knex, Prisma | \$1, \$2 | Use promises/async |
+| C# | ADO.NET, Entity Framework | @name | Unity, .NET backends |
+| PHP | PDO | ?, :name | WordPress, classic web |
+
+# SQL injection
+
+## The classic mistake
+
+![](/en/vorlesung/bilder/vl10-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+// Suche nach Nachname aus einem Web-Formular
+String eingabe = request.getParameter("nname");
+
+String sql = "SELECT mnr, vname, gehalt FROM mitarbeiter "
+           + "WHERE nname = '" + eingabe + "'";
+
+ResultSet rs = conn.createStatement().executeQuery(sql);
+```
+
+**Why dangerous?**
+
+- Input is inserted into the SQL**text**
+- The attacker can inject SQL syntax
+- Access, modification, deletion of arbitrary data
+- Rank 3 of the OWASP Top 10 (2021, under "Injection")
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+// Suche nach Nachname aus einem Web-Formular
+String eingabe = request.getParameter("nname");
+
+String sql = "SELECT mnr, vname, gehalt FROM mitarbeiter "
+           + "WHERE nname = '" + eingabe + "'";
+
+ResultSet rs = conn.createStatement().executeQuery(sql);
+```
+
+**Why dangerous?**
+
+- Input is inserted into the SQL**text**
+- The attacker can inject SQL syntax
+- Access, modification, deletion of arbitrary data
+- Rank 3 of the OWASP Top 10 (2021, under "Injection")
+:::
+:::
+
+## Attack by example
+
+![](/en/vorlesung/bilder/vl10-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Input | Resulting SQL text | Effect |
+|---|---|---|
+| Krause | … WHERE nname = 'Krause' | normal |
+| x' OR '1'='1 | … WHERE nname = 'x' OR '1'='1' | Condition always true: all employees incl. salary |
+| x'; DROP TABLE arbeitet\_an; -- | … 'x'; DROP TABLE arbeitet\_an; --' | further command (only with multiple statements) |
+| x' UNION SELECT … -- | ergänzte Abfrage | read other tables |
+
+**From practice**
+
+
+- SQL injection has been among the most common causes of data leaks in web applications for decades, including on game and media platforms.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Input | Resulting SQL text | Effect |
+|---|---|---|
+| Krause | … WHERE nname = 'Krause' | normal |
+| x' OR '1'='1 | … WHERE nname = 'x' OR '1'='1' | Condition always true: all employees incl. salary |
+| x'; DROP TABLE arbeitet\_an; -- | … 'x'; DROP TABLE arbeitet\_an; --' | further command (only with multiple statements) |
+| x' UNION SELECT … -- | ergänzte Abfrage | read other tables |
+
+**From practice**
+
+
+- SQL injection has been among the most common causes of data leaks in web applications for decades, including on game and media platforms.
+:::
+:::
+
+## The solution: parameters instead of concatenation
+
+![](/en/vorlesung/bilder/vl10-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```python
+String sql = "SELECT mnr, vname, gehalt "
+           + "FROM mitarbeiter WHERE nname = ?";
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setString(1, eingabe);      // Wert, kein SQL-Text
+    ResultSet rs = ps.executeQuery();
+}
+```
+
+**Why safe?**
+
+- SQL text and parameters are passed to the database **separately**
+- The value `x' OR '1'='1` is searched for as a **string** , not interpreted as syntax
+- Works in all languages with placeholders
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```python
+String sql = "SELECT mnr, vname, gehalt "
+           + "FROM mitarbeiter WHERE nname = ?";
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setString(1, eingabe);      // Wert, kein SQL-Text
+    ResultSet rs = ps.executeQuery();
+}
+```
+
+**Why safe?**
+
+- SQL text and parameters are passed to the database **separately**
+- The value `x' OR '1'='1` is searched for as a **string** , not interpreted as syntax
+- Works in all languages with placeholders
+:::
+:::
+
+## Further protective measures
+
+| Measure | Explanation |
+|---|---|
+| Prepared statements everywhere | also in internal tools, reports, scripts |
+| Identifier whitelist | Table/column names and ORDER BY not possible as parameters: check against a fixed list |
+| Minimal privileges | Application user without DDL, without DELETE on sensitive tables (lecture 7) |
+| Error messages | no SQL errors to the client; details only in the log |
+| Validation | Check type, length, format of inputs (in addition, not as a replacement) |
+| ORM/query builder | bind parameters automatically, but beware of raw SQL |
+
+## Dynamic ORDER BY: whitelist
+
+![](/en/vorlesung/bilder/vl10-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+Set<String> erlaubt = Set.of("nname", "gehalt", "gebdatum");
+String spalte = request.getParameter("sort");
+if (!erlaubt.contains(spalte)) spalte = "nname";
+
+String sql = "SELECT vname, nname, gehalt FROM mitarbeiter "
+           + "WHERE abt = ? ORDER BY " + spalte;   // geprüft
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setInt(1, abt);
+    // ...
+}
+```
+
+**Why?**
+
+- The placeholder `?` exists only for **values**
+- Column names come from the code, never from the input
+- Selection via mapping ("sort by 1/2/3")
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+Set<String> erlaubt = Set.of("nname", "gehalt", "gebdatum");
+String spalte = request.getParameter("sort");
+if (!erlaubt.contains(spalte)) spalte = "nname";
+
+String sql = "SELECT vname, nname, gehalt FROM mitarbeiter "
+           + "WHERE abt = ? ORDER BY " + spalte;   // geprüft
+
+try (PreparedStatement ps = conn.prepareStatement(sql)) {
+    ps.setInt(1, abt);
+    // ...
+}
+```
+
+**Why?**
+
+- The placeholder `?` exists only for **values**
+- Column names come from the code, never from the input
+- Selection via mapping ("sort by 1/2/3")
+:::
+:::
+
+# Object-relational mapping (ORM)
+
+## ORM: the idea
+
+![](/en/vorlesung/bilder/vl10-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Object world | Database world |
+|---|---|
+| Class Mitarbeiter | Table mitarbeiter |
+| Object | Row |
+| Attribute gehalt | Column gehalt |
+| Reference abteilung | Foreign key abt |
+| List\<Projekt\> projekte | Relationship via arbeitet\_an |
+
+**Tools**
+
+
+- Java: Hibernate/JPA. Python: SQLAlchemy, Django ORM. JavaScript: Prisma, TypeORM. C#: Entity Framework. The ORM generates SQL and populates objects.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Object world | Database world |
+|---|---|
+| Class Mitarbeiter | Table mitarbeiter |
+| Object | Row |
+| Attribute gehalt | Column gehalt |
+| Reference abteilung | Foreign key abt |
+| List\<Projekt\> projekte | Relationship via arbeitet\_an |
+
+**Tools**
+
+
+- Java: Hibernate/JPA. Python: SQLAlchemy, Django ORM. JavaScript: Prisma, TypeORM. C#: Entity Framework. The ORM generates SQL and populates objects.
+:::
+:::
+
+## JPA: entity classes
+
+![](/en/vorlesung/bilder/vl10-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```java
+@Entity @Table(name = "mitarbeiter")
+public class Mitarbeiter {
+    @Id private Integer mnr;
+    private String vname;
+    private String nname;
+    private BigDecimal gehalt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "abt")
+    private Abteilung abteilung;
+
+    @ManyToMany
+    @JoinTable(name = "arbeitet_an",
+        joinColumns = @JoinColumn(name = "mnr"),
+        inverseJoinColumns = @JoinColumn(name = "pnr"))
+    private Set<Projekt> projekte;
+}
+```
+
+**Annotations**
+
+- `@Entity`: class is a table
+- `@Id`: primary key
+- `@ManyToOne`, `@ManyToMany`: relationships
+- `LAZY`: load the relationship only on access
+- Here without relationship attribute `stunden`: that would need its own entity
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```java
+@Entity @Table(name = "mitarbeiter")
+public class Mitarbeiter {
+    @Id private Integer mnr;
+    private String vname;
+    private String nname;
+    private BigDecimal gehalt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "abt")
+    private Abteilung abteilung;
+
+    @ManyToMany
+    @JoinTable(name = "arbeitet_an",
+        joinColumns = @JoinColumn(name = "mnr"),
+        inverseJoinColumns = @JoinColumn(name = "pnr"))
+    private Set<Projekt> projekte;
+}
+```
+
+**Annotations**
+
+- `@Entity`: class is a table
+- `@Id`: primary key
+- `@ManyToOne`, `@ManyToMany`: relationships
+- `LAZY`: load the relationship only on access
+- Here without relationship attribute `stunden`: that would need its own entity
+:::
+:::
+
+## Queries with JPQL and Criteria
+
+![](/en/vorlesung/bilder/vl10-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```text
+// JPQL: Abfrage auf Objekten
+List<Mitarbeiter> liste = em.createQuery(
+    "SELECT m FROM Mitarbeiter m "
+  + "WHERE m.abteilung.aname = :abt AND m.gehalt > :min",
+    Mitarbeiter.class)
+  .setParameter("abt", "Entwicklung")
+  .setParameter("min", new BigDecimal("55000"))
+  .getResultList();
+
+// Änderung im Persistenzkontext
+Mitarbeiter m = em.find(Mitarbeiter.class, 2);
+m.setGehalt(new BigDecimal("65000"));   // UPDATE beim Commit
+```
+
+**Persistence context**
+
+- Loaded objects are **monitored**
+- Changes are sent as UPDATE on commit (**dirty checking**)
+- First-level cache per transaction
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+// JPQL: Abfrage auf Objekten
+List<Mitarbeiter> liste = em.createQuery(
+    "SELECT m FROM Mitarbeiter m "
+  + "WHERE m.abteilung.aname = :abt AND m.gehalt > :min",
+    Mitarbeiter.class)
+  .setParameter("abt", "Entwicklung")
+  .setParameter("min", new BigDecimal("55000"))
+  .getResultList();
+
+// Änderung im Persistenzkontext
+Mitarbeiter m = em.find(Mitarbeiter.class, 2);
+m.setGehalt(new BigDecimal("65000"));   // UPDATE beim Commit
+```
+
+**Persistence context**
+
+- Loaded objects are **monitored**
+- Changes are sent as UPDATE on commit (**dirty checking**)
+- First-level cache per transaction
+:::
+:::
+
+## N+1 problem and solutions in the ORM
+
+![](/en/vorlesung/bilder/vl10-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Approach | Effect | Example |
+|---|---|---|
+| Lazy loading (default) | separate milestone query for each project | 1 + N queries |
+| JOIN FETCH | one join loads everything | SELECT p FROM Projekt p JOIN FETCH p.meilensteine |
+| Batch fetching | load milestones in batches | @BatchSize(50) |
+| Projection / DTO | only the needed columns | Query directly into a DTO class |
+
+**Control**
+
+
+- Enable the SQL log and count the **actual** queries. Tests that check the number of queries prevent regressions.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Approach | Effect | Example |
+|---|---|---|
+| Lazy loading (default) | separate milestone query for each project | 1 + N queries |
+| JOIN FETCH | one join loads everything | SELECT p FROM Projekt p JOIN FETCH p.meilensteine |
+| Batch fetching | load milestones in batches | @BatchSize(50) |
+| Projection / DTO | only the needed columns | Query directly into a DTO class |
+
+**Control**
+
+
+- Enable the SQL log and count the **actual** queries. Tests that check the number of queries prevent regressions.
+:::
+:::
+
+## ORM or direct SQL?
+
+![](/en/vorlesung/bilder/vl10-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Criterion | ORM | SQL / query builder |
+|---|---|---|
+| CRUD, standard operations | very convenient | a lot of typing |
+| Complex analyses | cumbersome | Window functions, CTEs directly |
+| Performance | Risk: N+1, overloading | full control |
+| Portability | more DBMS-independent | dialect |
+| Learning curve | framework knowledge | SQL knowledge |
+
+**Pragmatic**
+
+
+- Many projects combine both: ORM for CRUD, hand-written SQL for reports and hotspots.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Criterion | ORM | SQL / query builder |
+|---|---|---|
+| CRUD, standard operations | very convenient | a lot of typing |
+| Complex analyses | cumbersome | Window functions, CTEs directly |
+| Performance | Risk: N+1, overloading | full control |
+| Portability | more DBMS-independent | dialect |
+| Learning curve | framework knowledge | SQL knowledge |
+
+**Pragmatic**
+
+
+- Many projects combine both: ORM for CRUD, hand-written SQL for reports and hotspots.
+:::
+:::
+
+## Schema changes: migrations
+
+![](/en/vorlesung/bilder/vl10-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Tool | Language | Principle |
+|---|---|---|
+| Flyway | Java, SQL | numbered SQL scripts: V3\_\_add\_homeoffice.sql |
+| Liquibase | Java, XML/YAML/SQL | Changesets with rollback |
+| Alembic | Python (SQLAlchemy) | Revision scripts |
+| Prisma Migrate, EF Migrations | JS, C# | generated from models |
+
+**In practice**
+
+
+- Like code, the schema belongs in version control and is deployed via the pipeline: reproducible, traceable, testable.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Tool | Language | Principle |
+|---|---|---|
+| Flyway | Java, SQL | numbered SQL scripts: V3\_\_add\_homeoffice.sql |
+| Liquibase | Java, XML/YAML/SQL | Changesets with rollback |
+| Alembic | Python (SQLAlchemy) | Revision scripts |
+| Prisma Migrate, EF Migrations | JS, C# | generated from models |
+
+**In practice**
+
+
+- Like code, the schema belongs in version control and is deployed via the pipeline: reproducible, traceable, testable.
+:::
+:::
+
+# Connection pooling and architecture
+
+## Connection pooling
+
+![](/en/vorlesung/bilder/vl10-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Request 1
+
+- Request 2
+
+- Request 3
+
+**Pool**
+
+**5 open**
+
+**connections**
+
+
+**PostgreSQL**
+
+
+**Why a pool?**
+
+- Connecting takes time (TCP, TLS, authentication)
+- PostgreSQL starts **one process per connection**: hundreds are expensive
+- The pool keeps a few connections open and lends them out briefly
+- HikariCP (Java), `psycopg_pool`, PgBouncer
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Request 1
+
+- Request 2
+
+- Request 3
+
+**Pool**
+
+**5 open**
+
+**connections**
+
+
+**PostgreSQL**
+
+
+**Why a pool?**
+
+- Connecting takes time (TCP, TLS, authentication)
+- PostgreSQL starts **one process per connection**: hundreds are expensive
+- The pool keeps a few connections open and lends them out briefly
+- HikariCP (Java), `psycopg_pool`, PgBouncer
+:::
+:::
+
+## Sizing the pool correctly
+
+![](/en/vorlesung/bilder/vl10-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Rule | Explanation |
+|---|---|
+| Smaller than you think | Rule of thumb: connections ≈ (cores × 2) + number of disks; often 10 to 30 |
+| Queue instead of overload | too many connections reduce throughput (context switches, locks) |
+| Keep connections short | Return the connection immediately after the transaction |
+| Time limits | connectionTimeout, maxLifetime, statement timeouts |
+| Multiple instances | Sum of all pools ≤ max\_connections of the server |
+
+**Anti-pattern**
+
+
+- One connection per web request without a pool: under high load the server collapses under connections.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Rule | Explanation |
+|---|---|
+| Smaller than you think | Rule of thumb: connections ≈ (cores × 2) + number of disks; often 10 to 30 |
+| Queue instead of overload | too many connections reduce throughput (context switches, locks) |
+| Keep connections short | Return the connection immediately after the transaction |
+| Time limits | connectionTimeout, maxLifetime, statement timeouts |
+| Multiple instances | Sum of all pools ≤ max\_connections of the server |
+
+**Anti-pattern**
+
+
+- One connection per web request without a pool: under high load the server collapses under connections.
+:::
+:::
+
+## Layered architecture
+
+![](/en/vorlesung/bilder/vl10-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Client (web, app)
+
+- REST-API
+
+**Service (transaction)**
+
+
+- Repository / DAO
+
+- Connection pool
+
+**DBMS**
+
+
+**HTTP/JSON**
+
+
+**Responsibilities**
+
+- **API**: validate input, format
+- **Service**: business logic, **transaction boundary**
+- **Repository**: SQL or ORM, no business knowledge
+- **Pool**: connections
+- The transaction belongs in the service, not in every single query
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Client (web, app)
+
+- REST-API
+
+**Service (transaction)**
+
+
+- Repository / DAO
+
+- Connection pool
+
+**DBMS**
+
+
+**HTTP/JSON**
+
+
+**Responsibilities**
+
+- **API**: validate input, format
+- **Service**: business logic, **transaction boundary**
+- **Repository**: SQL or ORM, no business knowledge
+- **Pool**: connections
+- The transaction belongs in the service, not in every single query
+:::
+:::
+
+## Configuration and operations
+
+![](/en/vorlesung/bilder/vl10-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Topic | Recommendation |
+|---|---|
+| Credentials | Environment variables, secret manager (Vault, Kubernetes Secrets), never in the repository |
+| Environments | separate databases for development, test, production |
+| Timeouts | Set statement, lock and connection timeouts |
+| Monitoring | slow queries, pool utilization, open transactions |
+| Retry | repeat on 40001/40P01, with backoff on connection loss |
+
+**Media informatics example**
+
+
+- A game backend runs on several instances. Each uses its own small pool, the total stays below the server limit.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Topic | Recommendation |
+|---|---|
+| Credentials | Environment variables, secret manager (Vault, Kubernetes Secrets), never in the repository |
+| Environments | separate databases for development, test, production |
+| Timeouts | Set statement, lock and connection timeouts |
+| Monitoring | slow queries, pool utilization, open transactions |
+| Retry | repeat on 40001/40P01, with backoff on connection loss |
+
+**Media informatics example**
+
+
+- A game backend runs on several instances. Each uses its own small pool, the total stays below the server limit.
+:::
+:::
+
+## Exercise: application with database connection
+
+![](/en/vorlesung/bilder/vl10-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Small Java or Python application serving PixelWerk's time booking
+- Queries with PreparedStatement, batch import of a CSV file, transaction for the rebooking
+- **Demonstrate** and fix SQL injection in a deliberately vulnerable search
+- Optional: mini REST API with connection pool
+- Credentials via environment variables
+
+**Exercise sheet 10**
+
+
+- Database access, prepared statements, SQL injection.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Small Java or Python application serving PixelWerk's time booking
+- Queries with PreparedStatement, batch import of a CSV file, transaction for the rebooking
+- **Demonstrate** and fix SQL injection in a deliberately vulnerable search
+- Optional: mini REST API with connection pool
+- Credentials via environment variables
+
+**Exercise sheet 10**
+
+
+- Database access, prepared statements, SQL injection.
+:::
+:::
+
+## Quiz: is this safe?
+
+![](/en/vorlesung/bilder/vl10-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Which variants protect against SQL injection? (a) process input with `replace("'", "''")` and concatenate (b) PreparedStatement with placeholder for the last name (c) take the ORDER BY column directly from the request (d) check the column against a fixed list
+
+- (b) and (d) are safe
+- (a) is fragile (character sets, special cases), (c) is open to injection
+- Always: values as parameters, identifiers from a whitelist
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Which variants protect against SQL injection? (a) process input with `replace("'", "''")` and concatenate (b) PreparedStatement with placeholder for the last name (c) take the ORDER BY column directly from the request (d) check the column against a fixed list
+
+- (b) and (d) are safe
+- (a) is fragile (character sets, special cases), (c) is open to injection
+- Always: values as parameters, identifiers from a whitelist
+:::
+:::
+
+## Summary
+
+- JDBC/DB-API: connection, PreparedStatement, ResultSet, transaction and error handling
+- Parameters instead of string concatenation: the only reliable defense against SQL injection
+- Identifiers (ORDER BY, columns) only from a whitelist
+- ORM brings convenience, but impedance mismatch and N+1 remain the developer's responsibility
+- Migrations version the schema, pools ensure performance and stability
+- Transaction boundaries belong in the service layer
+
+## Outlook and exercise
+
+**Next lecture: NoSQL I**
+
+- CAP theorem, key-value, document database (MongoDB), JSON in SQL
+**Exercise 10**
+
+- Application with database connection
+**Literature**
+
+- Kleuker: Grundkurs Datenbankentwicklung, ch. 11
+- JDBC tutorial (Oracle), psycopg documentation, OWASP SQL Injection Prevention Cheat Sheet

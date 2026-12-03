@@ -1,0 +1,11 @@
+---
+title: "Integrity, Permissions and Data Protection"
+subtitle: "Lecture 7 · Module Databases (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Osnabrück University of Applied Sciences · Faculty IuI"
+lang: en
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl07.html">📖 Study script</a> · <a href="../index.html">Overview</a>'
+---
+
+{{< include _vl07-inhalt.qmd >}}

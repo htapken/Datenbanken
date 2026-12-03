@@ -1,0 +1,11 @@
+---
+title: "Normalization and Data Quality"
+subtitle: "Lecture 6 · Module Databases (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Osnabrück University of Applied Sciences · Faculty IuI"
+lang: en
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl06.html">📖 Study script</a> · <a href="../index.html">Overview</a>'
+---
+
+{{< include _vl06-inhalt.qmd >}}

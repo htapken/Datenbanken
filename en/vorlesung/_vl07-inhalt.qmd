@@ -1,0 +1,1552 @@
+## Agenda
+
+- Integrity: constraints in depth, limits of declarative rules
+- Triggers: event, condition, action
+- Stored procedures and functions (PL/pgSQL)
+- Permission concept: roles, GRANT/REVOKE, row-level security
+- Data protection (GDPR): data minimization, deletion concepts, pseudonymization, privacy by design
+
+## Learning objectives
+
+![](/en/vorlesung/bilder/vl07-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Know**
+
+
+- Constraints, triggers, procedures
+- Principles of the GDPR
+
+**Understand**
+
+
+- Where logic in the database makes sense
+- Roles and the principle of least privilege
+
+**Apply**
+
+
+- Implement rules as constraint or trigger
+- Design a permission concept and a deletion concept
+
+**Key question**
+
+
+- How does PixelWerk prevent someone from booking 60 weekly hours, and who may actually see salaries?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Know**
+
+
+- Constraints, triggers, procedures
+- Principles of the GDPR
+
+**Understand**
+
+
+- Where logic in the database makes sense
+- Roles and the principle of least privilege
+
+**Apply**
+
+
+- Implement rules as constraint or trigger
+- Design a permission concept and a deletion concept
+
+**Key question**
+
+
+- How does PixelWerk prevent someone from booking 60 weekly hours, and who may actually see salaries?
+:::
+:::
+
+# Integrity
+
+## Where is integrity ensured?
+
+![](/en/vorlesung/bilder/vl07-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Level | Means | Pros and cons |
+|---|---|---|
+| Database, declarative | PRIMARY KEY, UNIQUE, FOREIGN KEY, CHECK, NOT NULL | central, cannot be bypassed, simple; limited expressiveness |
+| Database, procedural | Triggers, stored procedures | powerful; hidden logic, harder to test |
+| Application | Validation in code | flexible, good error messages; not central, can be bypassed |
+
+**Principle**
+
+
+- What can be expressed as a constraint belongs in the database. Several applications and scripts access the same data.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Level | Means | Pros and cons |
+|---|---|---|
+| Database, declarative | PRIMARY KEY, UNIQUE, FOREIGN KEY, CHECK, NOT NULL | central, cannot be bypassed, simple; limited expressiveness |
+| Database, procedural | Triggers, stored procedures | powerful; hidden logic, harder to test |
+| Application | Validation in code | flexible, good error messages; not central, can be bypassed |
+
+**Principle**
+
+
+- What can be expressed as a constraint belongs in the database. Several applications and scripts access the same data.
+:::
+:::
+
+## CHECK constraints in use
+
+![](/en/vorlesung/bilder/vl07-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+ALTER TABLE mitarbeiter
+  ADD CONSTRAINT ck_gehalt
+  CHECK (gehalt >= 0 AND gehalt < 1000000),
+  ADD CONSTRAINT ck_geburt
+  CHECK (gebdatum > DATE '1940-01-01'
+     AND gebdatum < CURRENT_DATE - 16 * 365),
+  ADD CONSTRAINT ck_geschlecht
+  CHECK (geschlecht IN ('W', 'M', 'D'));
+
+ALTER TABLE projekt
+  ADD CONSTRAINT ck_budget CHECK (budget > 0);
+```
+
+**Notes**
+
+- **Name**constraints: better error messages
+- CHECK sees only the **own row**
+- No subqueries and no other tables
+- Can be added with `NOT VALID` without checking existing data, later `VALIDATE CONSTRAINT`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+ALTER TABLE mitarbeiter
+  ADD CONSTRAINT ck_gehalt
+  CHECK (gehalt >= 0 AND gehalt < 1000000),
+  ADD CONSTRAINT ck_geburt
+  CHECK (gebdatum > DATE '1940-01-01'
+     AND gebdatum < CURRENT_DATE - 16 * 365),
+  ADD CONSTRAINT ck_geschlecht
+  CHECK (geschlecht IN ('W', 'M', 'D'));
+
+ALTER TABLE projekt
+  ADD CONSTRAINT ck_budget CHECK (budget > 0);
+```
+
+**Notes**
+
+- **Name**constraints: better error messages
+- CHECK sees only the **own row**
+- No subqueries and no other tables
+- Can be added with `NOT VALID` without checking existing data, later `VALIDATE CONSTRAINT`
+:::
+:::
+
+## Deferred checking (DEFERRABLE)
+
+![](/en/vorlesung/bilder/vl07-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+ALTER TABLE abteilung
+  ADD CONSTRAINT fk_leiter
+  FOREIGN KEY (leiter) REFERENCES mitarbeiter(mnr)
+  DEFERRABLE INITIALLY DEFERRED;
+
+BEGIN;
+  INSERT INTO abteilung VALUES (6, 'Neu', 11, NULL);
+  INSERT INTO mitarbeiter (mnr, vname, nname, abt)
+       VALUES (11, 'Kim', 'Neu', 6);
+COMMIT;  -- erst jetzt wird geprüft
+```
+
+**Circular reference**
+
+- Department needs a manager, manager needs a department
+- Check at the **end of the transaction** instead of per statement
+- `SET CONSTRAINTS ALL DEFERRED` also at runtime
+- Not for CHECK and NOT NULL
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+ALTER TABLE abteilung
+  ADD CONSTRAINT fk_leiter
+  FOREIGN KEY (leiter) REFERENCES mitarbeiter(mnr)
+  DEFERRABLE INITIALLY DEFERRED;
+
+BEGIN;
+  INSERT INTO abteilung VALUES (6, 'Neu', 11, NULL);
+  INSERT INTO mitarbeiter (mnr, vname, nname, abt)
+       VALUES (11, 'Kim', 'Neu', 6);
+COMMIT;  -- erst jetzt wird geprüft
+```
+
+**Circular reference**
+
+- Department needs a manager, manager needs a department
+- Check at the **end of the transaction** instead of per statement
+- `SET CONSTRAINTS ALL DEFERRED` also at runtime
+- Not for CHECK and NOT NULL
+:::
+:::
+
+## Limits of declarative constraints
+
+![](/en/vorlesung/bilder/vl07-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Rule | Why no constraint? | Solution |
+|---|---|---|
+| Weekly hours per employee ≤ 40 | Sum over several rows | Trigger or application logic |
+| Manager of a department belongs to the department | Comparison across two tables | Trigger |
+| Budget of a project ≥ sum of costs | Aggregation over another table | Trigger, procedure |
+| Milestone dates are before project end | Comparison between tables | Trigger |
+
+**SQL standard**
+
+
+- `CREATE ASSERTION` would allow such rules declaratively, but is supported by practically no DBMS.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Rule | Why no constraint? | Solution |
+|---|---|---|
+| Weekly hours per employee ≤ 40 | Sum over several rows | Trigger or application logic |
+| Manager of a department belongs to the department | Comparison across two tables | Trigger |
+| Budget of a project ≥ sum of costs | Aggregation over another table | Trigger, procedure |
+| Milestone dates are before project end | Comparison between tables | Trigger |
+
+**SQL standard**
+
+
+- `CREATE ASSERTION` would allow such rules declaratively, but is supported by practically no DBMS.
+:::
+:::
+
+# Trigger
+
+## Triggers: event, condition, action
+
+![](/en/vorlesung/bilder/vl07-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Event**
+
+- INSERT, UPDATE or DELETE on a table
+
+**2. Condition**
+
+- optional: WHEN condition, only on salary change
+
+**3. Action**
+
+- Execute a function: log, check, change
+
+**Remember**
+
+
+- A trigger is code that the DBMS executes **automatically** as soon as an event occurs, regardless of which application triggers it.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Event**
+
+- INSERT, UPDATE or DELETE on a table
+
+**2. Condition**
+
+- optional: WHEN condition, only on salary change
+
+**3. Action**
+
+- Execute a function: log, check, change
+
+**Remember**
+
+
+- A trigger is code that the DBMS executes **automatically** as soon as an event occurs, regardless of which application triggers it.
+:::
+:::
+
+## Kinds of triggers
+
+![](/en/vorlesung/bilder/vl07-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Feature | Variants | Meaning |
+|---|---|---|
+| Timing | BEFORE / AFTER / INSTEAD OF | before the change (check, modify), after (log), instead (views) |
+| Granularity | FOR EACH ROW / FOR EACH STATEMENT | per row or once per statement |
+| Event | INSERT, UPDATE \[OF spalte\], DELETE, TRUNCATE | triggering operation |
+| Access | NEW and OLD | new and old row (depending on the event) |
+
+**Rule of thumb**
+
+
+- BEFORE triggers validate and correct, AFTER triggers log and react.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Feature | Variants | Meaning |
+|---|---|---|
+| Timing | BEFORE / AFTER / INSTEAD OF | before the change (check, modify), after (log), instead (views) |
+| Granularity | FOR EACH ROW / FOR EACH STATEMENT | per row or once per statement |
+| Event | INSERT, UPDATE \[OF spalte\], DELETE, TRUNCATE | triggering operation |
+| Access | NEW and OLD | new and old row (depending on the event) |
+
+**Rule of thumb**
+
+
+- BEFORE triggers validate and correct, AFTER triggers log and react.
+:::
+:::
+
+## Audit trigger on mitarbeiter
+
+![](/en/vorlesung/bilder/vl07-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE TABLE audit_log (
+  id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  zeitpunkt TIMESTAMPTZ DEFAULT now(),
+  benutzer  TEXT        DEFAULT current_user,
+  tabelle   TEXT, operation TEXT,
+  alt JSONB, neu JSONB);
+
+CREATE FUNCTION log_gehalt() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.gehalt IS DISTINCT FROM OLD.gehalt THEN
+    INSERT INTO audit_log (tabelle, operation, alt, neu)
+    VALUES ('mitarbeiter', TG_OP, to_jsonb(OLD), to_jsonb(NEW));
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER trg_gehalt AFTER UPDATE ON mitarbeiter
+  FOR EACH ROW EXECUTE FUNCTION log_gehalt();
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE TABLE audit_log (
+  id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  zeitpunkt TIMESTAMPTZ DEFAULT now(),
+  benutzer  TEXT        DEFAULT current_user,
+  tabelle   TEXT, operation TEXT,
+  alt JSONB, neu JSONB);
+
+CREATE FUNCTION log_gehalt() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.gehalt IS DISTINCT FROM OLD.gehalt THEN
+    INSERT INTO audit_log (tabelle, operation, alt, neu)
+    VALUES ('mitarbeiter', TG_OP, to_jsonb(OLD), to_jsonb(NEW));
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER trg_gehalt AFTER UPDATE ON mitarbeiter
+  FOR EACH ROW EXECUTE FUNCTION log_gehalt();
+```
+:::
+:::
+
+## Validation trigger: weekly hours
+
+![](/en/vorlesung/bilder/vl07-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE FUNCTION pruefe_stunden() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE andere INTEGER;
+BEGIN
+  SELECT COALESCE(SUM(stunden), 0) INTO andere
+    FROM arbeitet_an
+   WHERE mnr = NEW.mnr AND pnr <> NEW.pnr;
+  IF andere + NEW.stunden > 40 THEN
+    RAISE EXCEPTION
+      'Mitarbeiter % überschreitet 40 Wochenstunden (%)',
+      NEW.mnr, andere + NEW.stunden;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER trg_stunden
+  BEFORE INSERT OR UPDATE ON arbeitet_an
+  FOR EACH ROW EXECUTE FUNCTION pruefe_stunden();
+```
+
+**Observations**
+
+- `RAISE EXCEPTION` aborts the operation
+- The check reads **other** rows
+- Careful: two parallel sessions can both pass the check (lecture 8)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE FUNCTION pruefe_stunden() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE andere INTEGER;
+BEGIN
+  SELECT COALESCE(SUM(stunden), 0) INTO andere
+    FROM arbeitet_an
+   WHERE mnr = NEW.mnr AND pnr <> NEW.pnr;
+  IF andere + NEW.stunden > 40 THEN
+    RAISE EXCEPTION
+      'Mitarbeiter % überschreitet 40 Wochenstunden (%)',
+      NEW.mnr, andere + NEW.stunden;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER trg_stunden
+  BEFORE INSERT OR UPDATE ON arbeitet_an
+  FOR EACH ROW EXECUTE FUNCTION pruefe_stunden();
+```
+
+**Observations**
+
+- `RAISE EXCEPTION` aborts the operation
+- The check reads **other** rows
+- Careful: two parallel sessions can both pass the check (lecture 8)
+:::
+:::
+
+## NEW and OLD per event
+
+![](/en/vorlesung/bilder/vl07-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Event | NEW | OLD | Return of BEFORE trigger |
+|---|---|---|---|
+| INSERT | new row | not available | NEW (or NULL = skip) |
+| UPDATE | row after the change | row before the change | NEW |
+| DELETE | not available | row to be deleted | OLD (or NULL = do not delete) |
+
+**Caution**
+
+
+- With BEFORE triggers `RETURN NEW` with modified fields changes the stored row. `RETURN NULL` suppresses the operation for this row.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Event | NEW | OLD | Return of BEFORE trigger |
+|---|---|---|---|
+| INSERT | new row | not available | NEW (or NULL = skip) |
+| UPDATE | row after the change | row before the change | NEW |
+| DELETE | not available | row to be deleted | OLD (or NULL = do not delete) |
+
+**Caution**
+
+
+- With BEFORE triggers `RETURN NEW` with modified fields changes the stored row. `RETURN NULL` suppresses the operation for this row.
+:::
+:::
+
+## Dangers and good practice with triggers
+
+![](/en/vorlesung/bilder/vl07-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Danger | Consequence | Countermeasure |
+|---|---|---|
+| Hidden logic | data changes with unexpected side effects | document, naming convention (trg\_…) |
+| Cascades | trigger fires trigger, endless loop | draw dependencies, limit depth |
+| Performance | row triggers during bulk import | statement triggers, temporarily disable triggers |
+| Missing tests | regression on schema changes | tests in the migration pipeline |
+
+**Rule of thumb**
+
+
+- Constraints before triggers, triggers before scattered application logic. Use triggers only for rules that are not declarative.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Danger | Consequence | Countermeasure |
+|---|---|---|
+| Hidden logic | data changes with unexpected side effects | document, naming convention (trg\_…) |
+| Cascades | trigger fires trigger, endless loop | draw dependencies, limit depth |
+| Performance | row triggers during bulk import | statement triggers, temporarily disable triggers |
+| Missing tests | regression on schema changes | tests in the migration pipeline |
+
+**Rule of thumb**
+
+
+- Constraints before triggers, triggers before scattered application logic. Use triggers only for rules that are not declarative.
+:::
+:::
+
+# Stored procedures and functions
+
+## Function or procedure?
+
+![](/en/vorlesung/bilder/vl07-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+|  | FUNCTION | PROCEDURE |
+|---|---|---|
+| Call | in SQL expressions: SELECT f(x) | CALL p(x) |
+| Return value | yes (value or table) | no (only OUT parameters) |
+| Transaction control | not possible | COMMIT/ROLLBACK possible inside (since PostgreSQL 11) |
+| Use | calculations, trigger functions | business operations, maintenance |
+
+**Languages**
+
+
+- PostgreSQL: PL/pgSQL (default), also Python, JavaScript and others. MariaDB: own procedure syntax. Oracle: PL/SQL.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | FUNCTION | PROCEDURE |
+|---|---|---|
+| Call | in SQL expressions: SELECT f(x) | CALL p(x) |
+| Return value | yes (value or table) | no (only OUT parameters) |
+| Transaction control | not possible | COMMIT/ROLLBACK possible inside (since PostgreSQL 11) |
+| Use | calculations, trigger functions | business operations, maintenance |
+
+**Languages**
+
+
+- PostgreSQL: PL/pgSQL (default), also Python, JavaScript and others. MariaDB: own procedure syntax. Oracle: PL/SQL.
+:::
+:::
+
+## Procedure: booking hours
+
+![](/en/vorlesung/bilder/vl07-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE PROCEDURE stunden_buchen(
+  p_mnr INT, p_pnr INT, p_std INT)
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_std <= 0 THEN
+    RAISE EXCEPTION 'Stunden müssen positiv sein';
+  END IF;
+  INSERT INTO arbeitet_an (mnr, pnr, stunden)
+       VALUES (p_mnr, p_pnr, p_std)
+  ON CONFLICT (mnr, pnr)
+  DO UPDATE SET stunden = arbeitet_an.stunden + EXCLUDED.stunden;
+END $$;
+
+CALL stunden_buchen(2, 1, 5);
+```
+
+**Idea**
+
+- Business operation as **one** unit
+- Validation, insert or increase (upsert)
+- The application only calls `CALL`
+- Permissions only on the procedure
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE PROCEDURE stunden_buchen(
+  p_mnr INT, p_pnr INT, p_std INT)
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_std <= 0 THEN
+    RAISE EXCEPTION 'Stunden müssen positiv sein';
+  END IF;
+  INSERT INTO arbeitet_an (mnr, pnr, stunden)
+       VALUES (p_mnr, p_pnr, p_std)
+  ON CONFLICT (mnr, pnr)
+  DO UPDATE SET stunden = arbeitet_an.stunden + EXCLUDED.stunden;
+END $$;
+
+CALL stunden_buchen(2, 1, 5);
+```
+
+**Idea**
+
+- Business operation as **one** unit
+- Validation, insert or increase (upsert)
+- The application only calls `CALL`
+- Permissions only on the procedure
+:::
+:::
+
+## Control structures in PL/pgSQL
+
+![](/en/vorlesung/bilder/vl07-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```text
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN SELECT mnr, gehalt FROM mitarbeiter
+            WHERE abt = 1 LOOP
+    IF r.gehalt < 60000 THEN
+      UPDATE mitarbeiter
+         SET gehalt = gehalt * 1.05
+       WHERE mnr = r.mnr;
+    END IF;
+  END LOOP;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'Fehler: %', SQLERRM;
+END $$;
+```
+
+**Building blocks**
+
+- `DECLARE`: variables
+- `IF … THEN … ELSE`, `CASE`
+- `FOR … LOOP`, `WHILE`
+- `EXCEPTION`: error handling
+- Rule of thumb: set-oriented SQL is faster than loops. The above is better than a single UPDATE with WHERE.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN SELECT mnr, gehalt FROM mitarbeiter
+            WHERE abt = 1 LOOP
+    IF r.gehalt < 60000 THEN
+      UPDATE mitarbeiter
+         SET gehalt = gehalt * 1.05
+       WHERE mnr = r.mnr;
+    END IF;
+  END LOOP;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'Fehler: %', SQLERRM;
+END $$;
+```
+
+**Building blocks**
+
+- `DECLARE`: variables
+- `IF … THEN … ELSE`, `CASE`
+- `FOR … LOOP`, `WHILE`
+- `EXCEPTION`: error handling
+- Rule of thumb: set-oriented SQL is faster than loops. The above is better than a single UPDATE with WHERE.
+:::
+:::
+
+## Logic in the database or in the application?
+
+![](/en/vorlesung/bilder/vl07-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Criterion | In the database | In the application |
+|---|---|---|
+| Consistency with many clients | enforced centrally | duplicate in every client |
+| Performance | closeness to data, fewer round trips | more network traffic |
+| Development and testing | weaker tools, SQL knowledge | known languages, unit tests |
+| Portability | DBMS-specific | (more) DBMS-independent |
+| Versioning | migrations needed | normal deployment |
+
+**In practice**
+
+
+- Mixed form: integrity rules and critical business operations in the database, presentation and workflow in the application.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Criterion | In the database | In the application |
+|---|---|---|
+| Consistency with many clients | enforced centrally | duplicate in every client |
+| Performance | closeness to data, fewer round trips | more network traffic |
+| Development and testing | weaker tools, SQL knowledge | known languages, unit tests |
+| Portability | DBMS-specific | (more) DBMS-independent |
+| Versioning | migrations needed | normal deployment |
+
+**In practice**
+
+
+- Mixed form: integrity rules and critical business operations in the database, presentation and workflow in the application.
+:::
+:::
+
+# Permission concept
+
+## Protection goals and terms
+
+| Term | Meaning | Example |
+|---|---|---|
+| Confidentiality | only authorized parties read | salaries only for the HR department |
+| Integrity | only authorized parties change | hours only by the employee themselves |
+| Availability | data usable in time | backup, high availability |
+| Authentication | Who are you? | login, password, certificate |
+| Authorization | What may you do? | GRANT/REVOKE, roles |
+
+## Roles and users
+
+![](/en/vorlesung/bilder/vl07-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Gruppenrollen (ohne Login)
+CREATE ROLE personal;
+CREATE ROLE entwicklung;
+CREATE ROLE analyst;
+
+-- Benutzer (Rollen mit Login)
+CREATE ROLE anna LOGIN PASSWORD '…';
+CREATE ROLE ben  LOGIN PASSWORD '…';
+
+-- Mitgliedschaft
+GRANT personal    TO anna;
+GRANT entwicklung TO ben;
+```
+
+**Role concept**
+
+- Bind privileges to **roles** , not to persons
+- Persons receive roles (RBAC)
+- When staff change: only change membership
+- Never put passwords in a script or in the repository
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Gruppenrollen (ohne Login)
+CREATE ROLE personal;
+CREATE ROLE entwicklung;
+CREATE ROLE analyst;
+
+-- Benutzer (Rollen mit Login)
+CREATE ROLE anna LOGIN PASSWORD '…';
+CREATE ROLE ben  LOGIN PASSWORD '…';
+
+-- Mitgliedschaft
+GRANT personal    TO anna;
+GRANT entwicklung TO ben;
+```
+
+**Role concept**
+
+- Bind privileges to **roles** , not to persons
+- Persons receive roles (RBAC)
+- When staff change: only change membership
+- Never put passwords in a script or in the repository
+:::
+:::
+
+## GRANT and REVOKE
+
+![](/en/vorlesung/bilder/vl07-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Command | Effect |
+|---|---|
+| GRANT SELECT ON mitarbeiter TO personal | read privilege on the whole table |
+| GRANT SELECT (mnr, vname, nname) ON mitarbeiter TO analyst | read privilege only on columns |
+| GRANT INSERT, UPDATE ON arbeitet\_an TO entwicklung | write privileges |
+| GRANT EXECUTE ON PROCEDURE stunden\_buchen TO entwicklung | execute privilege |
+| REVOKE UPDATE ON arbeitet\_an FROM entwicklung | revoke a privilege |
+| GRANT … WITH GRANT OPTION | recipient may pass on the privilege |
+
+**Default**
+
+
+- New objects are accessible only to their owners. Always grant privileges explicitly, check public privileges (`PUBLIC`).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Command | Effect |
+|---|---|
+| GRANT SELECT ON mitarbeiter TO personal | read privilege on the whole table |
+| GRANT SELECT (mnr, vname, nname) ON mitarbeiter TO analyst | read privilege only on columns |
+| GRANT INSERT, UPDATE ON arbeitet\_an TO entwicklung | write privileges |
+| GRANT EXECUTE ON PROCEDURE stunden\_buchen TO entwicklung | execute privilege |
+| REVOKE UPDATE ON arbeitet\_an FROM entwicklung | revoke a privilege |
+| GRANT … WITH GRANT OPTION | recipient may pass on the privilege |
+
+**Default**
+
+
+- New objects are accessible only to their owners. Always grant privileges explicitly, check public privileges (`PUBLIC`).
+:::
+:::
+
+## Role concept for PixelWerk
+
+![](/en/vorlesung/bilder/vl07-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Role | May read | May change |
+|---|---|---|
+| HR (personal) | mitarbeiter (all columns), abteilung | mitarbeiter, abteilung |
+| project management (projektleitung) | projekt, arbeitet\_an, meilenstein, mitarbeiter without salary | projekt, meilenstein |
+| development (entwicklung) | own projects, colleagues (view) | own hours (arbeitet\_an) |
+| analyst | View abt\_statistik, anonymized data | nothing |
+| app\_backend | as the application requires | via procedures, no DELETE on employees |
+
+**Least privilege**
+
+
+- Every role gets exactly the privileges it needs for its task, no more.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Role | May read | May change |
+|---|---|---|
+| HR (personal) | mitarbeiter (all columns), abteilung | mitarbeiter, abteilung |
+| project management (projektleitung) | projekt, arbeitet\_an, meilenstein, mitarbeiter without salary | projekt, meilenstein |
+| development (entwicklung) | own projects, colleagues (view) | own hours (arbeitet\_an) |
+| analyst | View abt\_statistik, anonymized data | nothing |
+| app\_backend | as the application requires | via procedures, no DELETE on employees |
+
+**Least privilege**
+
+
+- Every role gets exactly the privileges it needs for its task, no more.
+:::
+:::
+
+## Fine-tuning privileges via views
+
+![](/en/vorlesung/bilder/vl07-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE VIEW mitarbeiter_intern AS
+SELECT mnr, vname, nname, abt FROM mitarbeiter;
+
+REVOKE ALL ON mitarbeiter FROM projektleitung;
+GRANT SELECT ON mitarbeiter_intern TO projektleitung;
+
+-- Projektleitung sieht kein Gehalt, kein Geburtsdatum.
+```
+
+**Why views?**
+
+- Restrict columns and rows
+- Privileges on the **view** instead of the table
+- In PostgreSQL the privileges of the **view owner** apply (`security_invoker` changes that)
+- Calculations are also possible (age group instead of date of birth)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE VIEW mitarbeiter_intern AS
+SELECT mnr, vname, nname, abt FROM mitarbeiter;
+
+REVOKE ALL ON mitarbeiter FROM projektleitung;
+GRANT SELECT ON mitarbeiter_intern TO projektleitung;
+
+-- Projektleitung sieht kein Gehalt, kein Geburtsdatum.
+```
+
+**Why views?**
+
+- Restrict columns and rows
+- Privileges on the **view** instead of the table
+- In PostgreSQL the privileges of the **view owner** apply (`security_invoker` changes that)
+- Calculations are also possible (age group instead of date of birth)
+:::
+:::
+
+## Row-level security (RLS)
+
+![](/en/vorlesung/bilder/vl07-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+ALTER TABLE mitarbeiter ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY eigene_abt ON mitarbeiter
+  FOR SELECT TO projektleitung
+  USING (abt = current_setting('app.abt')::int);
+
+-- Sitzung der Projektleitung der Entwicklung
+SET app.abt = '1';
+SELECT vname FROM mitarbeiter;   -- nur Abteilung 1
+```
+
+**Row-wise privileges**
+
+- Policy filters rows **in addition** to GRANT
+- `USING` for reading/changing, `WITH CHECK` for inserting
+- Multi-tenancy: each customer sees only their data
+- Owners and superusers are exempt (`FORCE ROW LEVEL SECURITY`)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+ALTER TABLE mitarbeiter ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY eigene_abt ON mitarbeiter
+  FOR SELECT TO projektleitung
+  USING (abt = current_setting('app.abt')::int);
+
+-- Sitzung der Projektleitung der Entwicklung
+SET app.abt = '1';
+SELECT vname FROM mitarbeiter;   -- nur Abteilung 1
+```
+
+**Row-wise privileges**
+
+- Policy filters rows **in addition** to GRANT
+- `USING` for reading/changing, `WITH CHECK` for inserting
+- Multi-tenancy: each customer sees only their data
+- Owners and superusers are exempt (`FORCE ROW LEVEL SECURITY`)
+:::
+:::
+
+## Checking privileges
+
+![](/en/vorlesung/bilder/vl07-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Rechte ansehen
+\dp mitarbeiter
+SELECT grantee, privilege_type
+  FROM information_schema.role_table_grants
+ WHERE table_name = 'mitarbeiter';
+
+-- Rolle testen
+SET ROLE projektleitung;
+SELECT gehalt FROM mitarbeiter;   -- ERROR: permission denied
+RESET ROLE;
+```
+
+**Testing is mandatory**
+
+- Test allowed **and** forbidden operations per role
+- Test with `SET ROLE` in the same script as the permission concept
+- Version privileges in migrations
+- Review regularly
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Rechte ansehen
+\dp mitarbeiter
+SELECT grantee, privilege_type
+  FROM information_schema.role_table_grants
+ WHERE table_name = 'mitarbeiter';
+
+-- Rolle testen
+SET ROLE projektleitung;
+SELECT gehalt FROM mitarbeiter;   -- ERROR: permission denied
+RESET ROLE;
+```
+
+**Testing is mandatory**
+
+- Test allowed **and** forbidden operations per role
+- Test with `SET ROLE` in the same script as the permission concept
+- Version privileges in migrations
+- Review regularly
+:::
+:::
+
+## Encryption and passwords
+
+![](/en/vorlesung/bilder/vl07-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- **Transport**: TLS between client and server (`sslmode=verify-full`)
+- **Data at rest**: disk encryption, transparent data encryption, encrypt backups
+- **Columns**: `pgcrypto` for especially sensitive fields (health data, IBAN)
+- **Passwords**: never in plain text, but with salt and a slow hash (bcrypt, Argon2)
+- **Secrets**: database passwords in environment variables or secret managers, not in code
+
+**Media informatics example**
+
+
+- A database access checked into a Git repository quickly ends up in public mirrors. Credentials belong in configuration outside the code.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- **Transport**: TLS between client and server (`sslmode=verify-full`)
+- **Data at rest**: disk encryption, transparent data encryption, encrypt backups
+- **Columns**: `pgcrypto` for especially sensitive fields (health data, IBAN)
+- **Passwords**: never in plain text, but with salt and a slow hash (bcrypt, Argon2)
+- **Secrets**: database passwords in environment variables or secret managers, not in code
+
+**Media informatics example**
+
+
+- A database access checked into a Git repository quickly ends up in public mirrors. Credentials belong in configuration outside the code.
+:::
+:::
+
+# Data protection (GDPR)
+
+## Principles under Art. 5 GDPR
+
+![](/en/vorlesung/bilder/vl07-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Principle | Meaning | Technical consequence |
+|---|---|---|
+| Lawfulness, transparency | legal basis, information | record of processing activities |
+| Purpose limitation | use only for defined purposes | separate data stores, privileges |
+| Data minimization | only necessary data | lean schema, views |
+| Accuracy | correct, current data | data quality, correction process |
+| Storage limitation | no longer than necessary | deletion concept, retention periods |
+| Integrity, confidentiality | protection against unauthorized access | privileges, encryption |
+| Accountability | proof of compliance | logs, documentation |
+
+**Note**
+
+
+- The slides explain technical aspects. They do not replace legal advice.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Principle | Meaning | Technical consequence |
+|---|---|---|
+| Lawfulness, transparency | legal basis, information | record of processing activities |
+| Purpose limitation | use only for defined purposes | separate data stores, privileges |
+| Data minimization | only necessary data | lean schema, views |
+| Accuracy | correct, current data | data quality, correction process |
+| Storage limitation | no longer than necessary | deletion concept, retention periods |
+| Integrity, confidentiality | protection against unauthorized access | privileges, encryption |
+| Accountability | proof of compliance | logs, documentation |
+
+**Note**
+
+
+- The slides explain technical aspects. They do not replace legal advice.
+:::
+:::
+
+## Personal data at PixelWerk
+
+| Data | Personal reference | Need for protection |
+|---|---|---|
+| Name, employee number | direct | normal |
+| Salary, date of birth, address | direct | elevated (personnel file) |
+| Hour bookings | direct, performance and behavior reference | elevated |
+| Skills, languages | direct | normal |
+| Sick days, severe disability | special category (Art. 9) | very high, not in the sample schema |
+| Game telemetry with device ID | online identifier, usually relatable to a person | depends on purpose and consent |
+
+## Data minimization in the schema
+
+![](/en/vorlesung/bilder/vl07-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Instead of … | better … | Reason |
+|---|---|---|
+| gebdatum DATE | year of birth or age group | Analysis only needs the age |
+| full address in analysis | only postal-code area | Analysis by region is sufficient |
+| IP address permanently in logs | truncated (e.g. last octet) or hashed | avoid tracking |
+| Free-text notes about persons | structured, necessary fields | control over content |
+
+**Principle**
+
+
+- Data that is not collected cannot be lost and cannot be misused.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Instead of … | better … | Reason |
+|---|---|---|
+| gebdatum DATE | year of birth or age group | Analysis only needs the age |
+| full address in analysis | only postal-code area | Analysis by region is sufficient |
+| IP address permanently in logs | truncated (e.g. last octet) or hashed | avoid tracking |
+| Free-text notes about persons | structured, necessary fields | control over content |
+
+**Principle**
+
+
+- Data that is not collected cannot be lost and cannot be misused.
+:::
+:::
+
+## Data subject rights and technical implementation
+
+![](/en/vorlesung/bilder/vl07-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Right | Article | Implementation in the database |
+|---|---|---|
+| Access | Art. 15 | Query across all tables with personal reference, export (JSON) |
+| Rectification | Art. 16 | UPDATE with logging |
+| Erasure | Art. 17 | Delete or anonymize; observe retention periods |
+| Restriction | Art. 18 | blocking flag, access block |
+| Data portability | Art. 20 | machine-readable export (CSV, JSON) |
+
+**Design**
+
+
+- If the personal reference is scattered across many tables, access or deletion becomes expensive. A central person key makes this easier.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Right | Article | Implementation in the database |
+|---|---|---|
+| Access | Art. 15 | Query across all tables with personal reference, export (JSON) |
+| Rectification | Art. 16 | UPDATE with logging |
+| Erasure | Art. 17 | Delete or anonymize; observe retention periods |
+| Restriction | Art. 18 | blocking flag, access block |
+| Data portability | Art. 20 | machine-readable export (CSV, JSON) |
+
+**Design**
+
+
+- If the personal reference is scattered across many tables, access or deletion becomes expensive. A central person key makes this easier.
+:::
+:::
+
+## Deletion concept
+
+![](/en/vorlesung/bilder/vl07-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Data category | Retention | Measure |
+|---|---|---|
+| Master data of former employees | until the end of the retention period (e.g. 6 to 10 years for accounting records, under tax law) | block, then delete |
+| Application documents | a few months after conclusion | automatic deletion |
+| Hour bookings | depending on purpose, billing | pseudonymize, delete later |
+| Access and audit logs | short-term, limited | rolling deletion |
+
+**Technique**
+
+
+- Column `loeschen_ab DATE` and a daily job: `DELETE … WHERE loeschen_ab < CURRENT_DATE`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Data category | Retention | Measure |
+|---|---|---|
+| Master data of former employees | until the end of the retention period (e.g. 6 to 10 years for accounting records, under tax law) | block, then delete |
+| Application documents | a few months after conclusion | automatic deletion |
+| Hour bookings | depending on purpose, billing | pseudonymize, delete later |
+| Access and audit logs | short-term, limited | rolling deletion |
+
+**Technique**
+
+
+- Column `loeschen_ab DATE` and a daily job: `DELETE … WHERE loeschen_ab < CURRENT_DATE`.
+:::
+:::
+
+## Anonymizing with SQL
+
+![](/en/vorlesung/bilder/vl07-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Mitarbeiter 6 verlässt das Studio:
+-- Personenbezug entfernen, Buchungen behalten
+BEGIN;
+UPDATE mitarbeiter
+   SET vname = 'gelöscht',
+       nname = 'ID-' || mnr,
+       gebdatum = NULL,
+       ort = NULL,
+       gehalt = NULL
+ WHERE mnr = 6;
+COMMIT;
+```
+
+**Anonymization**
+
+- Personal reference removed permanently
+- Statistics remain possible (hours, department)
+- Careful: the combination of department, entry date and skill can re-identify
+- Only if data can really no longer be traced back does the GDPR no longer apply.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Mitarbeiter 6 verlässt das Studio:
+-- Personenbezug entfernen, Buchungen behalten
+BEGIN;
+UPDATE mitarbeiter
+   SET vname = 'gelöscht',
+       nname = 'ID-' || mnr,
+       gebdatum = NULL,
+       ort = NULL,
+       gehalt = NULL
+ WHERE mnr = 6;
+COMMIT;
+```
+
+**Anonymization**
+
+- Personal reference removed permanently
+- Statistics remain possible (hours, department)
+- Careful: the combination of department, entry date and skill can re-identify
+- Only if data can really no longer be traced back does the GDPR no longer apply.
+:::
+:::
+
+## Anonymization vs. pseudonymization
+
+![](/en/vorlesung/bilder/vl07-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+|  | Anonymization | Pseudonymization |
+|---|---|---|
+| Reversible? | no | yes, with additional information (key) |
+| GDPR applicable? | no | yes |
+| Example | Name and date of birth deleted, only age group | Name replaced by pseudonym, mapping table stored separately |
+| Use | analyses, publication | development and test data, analyses with later mapping |
+
+**Tools**
+
+
+- Hashing with salt/pepper (`pgcrypto`), tokenization, generalization (age → age group), k-anonymity.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | Anonymization | Pseudonymization |
+|---|---|---|
+| Reversible? | no | yes, with additional information (key) |
+| GDPR applicable? | no | yes |
+| Example | Name and date of birth deleted, only age group | Name replaced by pseudonym, mapping table stored separately |
+| Use | analyses, publication | development and test data, analyses with later mapping |
+
+**Tools**
+
+
+- Hashing with salt/pepper (`pgcrypto`), tokenization, generalization (age → age group), k-anonymity.
+:::
+:::
+
+## Pseudonymization: separate mapping
+
+![](/en/vorlesung/bilder/vl07-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE SCHEMA geheim;
+CREATE TABLE geheim.zuordnung (
+  pseudonym UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  mnr       INTEGER UNIQUE NOT NULL
+);
+
+CREATE SCHEMA analytik;
+CREATE VIEW analytik.stunden AS
+SELECT z.pseudonym, a.pnr, a.stunden
+  FROM arbeitet_an a
+  JOIN geheim.zuordnung z ON z.mnr = a.mnr;
+
+GRANT USAGE ON SCHEMA analytik TO analyst;
+GRANT SELECT ON analytik.stunden TO analyst;
+-- analyst hat keinen Zugriff auf Schema geheim
+```
+
+**Idea**
+
+- Analysts see only the pseudonym
+- Mapping table in its own schema with strict access
+- Deleting the mapping makes the data anonymous
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE SCHEMA geheim;
+CREATE TABLE geheim.zuordnung (
+  pseudonym UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  mnr       INTEGER UNIQUE NOT NULL
+);
+
+CREATE SCHEMA analytik;
+CREATE VIEW analytik.stunden AS
+SELECT z.pseudonym, a.pnr, a.stunden
+  FROM arbeitet_an a
+  JOIN geheim.zuordnung z ON z.mnr = a.mnr;
+
+GRANT USAGE ON SCHEMA analytik TO analyst;
+GRANT SELECT ON analytik.stunden TO analyst;
+-- analyst hat keinen Zugriff auf Schema geheim
+```
+
+**Idea**
+
+- Analysts see only the pseudonym
+- Mapping table in its own schema with strict access
+- Deleting the mapping makes the data anonymous
+:::
+:::
+
+## Privacy by design and by default (Art. 25)
+
+| Measure | Implementation |
+|---|---|
+| Data economy | only necessary columns, check mandatory fields |
+| Defaults | restrictive privileges, tracking off by default (opt-in) |
+| Separation | test, development and production; test data pseudonymized |
+| Logging | log accesses to especially sensitive tables |
+| Automate deletion | deadlines in the schema, jobs, tests |
+| Encryption | transport and data at rest |
+
+## Data protection in media projects
+
+![](/en/vorlesung/bilder/vl07-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- **Tracking and telemetry**: consent, purpose limitation, deletion periods, device IDs
+- **Images and videos**: recognizable persons are personal data; face recognition is especially critical
+- **User-generated content**: deletion on request also from backups and caches
+- **AI training**: origin of the data, legal basis, deletability
+- **Minors**: special requirements for games and apps
+
+**In practice**
+
+
+- A game backend stores chat messages: how long, who may read along, how do you delete on request?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- **Tracking and telemetry**: consent, purpose limitation, deletion periods, device IDs
+- **Images and videos**: recognizable persons are personal data; face recognition is especially critical
+- **User-generated content**: deletion on request also from backups and caches
+- **AI training**: origin of the data, legal basis, deletability
+- **Minors**: special requirements for games and apps
+
+**In practice**
+
+
+- A game backend stores chat messages: how long, who may read along, how do you delete on request?
+:::
+:::
+
+## Exercise: permission and deletion concept
+
+![](/en/vorlesung/bilder/vl07-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Create roles `personal`, `projektleitung`, `entwicklung`, `analyst`
+- GRANTs by the principle of least privilege, test with `SET ROLE` (allowed and forbidden)
+- Trigger for price and salary changes with `audit_log`
+- Procedure `mitarbeiter_anonymisieren(mnr)` and query for expired retention periods
+- Bonus: row-level security for departments
+
+**Exercise sheet 7**
+
+
+- PixelWerk case study, working time approx. 3 hours.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Create roles `personal`, `projektleitung`, `entwicklung`, `analyst`
+- GRANTs by the principle of least privilege, test with `SET ROLE` (allowed and forbidden)
+- Trigger for price and salary changes with `audit_log`
+- Procedure `mitarbeiter_anonymisieren(mnr)` and query for expired retention periods
+- Bonus: row-level security for departments
+
+**Exercise sheet 7**
+
+
+- PixelWerk case study, working time approx. 3 hours.
+:::
+:::
+
+## Quiz: constraint or trigger?
+
+![](/en/vorlesung/bilder/vl07-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Which of the rules can be implemented as a CHECK constraint, which only by trigger or application? (a) salary ≥ 0, (b) department manager must work in the department, (c) gender in {W, M, D}, (d) sum of weekly hours ≤ 40
+
+- (a) and (c): CHECK (one row, only own columns)
+- (b) and (d): trigger (several tables or rows)
+- Alternative for (b): composite foreign key with helper structure
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Which of the rules can be implemented as a CHECK constraint, which only by trigger or application? (a) salary ≥ 0, (b) department manager must work in the department, (c) gender in {W, M, D}, (d) sum of weekly hours ≤ 40
+
+- (a) and (c): CHECK (one row, only own columns)
+- (b) and (d): trigger (several tables or rows)
+- Alternative for (b): composite foreign key with helper structure
+:::
+:::
+
+## Summary
+
+- Constraints ensure integrity declaratively; limit: single rows only
+- Triggers and procedures cover complex rules but require discipline
+- Roles and GRANT/REVOKE implement least privilege; views and RLS refine it
+- Encryption and secret management are part of the overall concept
+- GDPR: data minimization, deletion concept, anonymization/pseudonymization, privacy by design
+- Data protection is a design decision, not an afterthought
+
+## Outlook and exercise
+
+**Next lecture: transactions I**
+
+- ACID, serializability, anomalies, isolation levels
+**Exercise 7**
+
+- Integrity, triggers, permissions, data protection
+**Literature**
+
+- Kleuker: Grundkurs Datenbankentwicklung, ch. 9
+- PostgreSQL documentation: triggers, privileges, row security policies
+- GDPR Art. 5, 15 to 20, 25, 32

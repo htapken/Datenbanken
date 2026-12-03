@@ -1,0 +1,98 @@
+---
+title: "Exercise Sheet 4: SQL I: DDL, DML, Selection and Joins"
+subtitle: "Issued week 4 · Due week 5 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung04_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 4 (SQL I) | Week 4 → week 5 | 90 minutes exercise + approx. 2 to 3 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Create tables with DDL and maintain them with INSERT/UPDATE/DELETE
+- Formulate selections with comparisons, LIKE, IN, BETWEEN and CASE
+- Handle NULL values and three-valued logic correctly
+- Link data via inner, left and self joins
+- Recognize typical SQL errors
+
+## Preparation and tools
+
+- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`)
+- Documentation: PostgreSQL manual, chapters 2 and 5
+
+## Starting point
+
+All tasks refer to the PixelWerk database (tables `abteilung`, `mitarbeiter`, `projekt`, `arbeitet_an`, `meilenstein`, `abt_standort`). Run each query and check the result for plausibility.
+
+## Task 1: DDL and DML (15 points)
+
+Create the table `mit_kompetenz`: `mnr` (foreign key to `mitarbeiter`), `kompetenz` (text) and `niveau` (1 to 5, CHECK). The primary key is (`mnr`, `kompetenz`). Insert at least eight rows for five employees. Then increase the level of employee 2 in "C#" by 1, and delete all competencies with level 1.
+
+## Task 2: Selection and expressions (20 points)
+
+Write:
+
+1. Employees with a salary between 50,000 and 65,000 (inclusive), sorted by last name
+2. Employees whose first name starts with G or H
+3. Employees of departments 1 or 3 with a salary over 55,000
+4. For department 2: first name, salary and the monthly salary (annual salary / 12) rounded to whole euros as `monatlich`
+5. All employees with a salary band: "niedrig" (below 50,000), "mittel" (up to 65,000), "hoch" (above)
+
+## Task 3: NULL (15 points)
+
+Answer with SQL:
+
+1. Which employees have no department?
+2. How many employees are there, and for how many is the department known? (one statement, two columns)
+3. Employees who **do not** work in department 1, including those without a department
+4. Which departments have no head?
+5. Explain why `WHERE abt <> 1` does not return Jonas Berg.
+
+## Task 4: Joins (30 points)
+
+Write using **explicit** JOIN syntax:
+
+1. First name and department name of all female employees
+2. All employees with department name, including those without a department
+3. Project title, milestone name and due date, sorted by due date
+4. Employee name, project title and hours for all bookings of department 1 (three tables)
+5. Subordinate and supervisor (names) for all employees with a supervisor (self join)
+6. Department name and name of the head (only departments with a head)
+
+## Task 5: Set operations (10 points)
+
+(a) Staff numbers of all employees who are in department 1 **or** work on project 1 (without duplicates). (b) First names of all employees except those of department 1 (without duplicates, via set operation).
+
+## Task 6: Error hunt (10 points)
+
+The following statements contain errors or are dangerous. Describe the problem and correct the statement:
+
+1. `SELECT * FROM mitarbeiter WHERE abt = NULL;`
+2. `UPDATE mitarbeiter SET gehalt = 1.1 * gehalt;` (intent: raise only in department 2)
+3. `SELECT vname FROM mitarbeiter ORDER BY gehalt LIMIT 3 WHERE abt = 1;`
+4. `INSERT INTO abteilung (abtnr, aname) VALUES (5, 'Support');`
+5. `SELECT vname, aname FROM mitarbeiter JOIN abteilung;`
+
+## Submission
+
+- SQL script `uebung04.sql` with a comment per task (e.g. `-- 2c`); it must run without errors on a fresh database
+- Task 6: Short justification for each error (as a comment in the script)
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | DDL and DML | 15 |  |
+| 2 | Selection and expressions | 20 |  |
+| 3 | NULL | 15 |  |
+| 4 | Joins | 30 |  |
+| 5 | Set operations | 10 |  |
+| 6 | Error hunt | 10 |  |
+|  | Total | 100 |  |
+

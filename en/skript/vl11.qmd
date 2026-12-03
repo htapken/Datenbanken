@@ -1,0 +1,13 @@
+---
+title: "Lecture 11 · NoSQL I"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl11.html) · [⬇ PDF](../vorlesung/downloads/vl11.pdf) · [⬇ PPTX](../vorlesung/downloads/vl11.pptx)
+
+{{< include ../vorlesung/_vl11-inhalt.qmd >}}

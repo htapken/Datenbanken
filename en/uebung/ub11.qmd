@@ -1,0 +1,70 @@
+---
+title: "Exercise Sheet 11: NoSQL I: Redis, MongoDB and PostgreSQL JSONB"
+subtitle: "Issued week 11 · Due week 12 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung11_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 11 (NoSQL I) | Week 11 → week 12 | 90 minutes exercise + approx. 2 to 3 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Try out key-value (Redis) and document database (MongoDB) in practice
+- Implement the same case study as a document model and with JSONB in PostgreSQL
+- Compare access patterns, consistency and operating effort of the systems
+
+## Preparation and tools
+
+- Docker containers: `redis` and `mongo` (alternatively `mongosh` on a MongoDB Atlas instance); PostgreSQL with PixelWerk
+- Files: `uebung11_assets.sql`, `uebung11_projekte.js`
+- Split within the group: one person each starts with Redis or MongoDB; JSONB together
+
+## Starting point
+
+PixelWerk is checking whether specialized systems make sense: sessions and leaderboards for Dungeon Dash (key-value), a project catalog as documents and an asset catalog with variable metadata. Graph and vector search follow in exercise sheet 12.
+
+## Task 1: Redis: sessions, counters, profiles, leaderboard (30 points)
+
+Start Redis and run with `redis-cli`: (a) store and read a session with a TTL of 1 hour, (b) increment an access counter for project 1 twice, (c) a player profile as a hash with name, level and points, (d) a leaderboard (sorted set) with four players, top 3 with points and the rank of "ben", (e) raise "david" by 1500 points and output the top 3 again. Explain why `INCR` is correct without a transaction.
+
+## Task 2: MongoDB: projects as documents (40 points)
+
+Store the four projects as documents in the collection `projekt` (document structure: `_id`, `titel`, `standort`, `abteilung`, `budget`, `team` (array with `mnr`, `name`, `stunden`), `meilensteine` (array with `nr`, `name`, `faellig`)). The documents are in the file `uebung11_projekte.js` (derived from the PostgreSQL database): load them into `mongosh` and check that four documents exist. Formulate:
+
+1. All projects with a budget over 100,000: only title and budget, descending by budget
+2. Add a new milestone "Release" (nr 3) to project 2
+3. Projects that have a milestone on or after 1 Apr 2026 (`$elemMatch`)
+4. Aggregation: total hours per employee across all projects, top 3
+5. An index design: which query 1 to 4 benefits from which index?
+
+## Task 3: PostgreSQL JSONB (30 points)
+
+Load `uebung11_assets.sql` (table `asset` with JSONB metadata). Solve:
+
+1. All assets with license "intern" (operator `@>`)
+2. All audio assets with more than 100 bpm (type cast needed)
+3. For each asset the individual tags as rows (title, tag), sorted by title
+4. Number of assets per tag (most frequent first)
+5. Index: create a GIN index on `meta` and show with which operator it can be used (with such small data possibly `SET enable_seqscan = off`).
+
+## Submission
+
+- Report (PDF, max. 4 pages) with all commands and outputs (screenshots or text)
+- Command sequences as text files
+- Short comparison (5 sentences): when would you choose MongoDB, when PostgreSQL with JSONB for the asset catalog?
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Redis: sessions, counters, profiles, leaderboard | 30 |  |
+| 2 | MongoDB: projects as documents | 40 |  |
+| 3 | PostgreSQL JSONB | 30 |  |
+|  | Total | 100 |  |
+

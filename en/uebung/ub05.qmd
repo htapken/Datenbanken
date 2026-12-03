@@ -1,0 +1,82 @@
+---
+title: "Exercise Sheet 5: SQL II: Aggregation, Subqueries, CTEs, Window Functions, Views"
+subtitle: "Issued week 5 · Due week 6 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung05_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 5 (SQL II) | Week 5 → week 6 | 90 minutes exercise + approx. 3 to 4 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Create grouped analyses with GROUP BY and HAVING
+- Use subqueries (scalar, IN, EXISTS, correlated) confidently
+- Structure queries with CTEs and resolve hierarchies recursively
+- Compute rankings and running totals with window functions
+- Create views and materialized views
+
+## Preparation and tools
+
+- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`)
+- Lecture 5, PostgreSQL documentation "Window Functions" and "WITH Queries"
+
+## Task 1: Aggregation (20 points)
+
+1. Total hours and number of participants per project (title), descending by total hours
+2. Number of employees and average salary per department. Departments without employees **must also** appear (count 0)
+3. Departments whose average salary is above 55,000
+4. Employees (name) who have booked more than 30 weekly hours in total
+
+## Task 2: Subqueries (25 points)
+
+1. Employees who earn more than the average of all
+2. Employees without a project assignment (with `NOT EXISTS`)
+3. Employees who earn more than the average of **their** department (correlated subquery)
+4. Projects on which **no** employee of department 3 works
+5. Employees who work on **all** projects of department 1 (double `NOT EXISTS`)
+
+## Task 3: CTEs and recursion (15 points)
+
+1. With a CTE: budget per booked hour (`budget / gesamtstunden`) for each project, sorted descending
+2. Recursive: all direct and indirect subordinates of Clara Wolf (mnr 3) with level (1 = direct)
+
+## Task 4: Window functions (20 points)
+
+1. Rank of each employee by salary within their department (`RANK`)
+2. The employee with the highest salary per department (top 1 per group)
+3. Deviation of the salary from the department average (without subquery, using `OVER`)
+4. Running total of hours per project, sorted by `mnr`
+
+## Task 5: Views (15 points)
+
+1. Create the view `mitarbeiter_intern` with `mnr`, `vname`, `nname`, `abteilung` (name): without salary and date of birth. Employees without a department should also be included.
+2. Create the view `abt_statistik` (department, count, average salary).
+3. Create the materialized view `projekt_stunden` (project title, total hours). Change a booking and compare view and materialized view before and after `REFRESH`.
+
+## Task 6: Your own question (5 points)
+
+For each project, output the next due milestone from the reference date 1 March 2026 (project title, name, date). Projects without a later milestone are omitted.
+
+## Submission
+
+- SQL script `uebung05.sql` with a comment per task
+- For tasks 2c and 4b: two sentences each on which formulation you prefer and why
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Aggregation | 20 |  |
+| 2 | Subqueries | 25 |  |
+| 3 | CTEs and recursion | 15 |  |
+| 4 | Window functions | 20 |  |
+| 5 | Views | 15 |  |
+| 6 | Own question | 5 |  |
+|  | Total | 100 |  |
+

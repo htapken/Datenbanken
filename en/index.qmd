@@ -30,79 +30,79 @@ format:
 <div class="ch"><div class="ico">🧩</div><div><div class="kap">Lecture 2 · Week 2</div><h2>Conceptual Modeling</h2></div></div>
 <p>ER/EER model after Elmasri, cardinality, participation, weak entity types, specialization</p>
 <div class="tags"><span>51 slides</span><span>Exercise: ER/EER modeling (equipment rental)</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl02.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl02.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl02.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl02.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl02.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub02.html">Sheet 2</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🔗</div><div><div class="kap">Lecture 3 · Week 3</div><h2>Relational Model</h2></div></div>
 <p>Relations, keys, integrity, relational algebra, mapping ER/EER → relational</p>
 <div class="tags"><span>42 slides</span><span>Exercise: Relational schema, SQL DDL, algebra</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl03.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl03.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl03.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl03.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl03.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub03.html">Sheet 3</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🔎</div><div><div class="kap">Lecture 4 · Week 4</div><h2>SQL I</h2></div></div>
 <p>DDL, DML, SELECT, NULL, joins, set operations</p>
 <div class="tags"><span>47 slides</span><span>Exercise: SQL queries with selection and joins</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl04.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl04.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl04.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl04.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl04.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub04.html">Sheet 4</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🧮</div><div><div class="kap">Lecture 5 · Week 5</div><h2>SQL II</h2></div></div>
 <p>Aggregation, subqueries, CTEs, window functions, views</p>
 <div class="tags"><span>49 slides</span><span>Exercise: Advanced SQL (CTEs, window functions, views)</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl05.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl05.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl05.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl05.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl05.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub05.html">Sheet 5</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🧱</div><div><div class="kap">Lecture 6 · Week 6</div><h2>Normalization and Data Quality</h2></div></div>
 <p>Anomalies, functional dependencies, 1NF to BCNF, denormalization, data quality</p>
 <div class="tags"><span>44 slides</span><span>Exercise: Normalization, design critique, data quality</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl06.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl06.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl06.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl06.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl06.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub06.html">Sheet 6</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🛡️</div><div><div class="kap">Lecture 7 · Week 7</div><h2>Integrity, Permissions and Data Protection</h2></div></div>
 <p>Constraints, triggers, procedures, roles, GRANT, row-level security, GDPR</p>
 <div class="tags"><span>44 slides</span><span>Exercise: Triggers, permission concept, deletion concept</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl07.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl07.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl07.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl07.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl07.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub07.html">Sheet 7</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🔄</div><div><div class="kap">Lecture 8 · Week 8</div><h2>Transactions</h2></div></div>
 <p>ACID, anomalies, serializability, isolation levels, locks, deadlocks, MVCC, WAL, recovery</p>
 <div class="tags"><span>50 slides</span><span>Exercise: Isolation, locks, deadlocks (two to three sessions)</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl08.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl08.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl08.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl08.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl08.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub08.html">Sheet 8</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">⚡</div><div><div class="kap">Lecture 9 · Week 9</div><h2>Indexes and Query Optimization</h2></div></div>
 <p>B+ trees, index types, join algorithms, EXPLAIN, tuning</p>
 <div class="tags"><span>47 slides</span><span>Exercise: Indexes and EXPLAIN: measuring performance</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl09.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl09.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl09.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl09.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl09.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub09.html">Sheet 9</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🔌</div><div><div class="kap">Lecture 10 · Week 10</div><h2>Database Access from Programs</h2></div></div>
 <p>JDBC, Python, prepared statements, SQL injection, ORM, connection pooling</p>
 <div class="tags"><span>46 slides</span><span>Exercise: Application with database connection, SQL injection</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl10.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl10.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl10.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl10.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl10.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub10.html">Sheet 10</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">📦</div><div><div class="kap">Lecture 11 · Week 11</div><h2>NoSQL I</h2></div></div>
 <p>CAP, consistency models, key-value (Redis), document (MongoDB), JSONB</p>
 <div class="tags"><span>46 slides</span><span>Exercise: Redis, MongoDB, PostgreSQL JSONB</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl11.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl11.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl11.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl11.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl11.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub11.html">Sheet 11</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🕸️</div><div><div class="kap">Lecture 12 · Week 12</div><h2>NoSQL II and AI</h2></div></div>
 <p>Graph (Cypher), wide-column, time series, vector databases, RAG</p>
 <div class="tags"><span>46 slides</span><span>Exercise: Graph (Neo4j), vector search (pgvector), technology decision</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl12.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl12.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl12.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl12.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl12.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub12.html">Sheet 12</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🌐</div><div><div class="kap">Lecture 13 · Week 13</div><h2>Distributed Databases, Analytics, Trends</h2></div></div>
 <p>Replication, sharding, consensus, NewSQL, OLAP, data warehouse, lakehouse, trends</p>
 <div class="tags"><span>42 slides</span><span>Exercise: Star schema, OLAP, quorum, backup and WAL, architecture</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl13.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl13.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl13.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl13.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl13.pptx">⬇ PPTX</a></div><div class="lbl">Exercise</div><div class="lnk"><a class="btn" href="uebung/ub13.html">Sheet 13</a></div></div>
 </article>
 <article class="card">
 <div class="ch"><div class="ico">🏁</div><div><div class="kap">Lecture 14 · Week 14</div><h2>Summary</h2></div></div>
 <p>Review of all topics, cheat sheet, exam preparation</p>
 <div class="tags"><span>35 slides</span><span>Exercise: (no new sheet; submission of sheet 13)</span></div>
-<div class="links"><div class="lbl">Status</div><div class="lnk"><span class="btn">English version in preparation</span> <a class="btn" href="../vorlesung/vl14.html">🇩🇪 German slides</a></div></div>
+<div class="links"><div class="lbl">Slides</div><div class="lnk"><a class="btn pri" href="vorlesung/vl14.html">▶ Open</a></div><div class="lbl">Study script</div><div class="lnk"><a class="btn" href="skript/vl14.html">Read</a></div><div class="lbl">Download</div><div class="lnk"><a class="btn" href="vorlesung/downloads/vl14.pdf">⬇ PDF</a><a class="btn" href="vorlesung/downloads/vl14.pptx">⬇ PPTX</a></div></div>
 </article>
 </section>
 <p class="note">Note: Table and column names in the database (e.g. <code>mitarbeiter</code>, <code>abteilung</code>) deliberately stay German, as in the SQL scripts. Model solutions are not published.</p>

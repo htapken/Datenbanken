@@ -1,0 +1,11 @@
+---
+title: "Database Access from Programs"
+subtitle: "Lecture 10 · Module Databases (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Osnabrück University of Applied Sciences · Faculty IuI"
+lang: en
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl10.html">📖 Study script</a> · <a href="../index.html">Overview</a>'
+---
+
+{{< include _vl10-inhalt.qmd >}}

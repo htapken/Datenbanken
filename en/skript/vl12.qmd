@@ -1,0 +1,13 @@
+---
+title: "Lecture 12 · NoSQL II and AI"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl12.html) · [⬇ PDF](../vorlesung/downloads/vl12.pdf) · [⬇ PPTX](../vorlesung/downloads/vl12.pptx)
+
+{{< include ../vorlesung/_vl12-inhalt.qmd >}}

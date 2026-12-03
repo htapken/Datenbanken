@@ -9,5 +9,17 @@ format:
 Exercises are worked on weekly (issued in week *x*, due in week *x*+1) in groups of 2 students.
 
 - [Exercise Sheet 1: Setup and First Queries](ub01.qmd) · [DOCX](downloads/Uebung01_Aufgabenblatt.docx)
+- [Exercise Sheet 2: ER and EER Modeling: Equipment Rental](ub02.qmd) · [DOCX](downloads/Uebung02_Aufgabenblatt.docx)
+- [Exercise Sheet 3: Relational Model and SQL DDL](ub03.qmd) · [DOCX](downloads/Uebung03_Aufgabenblatt.docx)
+- [Exercise Sheet 4: SQL I: DDL, DML, Selection and Joins](ub04.qmd) · [DOCX](downloads/Uebung04_Aufgabenblatt.docx)
+- [Exercise Sheet 5: SQL II: Aggregation, Subqueries, CTEs, Window Functions, Views](ub05.qmd) · [DOCX](downloads/Uebung05_Aufgabenblatt.docx)
+- [Exercise Sheet 6: Normalization, Design Critique and Data Quality](ub06.qmd) · [DOCX](downloads/Uebung06_Aufgabenblatt.docx)
+- [Exercise Sheet 7: Integrity, Triggers, Permissions and Data Protection](ub07.qmd) · [DOCX](downloads/Uebung07_Aufgabenblatt.docx)
+- [Exercise Sheet 8: Transactions: Isolation, Locks and Deadlocks](ub08.qmd) · [DOCX](downloads/Uebung08_Aufgabenblatt.docx)
+- [Exercise Sheet 9: Indexes and EXPLAIN: Measuring and Improving Performance](ub09.qmd) · [DOCX](downloads/Uebung09_Aufgabenblatt.docx)
+- [Exercise Sheet 10: Application with Database Connection and SQL Injection](ub10.qmd) · [DOCX](downloads/Uebung10_Aufgabenblatt.docx)
+- [Exercise Sheet 11: NoSQL I: Redis, MongoDB and PostgreSQL JSONB](ub11.qmd) · [DOCX](downloads/Uebung11_Aufgabenblatt.docx)
+- [Exercise Sheet 12: NoSQL II: Graph (Cypher), Vector Search (pgvector) and Technology Decision](ub12.qmd) · [DOCX](downloads/Uebung12_Aufgabenblatt.docx)
+- [Exercise Sheet 13: Distributed Databases, Analytics and Operations: Star Schema, OLAP, Quorum, Backup](ub13.qmd) · [DOCX](downloads/Uebung13_Aufgabenblatt.docx)
 
-Remaining sheets: English versions in preparation, see the [German sheets](../../uebung/index.html). Data basis (PixelWerk Studio): [`pw_schema.sql`](../../uebung/daten/pw_schema.sql), [`pw_daten.sql`](../../uebung/daten/pw_daten.sql).
+The sheets are also available in [German](../../uebung/index.html) (including the model solutions only in the lecturer version). Data basis (PixelWerk Studio): [`pw_schema.sql`](../../uebung/daten/pw_schema.sql), [`pw_daten.sql`](../../uebung/daten/pw_daten.sql).

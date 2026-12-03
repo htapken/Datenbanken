@@ -1,0 +1,1605 @@
+## Agenda
+
+- Why bad designs produce anomalies
+- Functional dependencies, closure, canonical cover
+- Normal forms 1NF, 2NF, 3NF, BCNF (briefly 4NF)
+- Decomposition: losslessness and dependency preservation
+- Deliberate denormalization
+- Data quality: dimensions, rules, cleansing
+
+## Learning objectives
+
+![](/en/vorlesung/bilder/vl06-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Know**
+
+
+- Anomalies and normal forms
+- Dimensions of data quality
+
+**Understand**
+
+
+- Read and derive functional dependencies
+- When denormalization makes sense
+
+**Apply**
+
+
+- Decompose relations up to BCNF
+- Formulate data quality rules in SQL
+
+**Key question**
+
+
+- If the department "Audio" is renamed to graphics: in how many places must you change it, and what goes wrong?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Know**
+
+
+- Anomalies and normal forms
+- Dimensions of data quality
+
+**Understand**
+
+
+- Read and derive functional dependencies
+- When denormalization makes sense
+
+**Apply**
+
+
+- Decompose relations up to BCNF
+- Formulate data quality rules in SQL
+
+**Key question**
+
+
+- If the department "Audio" is renamed to graphics: in how many places must you change it, and what goes wrong?
+:::
+:::
+
+# Motivation: redundancy and anomalies
+
+## The "everything in one table" relation
+
+![](/en/vorlesung/bilder/vl06-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Entwurf eines Praktikanten
+CREATE TABLE stunden_alles AS
+SELECT m.mnr, m.vname, m.abt, a.aname,
+       p.pnr, p.ptitel, w.stunden
+  FROM mitarbeiter m
+  JOIN abteilung a ON a.abtnr = m.abt
+  JOIN arbeitet_an w ON w.mnr = m.mnr
+  JOIN projekt p ON p.pnr = w.pnr;
+```
+
+**Excerpt**
+
+
+| mnr | vname | abt | aname | pnr | ptitel | stunden |
+|---|---|---|---|---|---|---|
+| 2 | Ben | 1 | Entwicklung | 1 | Dungeon Dash | 20 |
+| 2 | Ben | 1 | Entwicklung | 2 | AR-Museumsführer | 15 |
+| 3 | Clara | 1 | Entwicklung | 1 | Dungeon Dash | 10 |
+| 3 | Clara | 1 | Entwicklung | 2 | AR-Museumsführer | 15 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Entwurf eines Praktikanten
+CREATE TABLE stunden_alles AS
+SELECT m.mnr, m.vname, m.abt, a.aname,
+       p.pnr, p.ptitel, w.stunden
+  FROM mitarbeiter m
+  JOIN abteilung a ON a.abtnr = m.abt
+  JOIN arbeitet_an w ON w.mnr = m.mnr
+  JOIN projekt p ON p.pnr = w.pnr;
+```
+
+**Excerpt**
+
+
+| mnr | vname | abt | aname | pnr | ptitel | stunden |
+|---|---|---|---|---|---|---|
+| 2 | Ben | 1 | Entwicklung | 1 | Dungeon Dash | 20 |
+| 2 | Ben | 1 | Entwicklung | 2 | AR-Museumsführer | 15 |
+| 3 | Clara | 1 | Entwicklung | 1 | Dungeon Dash | 10 |
+| 3 | Clara | 1 | Entwicklung | 2 | AR-Museumsführer | 15 |
+:::
+:::
+
+## Three anomalies
+
+![](/en/vorlesung/bilder/vl06-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Anomaly | Example in the universal relation | Consequence |
+|---|---|---|
+| Update anomaly | Department "Entwicklung" is renamed to "Software": 7 rows to adjust | forgotten rows: inconsistent names |
+| Insertion anomaly | New department "Marketing" without employees and projects | impossible without artificial NULL rows |
+| Deletion anomaly | Delete the last hour booking of Eva (Grafik) | Information about Eva and the department disappears |
+
+**Cause**
+
+
+- One relation contains **several facts** (employee, department, project, booking). Normalization separates them.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Anomaly | Example in the universal relation | Consequence |
+|---|---|---|
+| Update anomaly | Department "Entwicklung" is renamed to "Software": 7 rows to adjust | forgotten rows: inconsistent names |
+| Insertion anomaly | New department "Marketing" without employees and projects | impossible without artificial NULL rows |
+| Deletion anomaly | Delete the last hour booking of Eva (Grafik) | Information about Eva and the department disappears |
+
+**Cause**
+
+
+- One relation contains **several facts** (employee, department, project, booking). Normalization separates them.
+:::
+:::
+
+## Goals and price of normalization
+
+![](/en/vorlesung/bilder/vl06-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Gain**
+
+
+- Redundancy decreases
+- no update, insertion or deletion anomalies
+- Integrity can be secured through keys
+
+**Price**
+
+
+- more tables, more joins
+- more complex queries
+- possibly slower reads
+
+**Decision**
+
+
+- OLTP: normalize (3NF/BCNF)
+- Analytics: denormalize deliberately
+- Knowledge before performance tricks
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Gain**
+
+
+- Redundancy decreases
+- no update, insertion or deletion anomalies
+- Integrity can be secured through keys
+
+**Price**
+
+
+- more tables, more joins
+- more complex queries
+- possibly slower reads
+
+**Decision**
+
+
+- OLTP: normalize (3NF/BCNF)
+- Analytics: denormalize deliberately
+- Knowledge before performance tricks
+:::
+:::
+
+# Functional dependencies
+
+## Functional dependency (FD)
+
+![](/en/vorlesung/bilder/vl06-s09.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- **X → Y**: if two tuples agree on X, they also agree on Y
+- "X determines Y"; formally: t₁\[X\] = t₂\[X\] ⟹ t₁\[Y\] = t₂\[Y\]
+- FDs are **semantic statements** about the mini-world, not about the current data
+- Trivial: Y ⊆ X (e.g. {mnr, vname} → mnr)
+- Key: K → all attributes of R; K minimal = candidate key
+
+**Example**
+
+
+- `mnr → vname, nname, gehalt, abt` always holds. `vname → nname` does **not**hold: there could be two Bens.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- **X → Y**: if two tuples agree on X, they also agree on Y
+- "X determines Y"; formally: t₁\[X\] = t₂\[X\] ⟹ t₁\[Y\] = t₂\[Y\]
+- FDs are **semantic statements** about the mini-world, not about the current data
+- Trivial: Y ⊆ X (e.g. {mnr, vname} → mnr)
+- Key: K → all attributes of R; K minimal = candidate key
+
+**Example**
+
+
+- `mnr → vname, nname, gehalt, abt` always holds. `vname → nname` does **not**hold: there could be two Bens.
+:::
+:::
+
+## FDs in the universal relation
+
+| FD | Meaning | Holds? |
+|---|---|---|
+| mnr → vname, abt | Employee determines name and department | yes |
+| abt → aname | Department number determines department name | yes |
+| pnr → ptitel | Project number determines the title | yes |
+| {mnr, pnr} → stunden | Employee and project determine the hours | yes |
+| abt → mnr | Department determines the employee | no (several per department) |
+| ptitel → pnr | Title determines number (title is unique) | yes, if UNIQUE |
+
+## Armstrong's axioms
+
+![](/en/vorlesung/bilder/vl06-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Rule | Statement | Example |
+|---|---|---|
+| Reflexivity | Y ⊆ X ⟹ X → Y | {mnr, vname} → vname |
+| Augmentation | X → Y ⟹ XZ → YZ | abt → aname ⟹ {abt, mnr} → {aname, mnr} |
+| Transitivity | X → Y, Y → Z ⟹ X → Z | mnr → abt, abt → aname ⟹ mnr → aname |
+| Union (derived) | X → Y, X → Z ⟹ X → YZ | mnr → vname, mnr → abt ⟹ mnr → {vname, abt} |
+| Decomposition (derived) | X → YZ ⟹ X → Y, X → Z |  |
+
+**Property**
+
+
+- The axioms are **sound** (derive only valid FDs) and **complete** (derive all of them).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Rule | Statement | Example |
+|---|---|---|
+| Reflexivity | Y ⊆ X ⟹ X → Y | {mnr, vname} → vname |
+| Augmentation | X → Y ⟹ XZ → YZ | abt → aname ⟹ {abt, mnr} → {aname, mnr} |
+| Transitivity | X → Y, Y → Z ⟹ X → Z | mnr → abt, abt → aname ⟹ mnr → aname |
+| Union (derived) | X → Y, X → Z ⟹ X → YZ | mnr → vname, mnr → abt ⟹ mnr → {vname, abt} |
+| Decomposition (derived) | X → YZ ⟹ X → Y, X → Z |  |
+
+**Property**
+
+
+- The axioms are **sound** (derive only valid FDs) and **complete** (derive all of them).
+:::
+:::
+
+## Computing the attribute closure X⁺
+
+![](/en/vorlesung/bilder/vl06-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Start**
+
+- closure := X
+
+**2. Extend**
+
+- Is there A → B with A ⊆ closure? Then add B to the closure
+
+**3. Repeat**
+
+- until nothing changes any more
+
+**4. Use**
+
+- X → Y holds if Y ⊆ X⁺; X is a key if X⁺ = all attributes
+
+**Application**
+
+
+- With the closure you check keys, find candidate keys and test whether an FD follows from others.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Start**
+
+- closure := X
+
+**2. Extend**
+
+- Is there A → B with A ⊆ closure? Then add B to the closure
+
+**3. Repeat**
+
+- until nothing changes any more
+
+**4. Use**
+
+- X → Y holds if Y ⊆ X⁺; X is a key if X⁺ = all attributes
+
+**Application**
+
+
+- With the closure you check keys, find candidate keys and test whether an FD follows from others.
+:::
+:::
+
+## Example: closure in the universal relation
+
+![](/en/vorlesung/bilder/vl06-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Step | Closure | FD used |
+|---|---|---|
+| Start | {mnr, pnr} |  |
+| 1 | {mnr, pnr, vname, abt} | mnr → vname, abt |
+| 2 | … + aname | abt → aname |
+| 3 | … + ptitel | pnr → ptitel |
+| 4 | … + stunden | {mnr, pnr} → stunden |
+
+**Result**
+
+
+- {mnr, pnr}⁺ contains all attributes: {mnr, pnr} is a **key** of the universal relation. This explains the redundancy: department names depend only on mnr.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Step | Closure | FD used |
+|---|---|---|
+| Start | {mnr, pnr} |  |
+| 1 | {mnr, pnr, vname, abt} | mnr → vname, abt |
+| 2 | … + aname | abt → aname |
+| 3 | … + ptitel | pnr → ptitel |
+| 4 | … + stunden | {mnr, pnr} → stunden |
+
+**Result**
+
+
+- {mnr, pnr}⁺ contains all attributes: {mnr, pnr} is a **key** of the universal relation. This explains the redundancy: department names depend only on mnr.
+:::
+:::
+
+## Canonical cover
+
+![](/en/vorlesung/bilder/vl06-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Smallest equivalent set F\_c of FDs from which the same FDs can be derived
+- **Step 1**: left reduction: remove superfluous attributes on the left
+- **Step 2**: right reduction: remove superfluous attributes on the right
+- **Step 3**: delete empty FDs (X → ∅)
+- **Step 4**: merge FDs with the same left side
+- Needed for the synthesis algorithm (3NF)
+
+**Example**
+
+
+- {mnr, abt} → aname can be reduced on the left to abt if abt → aname holds.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Smallest equivalent set F\_c of FDs from which the same FDs can be derived
+- **Step 1**: left reduction: remove superfluous attributes on the left
+- **Step 2**: right reduction: remove superfluous attributes on the right
+- **Step 3**: delete empty FDs (X → ∅)
+- **Step 4**: merge FDs with the same left side
+- Needed for the synthesis algorithm (3NF)
+
+**Example**
+
+
+- {mnr, abt} → aname can be reduced on the left to abt if abt → aname holds.
+:::
+:::
+
+# Normal forms
+
+## Hierarchy of normal forms
+
+![](/en/vorlesung/bilder/vl06-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- 1NF
+
+- 2NF
+
+- 3NF
+
+**BCNF**
+
+**Every FD has a superkey on the left**
+
+
+**The higher, the less redundancy**
+
+- **1NF**: atomic values
+- **2NF**: no partial dependencies
+- **3NF**: no transitive dependencies
+- **BCNF**: only superkeys determine
+- In practice: the goal is **3NF/BCNF**
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- 1NF
+
+- 2NF
+
+- 3NF
+
+**BCNF**
+
+**Every FD has a superkey on the left**
+
+
+**The higher, the less redundancy**
+
+- **1NF**: atomic values
+- **2NF**: no partial dependencies
+- **3NF**: no transitive dependencies
+- **BCNF**: only superkeys determine
+- In practice: the goal is **3NF/BCNF**
+:::
+:::
+
+## 1NF: atomic values
+
+![](/en/vorlesung/bilder/vl06-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- verletzt 1NF
+mnr | vname | kompetenzen
+ 2  | Ben   | C#, Unity, Blender
+ 3  | Clara | C++, Vulkan
+
+-- in 1NF
+mit_kompetenz (mnr, kompetenz)
+ 2 | C#
+ 2 | Unity
+ 2 | Blender
+ 3 | C++
+ 3 | Vulkan
+```
+
+**1st normal form**
+
+- All attribute values **atomic**
+- No lists, no nested relations
+- No "repeating groups" such as `kompetenz1`, `kompetenz2`, `kompetenz3`
+- Corresponds to rule 6 of the ER mapping (multivalued attributes)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- verletzt 1NF
+mnr | vname | kompetenzen
+ 2  | Ben   | C#, Unity, Blender
+ 3  | Clara | C++, Vulkan
+
+-- in 1NF
+mit_kompetenz (mnr, kompetenz)
+ 2 | C#
+ 2 | Unity
+ 2 | Blender
+ 3 | C++
+ 3 | Vulkan
+```
+
+**1st normal form**
+
+- All attribute values **atomic**
+- No lists, no nested relations
+- No "repeating groups" such as `kompetenz1`, `kompetenz2`, `kompetenz3`
+- Corresponds to rule 6 of the ER mapping (multivalued attributes)
+:::
+:::
+
+## 2NF: partial dependency
+
+![](/en/vorlesung/bilder/vl06-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Relation | FDs | Problem |
+|---|---|---|
+| arbeitet\_an(mnr, pnr, stunden, ptitel) | {mnr, pnr} → stunden<br>pnr → ptitel | ptitel depends only on part of the key |
+| Decomposition | arbeitet\_an(mnr, pnr, stunden)<br>projekt(pnr, ptitel) | every non-key attribute depends on the whole key |
+
+**2NF**
+
+
+- A relation is in 2NF if it is in 1NF and every **non-key attribute** depends fully functionally on the key. With a simple key (only `mnr`) 2NF is satisfied automatically.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Relation | FDs | Problem |
+|---|---|---|
+| arbeitet\_an(mnr, pnr, stunden, ptitel) | {mnr, pnr} → stunden<br>pnr → ptitel | ptitel depends only on part of the key |
+| Decomposition | arbeitet\_an(mnr, pnr, stunden)<br>projekt(pnr, ptitel) | every non-key attribute depends on the whole key |
+
+**2NF**
+
+
+- A relation is in 2NF if it is in 1NF and every **non-key attribute** depends fully functionally on the key. With a simple key (only `mnr`) 2NF is satisfied automatically.
+:::
+:::
+
+## 3NF: transitive dependency
+
+![](/en/vorlesung/bilder/vl06-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```text
+mitarbeiter (mnr, vname, abt, aname)
+
+mnr → abt          -- direkt
+abt → aname        -- aname hängt über abt von mnr ab
+=> mnr → aname     -- transitiv
+
+-- Zerlegung in 3NF
+mitarbeiter (mnr, vname, abt)
+abteilung   (abt, aname)
+```
+
+**3rd normal form**
+
+- 2NF and **no transitive dependency** of a non-key attribute on the key
+- Formally: for every FD X → A: X is a superkey **or** A is a key attribute
+- "Every attribute depends on the key, the whole key and nothing but the key"
+
+**Mnemonic**
+
+
+- The key, the whole key, and nothing but the key (so help me Codd).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+mitarbeiter (mnr, vname, abt, aname)
+
+mnr → abt          -- direkt
+abt → aname        -- aname hängt über abt von mnr ab
+=> mnr → aname     -- transitiv
+
+-- Zerlegung in 3NF
+mitarbeiter (mnr, vname, abt)
+abteilung   (abt, aname)
+```
+
+**3rd normal form**
+
+- 2NF and **no transitive dependency** of a non-key attribute on the key
+- Formally: for every FD X → A: X is a superkey **or** A is a key attribute
+- "Every attribute depends on the key, the whole key and nothing but the key"
+
+**Mnemonic**
+
+
+- The key, the whole key, and nothing but the key (so help me Codd).
+:::
+:::
+
+## Normalizing the universal relation
+
+![](/en/vorlesung/bilder/vl06-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**stunden\_alles**
+
+- mnr, vname, abt, aname, pnr, ptitel, stunden
+
+**employee**
+
+- mnr, vname, abt
+
+**department**
+
+- abt, aname
+
+**project**
+
+- pnr, ptitel
+
+**arbeitet\_an**
+
+- hour booking
+
+**Result**
+
+- four relations in 3NF
+- exactly the schema we already derived from the ER model
+- A clean ER model usually leads directly to 3NF
+- Normalization serves as a **check**
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**stunden\_alles**
+
+- mnr, vname, abt, aname, pnr, ptitel, stunden
+
+**employee**
+
+- mnr, vname, abt
+
+**department**
+
+- abt, aname
+
+**project**
+
+- pnr, ptitel
+
+**arbeitet\_an**
+
+- hour booking
+
+**Result**
+
+- four relations in 3NF
+- exactly the schema we already derived from the ER model
+- A clean ER model usually leads directly to 3NF
+- Normalization serves as a **check**
+:::
+:::
+
+## BCNF: Boyce-Codd normal form
+
+- For every non-trivial FD X → A: X is a **superkey**
+- stricter than 3NF: 3NF allows A as a key attribute (prime)
+- Every BCNF relation is in 3NF, but not vice versa
+- The difference occurs with **overlapping candidate keys**
+- Drawback: BCNF decomposition may **not preserve**FDs, 3NF synthesis always does
+
+## 3NF but not BCNF: trainings
+
+![](/en/vorlesung/bilder/vl06-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Relation**
+
+`schulung(mnr, thema, trainer)`
+
+**Rules**
+
+- An employee has exactly one trainer per topic: {mnr, thema} → trainer
+- A trainer teaches only one topic: **trainer → thema**
+**Keys**
+
+- {mnr, thema} and {mnr, trainer}
+- `trainer → thema` violates BCNF because `trainer` is not a superkey (but thema is a key attribute → 3NF ok)
+
+**Instance**
+
+
+| mnr | topic | trainer |
+|---|---|---|
+| 2 | FMOD | Gina |
+| 3 | FMOD | Felix |
+| 4 | Blender | Eva |
+| 6 | FMOD | Gina |
+
+**Redundancy**
+
+
+- That Gina teaches FMOD is stored twice. If she is switched to Wwise, both rows must be changed.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Relation**
+
+`schulung(mnr, thema, trainer)`
+
+**Rules**
+
+- An employee has exactly one trainer per topic: {mnr, thema} → trainer
+- A trainer teaches only one topic: **trainer → thema**
+**Keys**
+
+- {mnr, thema} and {mnr, trainer}
+- `trainer → thema` violates BCNF because `trainer` is not a superkey (but thema is a key attribute → 3NF ok)
+
+**Instance**
+
+
+| mnr | topic | trainer |
+|---|---|---|
+| 2 | FMOD | Gina |
+| 3 | FMOD | Felix |
+| 4 | Blender | Eva |
+| 6 | FMOD | Gina |
+
+**Redundancy**
+
+
+- That Gina teaches FMOD is stored twice. If she is switched to Wwise, both rows must be changed.
+:::
+:::
+
+## BCNF decomposition of the trainings
+
+**trainer\_thema**
+
+
+| trainer | topic |
+|---|---|
+| Gina | FMOD |
+| Felix | FMOD |
+| Eva | Blender |
+
+**mitarbeiter\_trainer**
+
+
+| mnr | trainer |
+|---|---|
+| 2 | Gina |
+| 3 | Felix |
+| 4 | Eva |
+| 6 | Gina |
+
+**Result**
+
+- Redundancy gone
+- Price: the FD {mnr, thema} → trainer can no longer be checked directly (not dependency-preserving)
+- Check only via a join
+
+## Quality criteria of a decomposition
+
+![](/en/vorlesung/bilder/vl06-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Criterion | Question | Meaning |
+|---|---|---|
+| Losslessness | Does the join of the sub-relations yield exactly the original relation? | mandatory: otherwise information is lost or false tuples arise |
+| Dependency preservation | Can all FDs be checked in the sub-relations? | desirable: integrity checkable without joins |
+| Normal form | Are the sub-relations in 3NF/BCNF? | Goal of the decomposition |
+
+**Lossless-join criterion**
+
+
+- Decomposition of R into R₁ and R₂ is lossless if (R₁ ∩ R₂) → R₁ or (R₁ ∩ R₂) → R₂ holds.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Criterion | Question | Meaning |
+|---|---|---|
+| Losslessness | Does the join of the sub-relations yield exactly the original relation? | mandatory: otherwise information is lost or false tuples arise |
+| Dependency preservation | Can all FDs be checked in the sub-relations? | desirable: integrity checkable without joins |
+| Normal form | Are the sub-relations in 3NF/BCNF? | Goal of the decomposition |
+
+**Lossless-join criterion**
+
+
+- Decomposition of R into R₁ and R₂ is lossless if (R₁ ∩ R₂) → R₁ or (R₁ ∩ R₂) → R₂ holds.
+:::
+:::
+
+## Lossy decomposition
+
+![](/en/vorlesung/bilder/vl06-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**R₁(mnr, thema)**
+
+
+| mnr | topic |
+|---|---|
+| 2 | FMOD |
+| 3 | FMOD |
+| 4 | Blender |
+
+**R₂(thema, trainer)**
+
+
+| topic | trainer |
+|---|---|
+| FMOD | Gina |
+| FMOD | Felix |
+| Blender | Eva |
+
+**R₁ ⋈ R₂**
+
+
+| mnr | topic | trainer |
+|---|---|---|
+| 2 | FMOD | Gina |
+| 2 | FMOD | Felix |
+| 3 | FMOD | Gina |
+| 3 | FMOD | Felix |
+| 4 | Blender | Eva |
+
+**False tuples**
+
+
+- The common attribute `thema` is a key in neither relation: the join produces "false" rows: Ben is assigned to Gina and Felix. The original had three rows, the join returns five.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**R₁(mnr, thema)**
+
+
+| mnr | topic |
+|---|---|
+| 2 | FMOD |
+| 3 | FMOD |
+| 4 | Blender |
+
+**R₂(thema, trainer)**
+
+
+| topic | trainer |
+|---|---|
+| FMOD | Gina |
+| FMOD | Felix |
+| Blender | Eva |
+
+**R₁ ⋈ R₂**
+
+
+| mnr | topic | trainer |
+|---|---|---|
+| 2 | FMOD | Gina |
+| 2 | FMOD | Felix |
+| 3 | FMOD | Gina |
+| 3 | FMOD | Felix |
+| 4 | Blender | Eva |
+
+**False tuples**
+
+
+- The common attribute `thema` is a key in neither relation: the join produces "false" rows: Ben is assigned to Gina and Felix. The original had three rows, the join returns five.
+:::
+:::
+
+## 3NF synthesis algorithm
+
+![](/en/vorlesung/bilder/vl06-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. 1**
+
+- Determine the canonical cover F\_c
+
+**2. 2**
+
+- For every FD X → Y a relation (X ∪ Y)
+
+**3. 3**
+
+- Is a candidate key missing? Add a relation with the key
+
+**4. 4**
+
+- Remove contained relations
+
+**Guarantees**
+
+
+- Lossless, dependency-preserving, every relation in 3NF.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. 1**
+
+- Determine the canonical cover F\_c
+
+**2. 2**
+
+- For every FD X → Y a relation (X ∪ Y)
+
+**3. 3**
+
+- Is a candidate key missing? Add a relation with the key
+
+**4. 4**
+
+- Remove contained relations
+
+**Guarantees**
+
+
+- Lossless, dependency-preserving, every relation in 3NF.
+:::
+:::
+
+## BCNF decomposition algorithm
+
+![](/en/vorlesung/bilder/vl06-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. 1**
+
+- Find a relation R with a violation X → A (X is not a superkey)
+
+**2. 2**
+
+- Decompose into R₁(X ∪ A) and R₂(R − A)
+
+**3. 3**
+
+- Repeat on R₁ and R₂
+
+**4. 4**
+
+- Done when everything is in BCNF
+
+**Guarantees**
+
+
+- Lossless and BCNF, but not always dependency-preserving.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. 1**
+
+- Find a relation R with a violation X → A (X is not a superkey)
+
+**2. 2**
+
+- Decompose into R₁(X ∪ A) and R₂(R − A)
+
+**3. 3**
+
+- Repeat on R₁ and R₂
+
+**4. 4**
+
+- Done when everything is in BCNF
+
+**Guarantees**
+
+
+- Lossless and BCNF, but not always dependency-preserving.
+:::
+:::
+
+## Normalization and ER model
+
+![](/en/vorlesung/bilder/vl06-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| ER modeling | Normalization |
+|---|---|
+| works bottom-up from text and requirements | checks existing relations using the FDs |
+| entity types = facts | relations = facts separated by FDs |
+| good ER model → usually 3NF | Errors in the ER model become visible |
+| In practice: design ER, then use normal forms as a touchstone | complements legacy databases, Excel legacies |
+
+**Media informatics example**
+
+
+- Excel tables with project lists in which department name, project title and number of hours are in one row are first decomposed into tables by FD analysis, then imported.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| ER modeling | Normalization |
+|---|---|
+| works bottom-up from text and requirements | checks existing relations using the FDs |
+| entity types = facts | relations = facts separated by FDs |
+| good ER model → usually 3NF | Errors in the ER model become visible |
+| In practice: design ER, then use normal forms as a touchstone | complements legacy databases, Excel legacies |
+
+**Media informatics example**
+
+
+- Excel tables with project lists in which department name, project title and number of hours are in one row are first decomposed into tables by FD analysis, then imported.
+:::
+:::
+
+## Multivalued dependencies and 4NF
+
+![](/en/vorlesung/bilder/vl06-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Situation**
+
+- An employee has several skills **and** several languages
+- Both sets are independent of each other
+- In **one** relation the product arises
+`mnr →→ kompetenz | sprache`
+
+**4NF**
+
+- Decompose into `mit_kompetenz(mnr, kompetenz)` and `mit_sprache(mnr, sprache)`
+
+**Redundant product**
+
+
+| mnr | skill | language |
+|---|---|---|
+| 2 | C# | de |
+| 2 | C# | en |
+| 2 | Unity | de |
+| 2 | Unity | en |
+
+**In practice**
+
+
+- 4NF and 5NF are rarely a problem if the ER model is clean: independent multivalued attributes are separated anyway.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Situation**
+
+- An employee has several skills **and** several languages
+- Both sets are independent of each other
+- In **one** relation the product arises
+`mnr →→ kompetenz | sprache`
+
+**4NF**
+
+- Decompose into `mit_kompetenz(mnr, kompetenz)` and `mit_sprache(mnr, sprache)`
+
+**Redundant product**
+
+
+| mnr | skill | language |
+|---|---|---|
+| 2 | C# | de |
+| 2 | C# | en |
+| 2 | Unity | de |
+| 2 | Unity | en |
+
+**In practice**
+
+
+- 4NF and 5NF are rarely a problem if the ER model is clean: independent multivalued attributes are separated anyway.
+:::
+:::
+
+# Deliberate denormalization
+
+## When to denormalize?
+
+![](/en/vorlesung/bilder/vl06-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Situation | Measure | Risk |
+|---|---|---|
+| Read-intensive reports | redundant column (abteilungsname in mitarbeiter) | Update anomaly |
+| Expensive aggregation | precomputed sum (stunden\_gesamt in projekt) | sum becomes outdated |
+| Many joins | Materialized view or reporting table | Freshness |
+| Load aggregate | JSON column or document database | Updates are laborious |
+| Data warehouse | Star schema (fact table + dimensions) | deliberately redundant |
+
+**Rule**
+
+
+- First normalize, measure, then denormalize in a targeted and documented way. Secure redundancy with triggers, constraints or jobs.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Situation | Measure | Risk |
+|---|---|---|
+| Read-intensive reports | redundant column (abteilungsname in mitarbeiter) | Update anomaly |
+| Expensive aggregation | precomputed sum (stunden\_gesamt in projekt) | sum becomes outdated |
+| Many joins | Materialized view or reporting table | Freshness |
+| Load aggregate | JSON column or document database | Updates are laborious |
+| Data warehouse | Star schema (fact table + dimensions) | deliberately redundant |
+
+**Rule**
+
+
+- First normalize, measure, then denormalize in a targeted and documented way. Secure redundancy with triggers, constraints or jobs.
+:::
+:::
+
+## Normalized or document?
+
+![](/en/vorlesung/bilder/vl06-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Aspect | Normalized (relational) | Document (aggregate) |
+|---|---|---|
+| Load project with milestones | join over two tables | one document, one access |
+| All milestones across all projects | simple and fast | search all documents |
+| Change a milestone | one row | rewrite the document |
+| Consistency | constraints, transactions | in the application |
+
+**Conclusion**
+
+
+- Document databases shift normalization decisions into the application (lecture 11).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Aspect | Normalized (relational) | Document (aggregate) |
+|---|---|---|
+| Load project with milestones | join over two tables | one document, one access |
+| All milestones across all projects | simple and fast | search all documents |
+| Change a milestone | one row | rewrite the document |
+| Consistency | constraints, transactions | in the application |
+
+**Conclusion**
+
+
+- Document databases shift normalization decisions into the application (lecture 11).
+:::
+:::
+
+# Data quality
+
+## Why data quality?
+
+![](/en/vorlesung/bilder/vl06-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Bad data leads to wrong decisions and faulty AI models
+- Costs rise the later an error is discovered (1-10-100 rule)
+- Typical causes: manual entry, imports, missing constraints, system migration, multiple sources
+- Media projects: missing metadata, duplicate assets, wrong timestamps, inconsistent tags
+- Normalization and constraints are the first line of defense
+
+**Example**
+
+
+- Duplicate entries in the customer table lead to newsletters being sent twice and distorted key figures.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Bad data leads to wrong decisions and faulty AI models
+- Costs rise the later an error is discovered (1-10-100 rule)
+- Typical causes: manual entry, imports, missing constraints, system migration, multiple sources
+- Media projects: missing metadata, duplicate assets, wrong timestamps, inconsistent tags
+- Normalization and constraints are the first line of defense
+
+**Example**
+
+
+- Duplicate entries in the customer table lead to newsletters being sent twice and distorted key figures.
+:::
+:::
+
+## Dimensions of data quality
+
+| Dimension | Question | Example at PixelWerk |
+|---|---|---|
+| Completeness | Are all required values present? | Employee without a department |
+| Accuracy | Do values correspond to reality? | Salary 6,200 instead of 62,000 |
+| Consistency | Consistency | Free of contradictions across tables? |
+| aname differs in two tables | Uniqueness | Are there duplicates? |
+| Freshness | Ben Krause recorded twice | Timeliness |
+| Are data up to date? | Place of residence not updated after moving | Validity |
+
+## Do values conform to the format?
+
+![](/en/vorlesung/bilder/vl06-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Vollständigkeit: Anteil NULL
+SELECT COUNT(*) AS gesamt,
+       COUNT(*) - COUNT(abt) AS ohne_abt,
+       ROUND(100.0*(COUNT(*)-COUNT(abt))/COUNT(*),1) AS pct
+  FROM mitarbeiter;
+
+-- Plausibilität
+SELECT MIN(gehalt), MAX(gehalt), MIN(gebdatum)
+  FROM mitarbeiter;
+
+-- Eindeutigkeit
+SELECT vname, nname, COUNT(*)
+  FROM mitarbeiter
+ GROUP BY vname, nname HAVING COUNT(*) > 1;
+```
+
+**Completeness**
+
+
+| geschlecht = "X", postal code with letters | Data profiling with SQL | total |
+|---|---|---|
+| 10 | 1 | 10 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Vollständigkeit: Anteil NULL
+SELECT COUNT(*) AS gesamt,
+       COUNT(*) - COUNT(abt) AS ohne_abt,
+       ROUND(100.0*(COUNT(*)-COUNT(abt))/COUNT(*),1) AS pct
+  FROM mitarbeiter;
+
+-- Plausibilität
+SELECT MIN(gehalt), MAX(gehalt), MIN(gebdatum)
+  FROM mitarbeiter;
+
+-- Eindeutigkeit
+SELECT vname, nname, COUNT(*)
+  FROM mitarbeiter
+ GROUP BY vname, nname HAVING COUNT(*) > 1;
+```
+
+**Completeness**
+
+
+| geschlecht = "X", postal code with letters | Data profiling with SQL | total |
+|---|---|---|
+| 10 | 1 | 10 |
+:::
+:::
+
+## Rules as queries: find violations
+
+![](/en/vorlesung/bilder/vl06-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Regel: Leiter gehört zu seiner Abteilung
+SELECT a.aname, m.vname AS leiter
+  FROM abteilung a
+  JOIN mitarbeiter m ON m.mnr = a.leiter
+ WHERE m.abt IS DISTINCT FROM a.abtnr;
+
+-- Regel: Stunden je Mitarbeiter <= 40
+SELECT mnr, SUM(stunden) AS summe
+  FROM arbeitet_an
+ GROUP BY mnr
+HAVING SUM(stunden) > 40;
+```
+
+**Hours \> 35 (for demonstration)**
+
+
+| mnr | sum |
+|---|---|
+
+**Pattern**
+
+
+- Every business rule becomes a query that must return **no** rows. Runs regularly as a data quality test.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Regel: Leiter gehört zu seiner Abteilung
+SELECT a.aname, m.vname AS leiter
+  FROM abteilung a
+  JOIN mitarbeiter m ON m.mnr = a.leiter
+ WHERE m.abt IS DISTINCT FROM a.abtnr;
+
+-- Regel: Stunden je Mitarbeiter <= 40
+SELECT mnr, SUM(stunden) AS summe
+  FROM arbeitet_an
+ GROUP BY mnr
+HAVING SUM(stunden) > 40;
+```
+
+**Hours \> 35 (for demonstration)**
+
+
+| mnr | sum |
+|---|---|
+
+**Pattern**
+
+
+- Every business rule becomes a query that must return **no** rows. Runs regularly as a data quality test.
+:::
+:::
+
+## Detecting and cleansing duplicates
+
+![](/en/vorlesung/bilder/vl06-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Technique | Example | Note |
+|---|---|---|
+| Exact duplicates | GROUP BY all columns, HAVING COUNT(\*) \> 1 | simple, but fuzzy |
+| Standardize | TRIM, LOWER, UNACCENT, unify spellings | before comparing |
+| Similarity | Levenshtein, pg\_trgm, Soundex | candidate pairs, then manually |
+| Merging | Merge: surviving record, re-point references | in one transaction |
+| Prevent | UNIQUE constraints, normalization | better than cleansing |
+
+**Media informatics example**
+
+
+- Image collections for AI training often contain nearly identical images. Hash or embedding comparison (lecture 12) finds them.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Technique | Example | Note |
+|---|---|---|
+| Exact duplicates | GROUP BY all columns, HAVING COUNT(\*) \> 1 | simple, but fuzzy |
+| Standardize | TRIM, LOWER, UNACCENT, unify spellings | before comparing |
+| Similarity | Levenshtein, pg\_trgm, Soundex | candidate pairs, then manually |
+| Merging | Merge: surviving record, re-point references | in one transaction |
+| Prevent | UNIQUE constraints, normalization | better than cleansing |
+
+**Media informatics example**
+
+
+- Image collections for AI training often contain nearly identical images. Hash or embedding comparison (lecture 12) finds them.
+:::
+:::
+
+## The data quality control loop
+
+![](/en/vorlesung/bilder/vl06-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Measure**
+
+- profiling, rules, key figures
+
+**2. Analyze**
+
+- find causes
+
+**3. Cleanse**
+
+- correct, merge
+
+**4. Prevent**
+
+- constraints, validation, processes
+
+**5. Monitor**
+
+- dashboards, alerts
+
+**Governance**
+
+
+- Data quality needs responsible people (data owners) and clear rules, not just tools. Data protection and deletion concepts (lecture 7) are part of it.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Measure**
+
+- profiling, rules, key figures
+
+**2. Analyze**
+
+- find causes
+
+**3. Cleanse**
+
+- correct, merge
+
+**4. Prevent**
+
+- constraints, validation, processes
+
+**5. Monitor**
+
+- dashboards, alerts
+
+**Governance**
+
+
+- Data quality needs responsible people (data owners) and clear rules, not just tools. Data protection and deletion concepts (lecture 7) are part of it.
+:::
+:::
+
+## Data quality in AI and media projects
+
+- **Label quality**: wrongly labeled training data degrades models
+- **Metadata**: missing license, author or recording date make media unusable
+- **Duplicates and leakage**: the same image in training and test sets distorts results
+- **Drift**: data distribution changes, quality rules must move along
+- **Provenance**: document origin and processing steps
+
+## Exercise: normalizing
+
+![](/en/vorlesung/bilder/vl06-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Given: `buchung(mnr, vname, projekt, ptitel, abteilung, stunden, kalenderwoche)`
+- FDs: mnr → vname, abteilung; projekt → ptitel; {mnr, projekt, kalenderwoche} → stunden
+- Tasks: (1) determine keys, (2) state the normal form, (3) decompose to 3NF, (4) justify losslessness
+- Bonus: formulate data quality rules as SQL queries
+
+**Exercise sheet 6**
+
+
+- Normalization and design critique on an Excel legacy of the studio.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Given: `buchung(mnr, vname, projekt, ptitel, abteilung, stunden, kalenderwoche)`
+- FDs: mnr → vname, abteilung; projekt → ptitel; {mnr, projekt, kalenderwoche} → stunden
+- Tasks: (1) determine keys, (2) state the normal form, (3) decompose to 3NF, (4) justify losslessness
+- Bonus: formulate data quality rules as SQL queries
+
+**Exercise sheet 6**
+
+
+- Normalization and design critique on an Excel legacy of the studio.
+:::
+:::
+
+## Quiz: which normal form?
+
+![](/en/vorlesung/bilder/vl06-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Relation `projekt(pnr, ptitel, abt, aname)` with pnr → ptitel, abt, aname and abt → aname. Which normal form is it in, and how do you solve the problem?
+
+- Key `pnr` (simple): 1NF and 2NF satisfied
+- `abt → aname` is transitive (pnr → abt → aname): **not** in 3NF
+- Decompose: `projekt(pnr, ptitel, abt)` and `abteilung(abt, aname)`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Relation `projekt(pnr, ptitel, abt, aname)` with pnr → ptitel, abt, aname and abt → aname. Which normal form is it in, and how do you solve the problem?
+
+- Key `pnr` (simple): 1NF and 2NF satisfied
+- `abt → aname` is transitive (pnr → abt → aname): **not** in 3NF
+- Decompose: `projekt(pnr, ptitel, abt)` and `abteilung(abt, aname)`
+:::
+:::
+
+## Summary
+
+- Anomalies arise when several facts are in one relation
+- Functional dependencies, attribute closure and canonical cover are the toolkit
+- 1NF (atomic), 2NF (fully dependent), 3NF (not transitive), BCNF (only superkeys)
+- Decompositions must be lossless; dependency preservation is desirable
+- Denormalization is a deliberate, documented compromise
+- Data quality: measure dimensions, rules as SQL, prevent errors instead of only fixing them
+
+## Outlook and exercise
+
+**Next lecture: integrity, permissions and data protection**
+
+- Constraints, triggers, stored procedures
+- Roles, privileges, row-level security
+- GDPR: data minimization, deletion concepts, pseudonymization
+**Exercise 6**
+
+- Normalization and design critique
+**Literature**
+
+- Elmasri/Navathe: ch. 14 and 15
+- Kleuker: Grundkurs Datenbankentwicklung, ch. 8

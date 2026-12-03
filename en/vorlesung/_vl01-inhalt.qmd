@@ -1037,7 +1037,7 @@ Eva Lang;Imagefilm;8;41
 
 ## What is a data model?
 
-- A data model defines **how data is structured**: building blocks and their connections
+- A data model defines **how data is structured** : building blocks and their connections
 - It defines **which operations** are allowed: insert, search, change, link
 - It defines **which rules** apply: keys, types, constraints
 - The DBMS's data model shapes application design, scaling and query programming

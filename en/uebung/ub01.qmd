@@ -2,9 +2,6 @@
 title: "Exercise Sheet 1: Setup and First Queries"
 subtitle: "Issued week 1 · Due week 2 · Group (2 people) · 100 points"
 lang: en
-format:
-  html:
-    include-before-body: ../../assets/header-en.html
 ---
 
 [⬇ DOCX](downloads/Uebung01_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)

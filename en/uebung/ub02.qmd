@@ -1,0 +1,86 @@
+---
+title: "Exercise Sheet 2: ER and EER Modeling: Equipment Rental"
+subtitle: "Issued week 2 · Due week 3 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung02_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 2 (Conceptual Modeling) | Week 2 → week 3 | 90 minutes exercise + approx. 2 to 3 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Derive entity types, relationship types and attributes from a requirements text
+- Draw an ER diagram in the notation of Elmasri/Navathe
+- Determine and justify cardinalities and participation
+- Use specialization in the EER model
+- Recognize errors in modeling drafts
+
+## Preparation and tools
+
+- Paper and pen or a drawing tool (draw.io, Visio, PowerPoint)
+- Notation overview from lecture 2 (rectangle, diamond, ellipse, double line, 1/N/M)
+
+## Starting point
+
+PixelWerk Studio wants to manage the rental of equipment (cameras, microphones, drones, graphics tablets) to employees. The requirements are:
+
+- Each **item of equipment** has a unique inventory number, a designation, a purchase date, a purchase price and a condition (new, good, defective). The current value can be calculated from price and age.
+- Each item of equipment is managed by exactly one **department**; a department manages many devices, but not every department has any.
+- **Employees** (with staff number) borrow equipment. Each **loan** has a unique loan number, the loan date, the return date (initially empty) and the **project**, for which the item is borrowed. The same device is borrowed many times over time.
+- Each item of equipment is **serviced**regularly. A maintenance record has a running number **within the device**, a date, a description and costs. Maintenance records exist only for existing devices.
+- Employees can hold several **certificates** (e.g. a drone license).
+- Cameras have a sensor size and maximum resolution, microphones a polar pattern, drones a maximum flight time and require a specific certificate. There is also miscellaneous equipment without special attributes.
+
+## Task 1: Text analysis (15 points)
+
+Mark the nouns and verbs in the requirements text. Enter in a table: entity types, relationship types (with verb), attributes per entity type (mark key attributes) and special attribute kinds (multivalued, derived).
+
+## Task 2: ER diagram (Elmasri notation) (30 points)
+
+Draw the ER diagram without specialization. Use the notation of Elmasri/Navathe with all attributes, keys, cardinalities (1, N) and total/partial participation (double line).
+
+## Task 3: Cardinality and participation (15 points)
+
+Complete the table for all relationship types of your diagram: cardinality ratio, participation of both sides (total/partial) and the (min,max) specification for the first side in each case.
+
+## Task 4: Extension: EER (25 points)
+
+Extend the model by the specialization of EQUIPMENT into camera, microphone and drone. Certificates are now modeled as their own entity type ZERTIFIKAT: employees hold certificates (with acquisition date), drones require exactly one certificate.
+
+- Draw the EER excerpt (specialization, specific attributes and relationships).
+- State whether the specialization is disjoint or overlapping, total or partial, and justify.
+- Which attributes and relationships does DROHNE inherit?
+
+## Task 5: Error hunt (15 points)
+
+A colleague has proposed the following draft. Find at least five errors or weaknesses and suggest corrections:
+
+- EQUIPMENT has an attribute `abtnr` (foreign key to the department).
+- MITARBEITER has an attribute `alter` as an ordinary attribute.
+- The maintenance record (WARTUNG) has the key `wnr` as a normal underlined attribute; `wnr` starts again at 1 for each device.
+- AUSLEIHE is modeled as an N:M relationship `MITARBEITER–EQUIPMENT`; the loan date is stored as a relationship attribute and forms the key together with the two keys.
+- The entity type is called "Mitarbeiter\_Equipment\_Ausleihen\_Liste".
+- There is additionally a direct relationship ABTEILUNG–AUSLEIHE.
+
+## Submission
+
+- PDF with all diagrams (a photo of the hand drawing is sufficient if legible) and the tables from tasks 1 and 3
+- Label every entity type, every relationship, every attribute and all cardinalities
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Text analysis | 15 |  |
+| 2 | ER diagram (Elmasri notation) | 30 |  |
+| 3 | Cardinality and participation | 15 |  |
+| 4 | Extension: EER | 25 |  |
+| 5 | Error hunt | 15 |  |
+|  | Total | 100 |  |
+

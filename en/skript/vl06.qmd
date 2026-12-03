@@ -1,0 +1,13 @@
+---
+title: "Lecture 6 · Normalization and Data Quality"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl06.html) · [⬇ PDF](../vorlesung/downloads/vl06.pdf) · [⬇ PPTX](../vorlesung/downloads/vl06.pptx)
+
+{{< include ../vorlesung/_vl06-inhalt.qmd >}}

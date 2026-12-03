@@ -1,0 +1,13 @@
+---
+title: "Lecture 3 · Relational Model"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl03.html) · [⬇ PDF](../vorlesung/downloads/vl03.pdf) · [⬇ PPTX](../vorlesung/downloads/vl03.pptx)
+
+{{< include ../vorlesung/_vl03-inhalt.qmd >}}

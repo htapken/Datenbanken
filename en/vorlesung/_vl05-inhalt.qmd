@@ -1,0 +1,2111 @@
+## Agenda
+
+- Aggregation: GROUP BY, HAVING
+- Subqueries: scalar, IN, EXISTS, ANY/ALL, correlated
+- Common table expressions (CTE), recursive queries
+- Window functions: rankings, running totals, comparison with predecessors
+- Views: for simplification and data protection
+
+## Learning objectives
+
+![](/en/vorlesung/bilder/vl05-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Know**
+
+
+- Aggregate functions and grouping rules
+- Structure of CTEs and window functions
+
+**Understand**
+
+
+- Difference between WHERE/HAVING and join/subquery
+- Effect of OVER, PARTITION BY, ORDER BY
+
+**Apply**
+
+
+- Formulate analyses over PixelWerk
+- Create views for roles and reports
+
+**Key question**
+
+
+- How do you answer "Who earns more than the average of their department?" without Excel?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Know**
+
+
+- Aggregate functions and grouping rules
+- Structure of CTEs and window functions
+
+**Understand**
+
+
+- Difference between WHERE/HAVING and join/subquery
+- Effect of OVER, PARTITION BY, ORDER BY
+
+**Apply**
+
+
+- Formulate analyses over PixelWerk
+- Create views for roles and reports
+
+**Key question**
+
+
+- How do you answer "Who earns more than the average of their department?" without Excel?
+:::
+:::
+
+# Aggregation
+
+## Aggregate functions
+
+![](/en/vorlesung/bilder/vl05-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT COUNT(*)           AS anzahl,
+       SUM(gehalt)        AS summe,
+       AVG(gehalt)        AS durchschnitt,
+       MIN(gehalt)        AS minimum,
+       MAX(gehalt)        AS maximum
+  FROM mitarbeiter;
+```
+
+**Result (one row)**
+
+
+| count | sum | average | minimum | maximum |
+|---|---|---|---|---|
+| 10 | 585000 | 58500 | 45000 | 78000 |
+
+**Remember**
+
+
+- Aggregate functions condense **all** rows (or per group) into **one** value. They ignore NULL.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT COUNT(*)           AS anzahl,
+       SUM(gehalt)        AS summe,
+       AVG(gehalt)        AS durchschnitt,
+       MIN(gehalt)        AS minimum,
+       MAX(gehalt)        AS maximum
+  FROM mitarbeiter;
+```
+
+**Result (one row)**
+
+
+| count | sum | average | minimum | maximum |
+|---|---|---|---|---|
+| 10 | 585000 | 58500 | 45000 | 78000 |
+
+**Remember**
+
+
+- Aggregate functions condense **all** rows (or per group) into **one** value. They ignore NULL.
+:::
+:::
+
+## Aggregates and NULL
+
+| Expression | Meaning | Result at PixelWerk |
+|---|---|---|
+| COUNT(\*) | all rows | 10 |
+| COUNT(abt) | rows with abt ≠ NULL | 9 |
+| COUNT(DISTINCT abt) | distinct departments | 4 |
+| AVG(gehalt) | average without NULL values | 58500 |
+| SUM(leere Menge) | NULL, not 0 | COALESCE(SUM(x), 0) |
+
+## GROUP BY
+
+![](/en/vorlesung/bilder/vl05-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT abt,
+       COUNT(*)    AS anzahl,
+       AVG(gehalt) AS durchschnitt
+  FROM mitarbeiter
+ GROUP BY abt
+ ORDER BY abt;
+```
+
+**Result**
+
+
+| abt | count | average |
+|---|---|---|
+| NULL | 1 | 52000 |
+| 1 | 3 | 61000 |
+| 2 | 3 | 55000 |
+| 3 | 2 | 53500 |
+| 4 | 1 | 78000 |
+
+**Observation**
+
+
+- NULL forms a group of its own (Jonas Berg). Exactly one result row arises per group.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT abt,
+       COUNT(*)    AS anzahl,
+       AVG(gehalt) AS durchschnitt
+  FROM mitarbeiter
+ GROUP BY abt
+ ORDER BY abt;
+```
+
+**Result**
+
+
+| abt | count | average |
+|---|---|---|
+| NULL | 1 | 52000 |
+| 1 | 3 | 61000 |
+| 2 | 3 | 55000 |
+| 3 | 2 | 53500 |
+| 4 | 1 | 78000 |
+
+**Observation**
+
+
+- NULL forms a group of its own (Jonas Berg). Exactly one result row arises per group.
+:::
+:::
+
+## The rule for the SELECT list
+
+![](/en/vorlesung/bilder/vl05-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Fehler: vname ist weder gruppiert
+-- noch aggregiert
+SELECT abt, vname, AVG(gehalt)
+  FROM mitarbeiter
+ GROUP BY abt;
+
+-- ERROR: column "mitarbeiter.vname" must appear
+-- in the GROUP BY clause or be used in an
+-- aggregate function
+```
+
+**Rule**
+
+- In the SELECT list only:
+- grouping attributes
+- Aggregate functions
+- constants
+- Reason: there are three names for `abt = 1` . Which one should appear in the single row?
+- MariaDB (old modes) silently allows this and returns random values
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Fehler: vname ist weder gruppiert
+-- noch aggregiert
+SELECT abt, vname, AVG(gehalt)
+  FROM mitarbeiter
+ GROUP BY abt;
+
+-- ERROR: column "mitarbeiter.vname" must appear
+-- in the GROUP BY clause or be used in an
+-- aggregate function
+```
+
+**Rule**
+
+- In the SELECT list only:
+- grouping attributes
+- Aggregate functions
+- constants
+- Reason: there are three names for `abt = 1` . Which one should appear in the single row?
+- MariaDB (old modes) silently allows this and returns random values
+:::
+:::
+
+## GROUP BY over several columns
+
+![](/en/vorlesung/bilder/vl05-s09.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT abt, geschlecht,
+       COUNT(*) AS anzahl,
+       ROUND(AVG(gehalt)) AS schnitt
+  FROM mitarbeiter
+ WHERE abt IS NOT NULL
+ GROUP BY abt, geschlecht
+ ORDER BY abt, geschlecht;
+```
+
+**Result**
+
+
+| abt | gender | count | average |
+|---|---|---|---|
+| 1 | M | 2 | 56500 |
+| 1 | W | 1 | 70000 |
+| 2 | M | 1 | 54000 |
+| 2 | W | 2 | 55500 |
+| 3 | M | 1 | 48000 |
+| 3 | W | 1 | 59000 |
+| 4 | W | 1 | 78000 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT abt, geschlecht,
+       COUNT(*) AS anzahl,
+       ROUND(AVG(gehalt)) AS schnitt
+  FROM mitarbeiter
+ WHERE abt IS NOT NULL
+ GROUP BY abt, geschlecht
+ ORDER BY abt, geschlecht;
+```
+
+**Result**
+
+
+| abt | gender | count | average |
+|---|---|---|---|
+| 1 | M | 2 | 56500 |
+| 1 | W | 1 | 70000 |
+| 2 | M | 1 | 54000 |
+| 2 | W | 2 | 55500 |
+| 3 | M | 1 | 48000 |
+| 3 | W | 1 | 59000 |
+| 4 | W | 1 | 78000 |
+:::
+:::
+
+## HAVING: filtering groups
+
+![](/en/vorlesung/bilder/vl05-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT abt, COUNT(*) AS anzahl
+  FROM mitarbeiter
+ WHERE gehalt > 45000
+ GROUP BY abt
+HAVING COUNT(*) >= 2;
+```
+
+**Result**
+
+
+| abt | count |
+|---|---|
+| 1 | 3 |
+| 2 | 2 |
+| 3 | 2 |
+
+**WHERE or HAVING?**
+
+
+- **WHERE** filters rows **before** grouping, **HAVING** filters groups **afterwards** and may use aggregates. Whatever works without an aggregate belongs in WHERE (faster).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT abt, COUNT(*) AS anzahl
+  FROM mitarbeiter
+ WHERE gehalt > 45000
+ GROUP BY abt
+HAVING COUNT(*) >= 2;
+```
+
+**Result**
+
+
+| abt | count |
+|---|---|
+| 1 | 3 |
+| 2 | 2 |
+| 3 | 2 |
+
+**WHERE or HAVING?**
+
+
+- **WHERE** filters rows **before** grouping, **HAVING** filters groups **afterwards** and may use aggregates. Whatever works without an aggregate belongs in WHERE (faster).
+:::
+:::
+
+## Aggregation over joins
+
+![](/en/vorlesung/bilder/vl05-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT p.ptitel,
+       SUM(a.stunden)  AS gesamt_stunden,
+       COUNT(*)        AS beteiligte
+  FROM projekt p
+  JOIN arbeitet_an a ON a.pnr = p.pnr
+ GROUP BY p.pnr, p.ptitel
+ ORDER BY gesamt_stunden DESC;
+```
+
+**Result**
+
+
+| ptitel | gesamt\_stunden | participants |
+|---|---|---|
+| Dungeon Dash | 74 | 5 |
+| Imagefilm Stadtwerke | 65 | 3 |
+| Soundlogo Relaunch | 32 | 2 |
+| AR-Museumsführer | 30 | 2 |
+
+**Tip**
+
+
+- Include the primary key in GROUP BY: otherwise two projects with the same title would be merged.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT p.ptitel,
+       SUM(a.stunden)  AS gesamt_stunden,
+       COUNT(*)        AS beteiligte
+  FROM projekt p
+  JOIN arbeitet_an a ON a.pnr = p.pnr
+ GROUP BY p.pnr, p.ptitel
+ ORDER BY gesamt_stunden DESC;
+```
+
+**Result**
+
+
+| ptitel | gesamt\_stunden | participants |
+|---|---|---|
+| Dungeon Dash | 74 | 5 |
+| Imagefilm Stadtwerke | 65 | 3 |
+| Soundlogo Relaunch | 32 | 2 |
+| AR-Museumsführer | 30 | 2 |
+
+**Tip**
+
+
+- Include the primary key in GROUP BY: otherwise two projects with the same title would be merged.
+:::
+:::
+
+## Also count departments without employees
+
+![](/en/vorlesung/bilder/vl05-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT a.aname,
+       COUNT(m.mnr) AS anzahl     -- nicht COUNT(*)
+  FROM abteilung a
+  LEFT JOIN mitarbeiter m ON m.abt = a.abtnr
+ GROUP BY a.abtnr, a.aname;
+```
+
+**Result**
+
+
+| aname | count |
+|---|---|
+| Entwicklung | 3 |
+| Grafik | 3 |
+| Audio | 2 |
+| Produktion | 1 |
+| Marketing | 0 |
+
+**Pitfall**
+
+
+- `COUNT(*)` would return 1 for Marketing (the NULL row of the left join). `COUNT(m.mnr)` counts only real employees: 0.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT a.aname,
+       COUNT(m.mnr) AS anzahl     -- nicht COUNT(*)
+  FROM abteilung a
+  LEFT JOIN mitarbeiter m ON m.abt = a.abtnr
+ GROUP BY a.abtnr, a.aname;
+```
+
+**Result**
+
+
+| aname | count |
+|---|---|
+| Entwicklung | 3 |
+| Grafik | 3 |
+| Audio | 2 |
+| Produktion | 1 |
+| Marketing | 0 |
+
+**Pitfall**
+
+
+- `COUNT(*)` would return 1 for Marketing (the NULL row of the left join). `COUNT(m.mnr)` counts only real employees: 0.
+:::
+:::
+
+# Subqueries
+
+## Subqueries: forms and places of use
+
+- **Scalar**: returns exactly one value, usable wherever a value can stand
+- **Row set** with `IN`, `ANY`, `ALL`, `EXISTS` in WHERE
+- **Table** in FROM (derived table, needs an alias)
+- **Correlated**: refers to the outer query and is evaluated per row
+- Every subquery is in parentheses
+
+## Scalar subquery
+
+![](/en/vorlesung/bilder/vl05-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT vname, gehalt
+  FROM mitarbeiter
+ WHERE gehalt = (SELECT MAX(gehalt)
+                   FROM mitarbeiter);
+```
+
+**Result**
+
+
+| vname | gehalt |
+|---|---|
+| Anna | 78000 |
+
+**Rule**
+
+
+- A scalar subquery must return exactly **one** row and one column, otherwise runtime error. No row yields NULL.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, gehalt
+  FROM mitarbeiter
+ WHERE gehalt = (SELECT MAX(gehalt)
+                   FROM mitarbeiter);
+```
+
+**Result**
+
+
+| vname | gehalt |
+|---|---|
+| Anna | 78000 |
+
+**Rule**
+
+
+- A scalar subquery must return exactly **one** row and one column, otherwise runtime error. No row yields NULL.
+:::
+:::
+
+## Subquery in SELECT
+
+![](/en/vorlesung/bilder/vl05-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT vname, gehalt,
+       (SELECT AVG(gehalt) FROM mitarbeiter)
+         AS durchschnittsgehalt
+  FROM mitarbeiter
+ WHERE abt = 1;
+```
+
+**Result**
+
+
+| vname | gehalt | average salary |
+|---|---|---|
+| Ben | 62000 | 58500 |
+| Clara | 70000 | 58500 |
+| Hannes | 51000 | 58500 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, gehalt,
+       (SELECT AVG(gehalt) FROM mitarbeiter)
+         AS durchschnittsgehalt
+  FROM mitarbeiter
+ WHERE abt = 1;
+```
+
+**Result**
+
+
+| vname | gehalt | average salary |
+|---|---|---|
+| Ben | 62000 | 58500 |
+| Clara | 70000 | 58500 |
+| Hannes | 51000 | 58500 |
+:::
+:::
+
+## Deviation from the average (derived table)
+
+![](/en/vorlesung/bilder/vl05-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT m.vname,
+       m.gehalt - d.durchschnitt AS abweichung
+  FROM mitarbeiter m,
+       (SELECT AVG(gehalt) AS durchschnitt
+          FROM mitarbeiter) d
+ WHERE m.abt = 1;
+-- Kreuzprodukt mit einer Zeile: harmlos
+```
+
+**Result**
+
+
+| vname | deviation |
+|---|---|
+| Ben | 3500 |
+| Clara | 11500 |
+| Hannes | -7500 |
+
+**Alternative**
+
+
+- Better written with `CROSS JOIN` or `JOIN … ON TRUE` ; even more readable with a CTE or window function (see below).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT m.vname,
+       m.gehalt - d.durchschnitt AS abweichung
+  FROM mitarbeiter m,
+       (SELECT AVG(gehalt) AS durchschnitt
+          FROM mitarbeiter) d
+ WHERE m.abt = 1;
+-- Kreuzprodukt mit einer Zeile: harmlos
+```
+
+**Result**
+
+
+| vname | deviation |
+|---|---|
+| Ben | 3500 |
+| Clara | 11500 |
+| Hannes | -7500 |
+
+**Alternative**
+
+
+- Better written with `CROSS JOIN` or `JOIN … ON TRUE` ; even more readable with a CTE or window function (see below).
+:::
+:::
+
+## IN and NOT IN
+
+![](/en/vorlesung/bilder/vl05-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Mitarbeiter, die an einem Projekt arbeiten
+SELECT vname FROM mitarbeiter
+ WHERE mnr IN (SELECT mnr FROM arbeitet_an);
+
+-- Mitarbeiter ohne Projekt
+SELECT vname FROM mitarbeiter
+ WHERE mnr NOT IN (SELECT mnr FROM arbeitet_an);
+```
+
+**Without a project**
+
+
+| vname |
+|---|
+| Anna |
+| Jonas |
+
+**Pitfall**
+
+
+- If the subquery contains a NULL, `NOT IN` **never** returns a row. `NOT EXISTS` is more robust.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Mitarbeiter, die an einem Projekt arbeiten
+SELECT vname FROM mitarbeiter
+ WHERE mnr IN (SELECT mnr FROM arbeitet_an);
+
+-- Mitarbeiter ohne Projekt
+SELECT vname FROM mitarbeiter
+ WHERE mnr NOT IN (SELECT mnr FROM arbeitet_an);
+```
+
+**Without a project**
+
+
+| vname |
+|---|
+| Anna |
+| Jonas |
+
+**Pitfall**
+
+
+- If the subquery contains a NULL, `NOT IN` **never** returns a row. `NOT EXISTS` is more robust.
+:::
+:::
+
+## EXISTS and NOT EXISTS
+
+![](/en/vorlesung/bilder/vl05-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT a.aname
+  FROM abteilung a
+ WHERE NOT EXISTS (
+         SELECT 1
+           FROM mitarbeiter m
+          WHERE m.abt = a.abtnr);
+```
+
+**Departments without employees**
+
+
+| aname |
+|---|
+| Marketing |
+
+**Idea**
+
+
+- `EXISTS` only checks whether the subquery returns at least one row. The content of the SELECT list does not matter (`SELECT 1`). The subquery is **correlated** (`m.abt = a.abtnr`).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT a.aname
+  FROM abteilung a
+ WHERE NOT EXISTS (
+         SELECT 1
+           FROM mitarbeiter m
+          WHERE m.abt = a.abtnr);
+```
+
+**Departments without employees**
+
+
+| aname |
+|---|
+| Marketing |
+
+**Idea**
+
+
+- `EXISTS` only checks whether the subquery returns at least one row. The content of the SELECT list does not matter (`SELECT 1`). The subquery is **correlated** (`m.abt = a.abtnr`).
+:::
+:::
+
+## ANY and ALL
+
+![](/en/vorlesung/bilder/vl05-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- verdient mehr als ALLE in der Grafik
+SELECT vname, gehalt FROM mitarbeiter
+ WHERE gehalt > ALL (SELECT gehalt
+                       FROM mitarbeiter
+                      WHERE abt = 2);
+
+-- verdient mehr als IRGENDEINE/R in Audio
+--   gehalt > ANY (… WHERE abt = 3)
+```
+
+**More than everyone in graphics**
+
+
+| vname | gehalt |
+|---|---|
+| Anna | 78000 |
+| Clara | 70000 |
+
+**Equivalent**
+
+
+- `> ALL (…)` corresponds to `> (SELECT MAX(…))`, `> ANY (…)` corresponds to `> (SELECT MIN(…))`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- verdient mehr als ALLE in der Grafik
+SELECT vname, gehalt FROM mitarbeiter
+ WHERE gehalt > ALL (SELECT gehalt
+                       FROM mitarbeiter
+                      WHERE abt = 2);
+
+-- verdient mehr als IRGENDEINE/R in Audio
+--   gehalt > ANY (… WHERE abt = 3)
+```
+
+**More than everyone in graphics**
+
+
+| vname | gehalt |
+|---|---|
+| Anna | 78000 |
+| Clara | 70000 |
+
+**Equivalent**
+
+
+- `> ALL (…)` corresponds to `> (SELECT MAX(…))`, `> ANY (…)` corresponds to `> (SELECT MIN(…))`.
+:::
+:::
+
+## Correlated subquery
+
+![](/en/vorlesung/bilder/vl05-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT m.vname, m.gehalt, m.abt
+  FROM mitarbeiter m
+ WHERE m.gehalt > (SELECT AVG(x.gehalt)
+                     FROM mitarbeiter x
+                    WHERE x.abt = m.abt);
+```
+
+**Above the average of their own department**
+
+
+| vname | gehalt | abt |
+|---|---|---|
+| Ben | 62000 | 1 |
+| Clara | 70000 | 1 |
+| Eva | 66000 | 2 |
+| Gina | 59000 | 3 |
+
+**Note**
+
+
+- The inner query is logically executed **per outer row** . Optimizers often resolve this into a join, but they can still be slow.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT m.vname, m.gehalt, m.abt
+  FROM mitarbeiter m
+ WHERE m.gehalt > (SELECT AVG(x.gehalt)
+                     FROM mitarbeiter x
+                    WHERE x.abt = m.abt);
+```
+
+**Above the average of their own department**
+
+
+| vname | gehalt | abt |
+|---|---|---|
+| Ben | 62000 | 1 |
+| Clara | 70000 | 1 |
+| Eva | 66000 | 2 |
+| Gina | 59000 | 3 |
+
+**Note**
+
+
+- The inner query is logically executed **per outer row** . Optimizers often resolve this into a join, but they can still be slow.
+:::
+:::
+
+## Derived table in FROM
+
+![](/en/vorlesung/bilder/vl05-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT vname, aname
+  FROM (SELECT vname, abt
+          FROM mitarbeiter
+         WHERE geschlecht = 'M') tab1
+  JOIN abteilung ON abt = abtnr;
+```
+
+**Result**
+
+
+| vname | aname |
+|---|---|
+| Ben | Entwicklung |
+| David | Grafik |
+| Felix | Audio |
+| Hannes | Entwicklung |
+
+**Rule**
+
+
+- A subquery in FROM needs an **alias** (`tab1`). It behaves like a temporary table.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, aname
+  FROM (SELECT vname, abt
+          FROM mitarbeiter
+         WHERE geschlecht = 'M') tab1
+  JOIN abteilung ON abt = abtnr;
+```
+
+**Result**
+
+
+| vname | aname |
+|---|---|
+| Ben | Entwicklung |
+| David | Grafik |
+| Felix | Audio |
+| Hannes | Entwicklung |
+
+**Rule**
+
+
+- A subquery in FROM needs an **alias** (`tab1`). It behaves like a temporary table.
+:::
+:::
+
+## Same question, three formulations
+
+![](/en/vorlesung/bilder/vl05-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Question: employees who work on project 1 | Formulation |
+|---|---|
+| Join | SELECT DISTINCT m.vname FROM mitarbeiter m JOIN arbeitet\_an a ON a.mnr = m.mnr WHERE a.pnr = 1 |
+| IN | SELECT vname FROM mitarbeiter WHERE mnr IN (SELECT mnr FROM arbeitet\_an WHERE pnr = 1) |
+| EXISTS | SELECT vname FROM mitarbeiter m WHERE EXISTS (SELECT 1 FROM arbeitet\_an a WHERE a.mnr = m.mnr AND a.pnr = 1) |
+
+**Rule of thumb**
+
+
+- Joins for "I need columns from both tables", `EXISTS` for "there is at least one", `NOT EXISTS` for "there is none". Modern optimizers often produce the same plan.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Question: employees who work on project 1 | Formulation |
+|---|---|
+| Join | SELECT DISTINCT m.vname FROM mitarbeiter m JOIN arbeitet\_an a ON a.mnr = m.mnr WHERE a.pnr = 1 |
+| IN | SELECT vname FROM mitarbeiter WHERE mnr IN (SELECT mnr FROM arbeitet\_an WHERE pnr = 1) |
+| EXISTS | SELECT vname FROM mitarbeiter m WHERE EXISTS (SELECT 1 FROM arbeitet\_an a WHERE a.mnr = m.mnr AND a.pnr = 1) |
+
+**Rule of thumb**
+
+
+- Joins for "I need columns from both tables", `EXISTS` for "there is at least one", `NOT EXISTS` for "there is none". Modern optimizers often produce the same plan.
+:::
+:::
+
+## "For all" query in SQL
+
+![](/en/vorlesung/bilder/vl05-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Mitarbeiter, die an ALLEN Projekten
+-- der Entwicklung (abt 1) arbeiten
+SELECT m.vname FROM mitarbeiter m
+ WHERE NOT EXISTS (
+   SELECT * FROM projekt p
+    WHERE p.kontr_abt = 1
+      AND NOT EXISTS (
+        SELECT * FROM arbeitet_an a
+         WHERE a.mnr = m.mnr AND a.pnr = p.pnr));
+```
+
+**Result**
+
+
+| vname |
+|---|
+| Ben |
+| Clara |
+
+**Translation**
+
+
+- "There is **no** project of development on which the employee does **not** work." The division of relational algebra (lecture 3).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Mitarbeiter, die an ALLEN Projekten
+-- der Entwicklung (abt 1) arbeiten
+SELECT m.vname FROM mitarbeiter m
+ WHERE NOT EXISTS (
+   SELECT * FROM projekt p
+    WHERE p.kontr_abt = 1
+      AND NOT EXISTS (
+        SELECT * FROM arbeitet_an a
+         WHERE a.mnr = m.mnr AND a.pnr = p.pnr));
+```
+
+**Result**
+
+
+| vname |
+|---|
+| Ben |
+| Clara |
+
+**Translation**
+
+
+- "There is **no** project of development on which the employee does **not** work." The division of relational algebra (lecture 3).
+:::
+:::
+
+## Minimum, average or maximum
+
+![](/en/vorlesung/bilder/vl05-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT vname, gehalt
+  FROM mitarbeiter
+ WHERE gehalt IN
+   (SELECT AVG(gehalt) FROM mitarbeiter
+    UNION
+    SELECT MAX(gehalt) FROM mitarbeiter
+    UNION
+    SELECT MIN(gehalt) FROM mitarbeiter);
+```
+
+**Observation**
+
+- The average 58,500 hits **no** employee exactly
+- Only Anna (maximum) and Ida (minimum) appear
+- Subqueries can be combined with set operations
+- Alternative: three `OR`conditions or `LEAST/GREATEST`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, gehalt
+  FROM mitarbeiter
+ WHERE gehalt IN
+   (SELECT AVG(gehalt) FROM mitarbeiter
+    UNION
+    SELECT MAX(gehalt) FROM mitarbeiter
+    UNION
+    SELECT MIN(gehalt) FROM mitarbeiter);
+```
+
+**Observation**
+
+- The average 58,500 hits **no** employee exactly
+- Only Anna (maximum) and Ida (minimum) appear
+- Subqueries can be combined with set operations
+- Alternative: three `OR`conditions or `LEAST/GREATEST`
+:::
+:::
+
+# Common table expressions
+
+## WITH: named intermediate results
+
+![](/en/vorlesung/bilder/vl05-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+WITH abt_schnitt AS (
+  SELECT abt, AVG(gehalt) AS schnitt
+    FROM mitarbeiter
+   GROUP BY abt
+)
+SELECT m.vname, m.gehalt, s.schnitt
+  FROM mitarbeiter m
+  JOIN abt_schnitt s ON s.abt = m.abt
+ WHERE m.gehalt > s.schnitt;
+```
+
+**Result**
+
+
+| vname | gehalt | average |
+|---|---|---|
+| Ben | 62000 | 61000 |
+| Clara | 70000 | 61000 |
+| Eva | 66000 | 55000 |
+| Gina | 59000 | 53500 |
+
+**Advantage**
+
+
+- Readable from top to bottom. The name can be used several times below.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+WITH abt_schnitt AS (
+  SELECT abt, AVG(gehalt) AS schnitt
+    FROM mitarbeiter
+   GROUP BY abt
+)
+SELECT m.vname, m.gehalt, s.schnitt
+  FROM mitarbeiter m
+  JOIN abt_schnitt s ON s.abt = m.abt
+ WHERE m.gehalt > s.schnitt;
+```
+
+**Result**
+
+
+| vname | gehalt | average |
+|---|---|---|
+| Ben | 62000 | 61000 |
+| Clara | 70000 | 61000 |
+| Eva | 66000 | 55000 |
+| Gina | 59000 | 53500 |
+
+**Advantage**
+
+
+- Readable from top to bottom. The name can be used several times below.
+:::
+:::
+
+## Chaining several CTEs
+
+![](/en/vorlesung/bilder/vl05-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+WITH stunden_projekt AS (
+  SELECT pnr, SUM(stunden) AS h
+    FROM arbeitet_an GROUP BY pnr
+), mit_budget AS (
+  SELECT p.ptitel, p.budget, s.h
+    FROM projekt p JOIN stunden_projekt s
+      ON s.pnr = p.pnr
+)
+SELECT ptitel, budget / h AS euro_pro_stunde
+  FROM mit_budget ORDER BY 2 DESC;
+```
+
+**Result**
+
+
+| ptitel | euro\_pro\_stunde |
+|---|---|
+| AR-Museumsführer | 6000 |
+| Dungeon Dash | 3378 |
+| Imagefilm Stadtwerke | 923 |
+| Soundlogo Relaunch | 781 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+WITH stunden_projekt AS (
+  SELECT pnr, SUM(stunden) AS h
+    FROM arbeitet_an GROUP BY pnr
+), mit_budget AS (
+  SELECT p.ptitel, p.budget, s.h
+    FROM projekt p JOIN stunden_projekt s
+      ON s.pnr = p.pnr
+)
+SELECT ptitel, budget / h AS euro_pro_stunde
+  FROM mit_budget ORDER BY 2 DESC;
+```
+
+**Result**
+
+
+| ptitel | euro\_pro\_stunde |
+|---|---|
+| AR-Museumsführer | 6000 |
+| Dungeon Dash | 3378 |
+| Imagefilm Stadtwerke | 923 |
+| Soundlogo Relaunch | 781 |
+:::
+:::
+
+## Recursive CTE: chain of supervisors
+
+![](/en/vorlesung/bilder/vl05-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+WITH RECURSIVE kette AS (
+  SELECT mnr, vname, vorgesetzter, 0 AS ebene
+    FROM mitarbeiter WHERE vorgesetzter IS NULL
+  UNION ALL
+  SELECT m.mnr, m.vname, m.vorgesetzter,
+         k.ebene + 1
+    FROM mitarbeiter m
+    JOIN kette k ON m.vorgesetzter = k.mnr
+)
+SELECT ebene, vname FROM kette ORDER BY ebene, vname;
+```
+
+**Hierarchy starting at Anna**
+
+
+| level | vname |
+|---|---|
+| 0 | Anna |
+| 1 | Clara |
+| 1 | Eva |
+| 1 | Gina |
+| 1 | Jonas |
+| 2 | Ben |
+| 2 | David |
+| 2 | Felix |
+| 2 | Hannes |
+| 2 | Ida |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+WITH RECURSIVE kette AS (
+  SELECT mnr, vname, vorgesetzter, 0 AS ebene
+    FROM mitarbeiter WHERE vorgesetzter IS NULL
+  UNION ALL
+  SELECT m.mnr, m.vname, m.vorgesetzter,
+         k.ebene + 1
+    FROM mitarbeiter m
+    JOIN kette k ON m.vorgesetzter = k.mnr
+)
+SELECT ebene, vname FROM kette ORDER BY ebene, vname;
+```
+
+**Hierarchy starting at Anna**
+
+
+| level | vname |
+|---|---|
+| 0 | Anna |
+| 1 | Clara |
+| 1 | Eva |
+| 1 | Gina |
+| 1 | Jonas |
+| 2 | Ben |
+| 2 | David |
+| 2 | Felix |
+| 2 | Hannes |
+| 2 | Ida |
+:::
+:::
+
+## Recursive CTE: building blocks
+
+![](/en/vorlesung/bilder/vl05-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- **Anchor**: starting set (employees without a supervisor)
+- **Recursive part**: next level via join with the result so far
+- **UNION ALL** connects both; the recursion ends when no new rows arise
+- Cycle protection: limit the level counter or collect visited nodes
+- Use: org charts, bills of materials, folder hierarchies, comment trees, graph paths
+
+**Media informatics**
+
+
+- Nested comments in a forum or folder structures of an asset manager are classic cases for recursive queries.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- **Anchor**: starting set (employees without a supervisor)
+- **Recursive part**: next level via join with the result so far
+- **UNION ALL** connects both; the recursion ends when no new rows arise
+- Cycle protection: limit the level counter or collect visited nodes
+- Use: org charts, bills of materials, folder hierarchies, comment trees, graph paths
+
+**Media informatics**
+
+
+- Nested comments in a forum or folder structures of an asset manager are classic cases for recursive queries.
+:::
+:::
+
+# Window functions
+
+## GROUP BY vs. window function
+
+![](/en/vorlesung/bilder/vl05-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+|  | GROUP BY | Window function (OVER) |
+|---|---|---|
+| Rows in the result | one per group | all are kept |
+| Individual values visible | no | yes, next to the aggregate |
+| Typical use | reports, totals | rankings, comparisons, running totals |
+| Syntax | GROUP BY column | function() OVER (PARTITION BY … ORDER BY …) |
+
+**Idea**
+
+
+- The window determines over which rows the function computes for the **current** row.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | GROUP BY | Window function (OVER) |
+|---|---|---|
+| Rows in the result | one per group | all are kept |
+| Individual values visible | no | yes, next to the aggregate |
+| Typical use | reports, totals | rankings, comparisons, running totals |
+| Syntax | GROUP BY column | function() OVER (PARTITION BY … ORDER BY …) |
+
+**Idea**
+
+
+- The window determines over which rows the function computes for the **current** row.
+:::
+:::
+
+## OVER (PARTITION BY …)
+
+![](/en/vorlesung/bilder/vl05-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT vname, abt, gehalt,
+       ROUND(AVG(gehalt) OVER
+         (PARTITION BY abt)) AS abt_schnitt,
+       gehalt - AVG(gehalt) OVER
+         (PARTITION BY abt)   AS diff
+  FROM mitarbeiter
+ WHERE abt IN (1, 2);
+```
+
+**Result**
+
+
+| vname | abt | gehalt | abt\_schnitt | diff |
+|---|---|---|---|---|
+| Ben | 1 | 62000 | 61000 | 1000 |
+| Clara | 1 | 70000 | 61000 | 9000 |
+| Hannes | 1 | 51000 | 61000 | -10000 |
+| David | 2 | 54000 | 55000 | -1000 |
+| Eva | 2 | 66000 | 55000 | 11000 |
+| Ida | 2 | 45000 | 55000 | -10000 |
+
+**Comparison with before**
+
+
+- The same task as with the correlated subquery, but without an additional join.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, abt, gehalt,
+       ROUND(AVG(gehalt) OVER
+         (PARTITION BY abt)) AS abt_schnitt,
+       gehalt - AVG(gehalt) OVER
+         (PARTITION BY abt)   AS diff
+  FROM mitarbeiter
+ WHERE abt IN (1, 2);
+```
+
+**Result**
+
+
+| vname | abt | gehalt | abt\_schnitt | diff |
+|---|---|---|---|---|
+| Ben | 1 | 62000 | 61000 | 1000 |
+| Clara | 1 | 70000 | 61000 | 9000 |
+| Hannes | 1 | 51000 | 61000 | -10000 |
+| David | 2 | 54000 | 55000 | -1000 |
+| Eva | 2 | 66000 | 55000 | 11000 |
+| Ida | 2 | 45000 | 55000 | -10000 |
+
+**Comparison with before**
+
+
+- The same task as with the correlated subquery, but without an additional join.
+:::
+:::
+
+## Rankings: ROW\_NUMBER, RANK, DENSE\_RANK
+
+![](/en/vorlesung/bilder/vl05-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT vname, abt, gehalt,
+  ROW_NUMBER() OVER w AS zeilennr,
+  RANK()       OVER w AS rang,
+  DENSE_RANK() OVER w AS dichter_rang
+  FROM mitarbeiter
+ WHERE abt IS NOT NULL
+WINDOW w AS (PARTITION BY abt
+             ORDER BY gehalt DESC);
+```
+
+**Result (dept. 1 and 2)**
+
+
+| vname | abt | gehalt | row no. | rank | dichter\_rang |
+|---|---|---|---|---|---|
+| Clara | 1 | 70000 | 1 | 1 | 1 |
+| Ben | 1 | 62000 | 2 | 2 | 2 |
+| Hannes | 1 | 51000 | 3 | 3 | 3 |
+| Eva | 2 | 66000 | 1 | 1 | 1 |
+| David | 2 | 54000 | 2 | 2 | 2 |
+| Ida | 2 | 45000 | 3 | 3 | 3 |
+
+**Difference**
+
+
+- `ROW_NUMBER` counts through, `RANK` leaves gaps after a tie, `DENSE_RANK` does not. Here there are no ties.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, abt, gehalt,
+  ROW_NUMBER() OVER w AS zeilennr,
+  RANK()       OVER w AS rang,
+  DENSE_RANK() OVER w AS dichter_rang
+  FROM mitarbeiter
+ WHERE abt IS NOT NULL
+WINDOW w AS (PARTITION BY abt
+             ORDER BY gehalt DESC);
+```
+
+**Result (dept. 1 and 2)**
+
+
+| vname | abt | gehalt | row no. | rank | dichter\_rang |
+|---|---|---|---|---|---|
+| Clara | 1 | 70000 | 1 | 1 | 1 |
+| Ben | 1 | 62000 | 2 | 2 | 2 |
+| Hannes | 1 | 51000 | 3 | 3 | 3 |
+| Eva | 2 | 66000 | 1 | 1 | 1 |
+| David | 2 | 54000 | 2 | 2 | 2 |
+| Ida | 2 | 45000 | 3 | 3 | 3 |
+
+**Difference**
+
+
+- `ROW_NUMBER` counts through, `RANK` leaves gaps after a tie, `DENSE_RANK` does not. Here there are no ties.
+:::
+:::
+
+## Top-N per group
+
+![](/en/vorlesung/bilder/vl05-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+WITH ranked AS (
+  SELECT vname, abt, gehalt,
+         ROW_NUMBER() OVER (PARTITION BY abt
+                            ORDER BY gehalt DESC) AS r
+    FROM mitarbeiter WHERE abt IS NOT NULL
+)
+SELECT abt, vname, gehalt
+  FROM ranked WHERE r = 1;
+```
+
+**Best paid per department**
+
+
+| abt | vname | gehalt |
+|---|---|---|
+| 1 | Clara | 70000 |
+| 2 | Eva | 66000 |
+| 3 | Gina | 59000 |
+| 4 | Anna | 78000 |
+
+**Pattern**
+
+
+- Window functions must not appear in WHERE. Therefore: CTE or derived table, then filter. A common pattern for "top-N per group".
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+WITH ranked AS (
+  SELECT vname, abt, gehalt,
+         ROW_NUMBER() OVER (PARTITION BY abt
+                            ORDER BY gehalt DESC) AS r
+    FROM mitarbeiter WHERE abt IS NOT NULL
+)
+SELECT abt, vname, gehalt
+  FROM ranked WHERE r = 1;
+```
+
+**Best paid per department**
+
+
+| abt | vname | gehalt |
+|---|---|---|
+| 1 | Clara | 70000 |
+| 2 | Eva | 66000 |
+| 3 | Gina | 59000 |
+| 4 | Anna | 78000 |
+
+**Pattern**
+
+
+- Window functions must not appear in WHERE. Therefore: CTE or derived table, then filter. A common pattern for "top-N per group".
+:::
+:::
+
+## LAG and LEAD
+
+![](/en/vorlesung/bilder/vl05-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT vname, gehalt,
+       LAG(gehalt)  OVER (ORDER BY gehalt) AS vorher,
+       gehalt - LAG(gehalt) OVER (ORDER BY gehalt)
+                                            AS sprung
+  FROM mitarbeiter
+ ORDER BY gehalt;
+```
+
+**Result (excerpt)**
+
+
+| vname | gehalt | before | jump |
+|---|---|---|---|
+| Ida | 45000 | NULL | NULL |
+| Felix | 48000 | 45000 | 3000 |
+| Hannes | 51000 | 48000 | 3000 |
+| Jonas | 52000 | 51000 | 1000 |
+| David | 54000 | 52000 | 2000 |
+| Gina | 59000 | 54000 | 5000 |
+
+**Use**
+
+
+- `LAG` accesses the previous, `LEAD` the next row in the window. Typical for time series: difference to the previous day, duration between events.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT vname, gehalt,
+       LAG(gehalt)  OVER (ORDER BY gehalt) AS vorher,
+       gehalt - LAG(gehalt) OVER (ORDER BY gehalt)
+                                            AS sprung
+  FROM mitarbeiter
+ ORDER BY gehalt;
+```
+
+**Result (excerpt)**
+
+
+| vname | gehalt | before | jump |
+|---|---|---|---|
+| Ida | 45000 | NULL | NULL |
+| Felix | 48000 | 45000 | 3000 |
+| Hannes | 51000 | 48000 | 3000 |
+| Jonas | 52000 | 51000 | 1000 |
+| David | 54000 | 52000 | 2000 |
+| Gina | 59000 | 54000 | 5000 |
+
+**Use**
+
+
+- `LAG` accesses the previous, `LEAD` the next row in the window. Typical for time series: difference to the previous day, duration between events.
+:::
+:::
+
+## Running totals and frames
+
+![](/en/vorlesung/bilder/vl05-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT mnr, pnr, stunden,
+       SUM(stunden) OVER (
+         ORDER BY mnr, pnr
+         ROWS BETWEEN UNBOUNDED PRECEDING
+                  AND CURRENT ROW) AS laufend
+  FROM arbeitet_an;
+```
+
+**Result (excerpt)**
+
+
+| mnr | pnr | stunden | running |
+|---|---|---|---|
+| 2 | 1 | 20 | 20 |
+| 2 | 2 | 15 | 35 |
+| 3 | 1 | 10 | 45 |
+| 3 | 2 | 15 | 60 |
+| 4 | 3 | 25 | 85 |
+| 5 | 1 | 8 | 93 |
+| 5 | 3 | 10 | 103 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT mnr, pnr, stunden,
+       SUM(stunden) OVER (
+         ORDER BY mnr, pnr
+         ROWS BETWEEN UNBOUNDED PRECEDING
+                  AND CURRENT ROW) AS laufend
+  FROM arbeitet_an;
+```
+
+**Result (excerpt)**
+
+
+| mnr | pnr | stunden | running |
+|---|---|---|---|
+| 2 | 1 | 20 | 20 |
+| 2 | 2 | 15 | 35 |
+| 3 | 1 | 10 | 45 |
+| 3 | 2 | 15 | 60 |
+| 4 | 3 | 25 | 85 |
+| 5 | 1 | 8 | 93 |
+| 5 | 3 | 10 | 103 |
+:::
+:::
+
+## Window frames
+
+![](/en/vorlesung/bilder/vl05-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Specification | Meaning | Typical use |
+|---|---|---|
+| ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW | from the first to the current row | running total |
+| ROWS BETWEEN 2 PRECEDING AND CURRENT ROW | current plus two previous rows | moving average (3 days) |
+| ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING | neighbors left and right | smoothing |
+| (kein Frame, ORDER BY vorhanden) | Default: up to the current row | often unintended! |
+
+**Media informatics example**
+
+
+- Daily player sessions of a game: the moving average over seven days shows trends beyond the weekend peaks.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Specification | Meaning | Typical use |
+|---|---|---|
+| ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW | from the first to the current row | running total |
+| ROWS BETWEEN 2 PRECEDING AND CURRENT ROW | current plus two previous rows | moving average (3 days) |
+| ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING | neighbors left and right | smoothing |
+| (kein Frame, ORDER BY vorhanden) | Default: up to the current row | often unintended! |
+
+**Media informatics example**
+
+
+- Daily player sessions of a game: the moving average over seven days shows trends beyond the weekend peaks.
+:::
+:::
+
+# Views
+
+## CREATE VIEW
+
+![](/en/vorlesung/bilder/vl05-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE VIEW mitarbeiter_intern AS
+SELECT m.mnr, m.vname, m.nname,
+       a.aname AS abteilung
+  FROM mitarbeiter m
+  LEFT JOIN abteilung a ON a.abtnr = m.abt;
+
+SELECT * FROM mitarbeiter_intern
+ WHERE abteilung = 'Grafik';
+```
+
+**Result**
+
+
+| mnr | vname | nname | abteilung |
+|---|---|---|---|
+| 4 | David | Meyer | Grafik |
+| 5 | Eva | Lang | Grafik |
+| 9 | Ida | Schulz | Grafik |
+
+**Idea**
+
+
+- A view is a **stored query**. It stores no data, the query runs against the base tables on every use.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE VIEW mitarbeiter_intern AS
+SELECT m.mnr, m.vname, m.nname,
+       a.aname AS abteilung
+  FROM mitarbeiter m
+  LEFT JOIN abteilung a ON a.abtnr = m.abt;
+
+SELECT * FROM mitarbeiter_intern
+ WHERE abteilung = 'Grafik';
+```
+
+**Result**
+
+
+| mnr | vname | nname | abteilung |
+|---|---|---|---|
+| 4 | David | Meyer | Grafik |
+| 5 | Eva | Lang | Grafik |
+| 9 | Ida | Schulz | Grafik |
+
+**Idea**
+
+
+- A view is a **stored query**. It stores no data, the query runs against the base tables on every use.
+:::
+:::
+
+## Why views?
+
+| Purpose | Example |
+|---|---|
+| Simplification | define a complex join once, then query it like a table |
+| Data protection | mitarbeiter\_intern contains no salary; the support role only gets the view (lecture 7) |
+| Stable interface | Restructure tables, the view keeps delivering the old structure (logical data independence) |
+| Key figures | abt\_statistik with count and average salary per department |
+
+## View with aggregation
+
+![](/en/vorlesung/bilder/vl05-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE VIEW abt_statistik AS
+SELECT a.abtnr, a.aname,
+       COUNT(m.mnr)     AS mitarbeiter,
+       AVG(m.gehalt)    AS schnitt
+  FROM abteilung a
+  LEFT JOIN mitarbeiter m ON m.abt = a.abtnr
+ GROUP BY a.abtnr, a.aname;
+```
+
+**SELECT \* FROM abt\_statistik**
+
+
+| abtnr | aname | employees | average |
+|---|---|---|---|
+| 1 | Entwicklung | 3 | 61000 |
+| 2 | Grafik | 3 | 55000 |
+| 3 | Audio | 2 | 53500 |
+| 4 | Produktion | 1 | 78000 |
+| 5 | Marketing | 0 | NULL |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE VIEW abt_statistik AS
+SELECT a.abtnr, a.aname,
+       COUNT(m.mnr)     AS mitarbeiter,
+       AVG(m.gehalt)    AS schnitt
+  FROM abteilung a
+  LEFT JOIN mitarbeiter m ON m.abt = a.abtnr
+ GROUP BY a.abtnr, a.aname;
+```
+
+**SELECT \* FROM abt\_statistik**
+
+
+| abtnr | aname | employees | average |
+|---|---|---|---|
+| 1 | Entwicklung | 3 | 61000 |
+| 2 | Grafik | 3 | 55000 |
+| 3 | Audio | 2 | 53500 |
+| 4 | Produktion | 1 | 78000 |
+| 5 | Marketing | 0 | NULL |
+:::
+:::
+
+## Updatable views
+
+![](/en/vorlesung/bilder/vl05-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Property | Effect |
+|---|---|
+| Simple view on one table, without aggregation | usually updatable (INSERT, UPDATE, DELETE act on the base table) |
+| Join, GROUP BY, DISTINCT, aggregates | usually not updatable |
+| WITH CHECK OPTION | Changes through the view must still satisfy the view condition |
+| INSTEAD OFtriggers | allow changes even for complex views (lecture 7) |
+
+**Example**
+
+
+- `CREATE VIEW entwickler AS SELECT … WHERE abt = 1 WITH CHECK OPTION` prevents an employee from being written into another department via the view.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Property | Effect |
+|---|---|
+| Simple view on one table, without aggregation | usually updatable (INSERT, UPDATE, DELETE act on the base table) |
+| Join, GROUP BY, DISTINCT, aggregates | usually not updatable |
+| WITH CHECK OPTION | Changes through the view must still satisfy the view condition |
+| INSTEAD OFtriggers | allow changes even for complex views (lecture 7) |
+
+**Example**
+
+
+- `CREATE VIEW entwickler AS SELECT … WHERE abt = 1 WITH CHECK OPTION` prevents an employee from being written into another department via the view.
+:::
+:::
+
+## Materialized views
+
+![](/en/vorlesung/bilder/vl05-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+|  | View | Materialized view |
+|---|---|---|
+| Data stored | no, query on every use | yes, result is physically present |
+| Freshness | always current | only after REFRESH MATERIALIZED VIEW |
+| Speed | like the query itself | like a table, can also be indexed |
+| Use | simplification, permissions | expensive reports, dashboards, data warehouse |
+
+**In practice**
+
+
+- A controlling dashboard for the studio reads key figures updated overnight from a materialized view instead of condensing all hour bookings each time.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | View | Materialized view |
+|---|---|---|
+| Data stored | no, query on every use | yes, result is physically present |
+| Freshness | always current | only after REFRESH MATERIALIZED VIEW |
+| Speed | like the query itself | like a table, can also be indexed |
+| Use | simplification, permissions | expensive reports, dashboards, data warehouse |
+
+**In practice**
+
+
+- A controlling dashboard for the studio reads key figures updated overnight from a materialized view instead of condensing all hour bookings each time.
+:::
+:::
+
+## Overall structure of a SELECT statement
+
+![](/en/vorlesung/bilder/vl05-s45.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT   [DISTINCT] spalten | ausdrücke
+FROM     tabellen, joins, unteranfragen
+[WHERE   zeilenbedingung]
+[GROUP BY gruppierungsspalten]
+[HAVING  gruppenbedingung]
+[WINDOW  name AS (…)]
+[ORDER BY sortierung]
+[LIMIT n [OFFSET m]];
+
+WITH name AS (…) SELECT …    -- optional voran
+```
+
+**Mnemonic**
+
+- Writing order ≠ evaluation order
+- Aliases from SELECT usable in ORDER BY
+- Window functions: after WHERE/GROUP BY/HAVING
+- Subqueries and CTEs: wherever a table or a value may stand
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT   [DISTINCT] spalten | ausdrücke
+FROM     tabellen, joins, unteranfragen
+[WHERE   zeilenbedingung]
+[GROUP BY gruppierungsspalten]
+[HAVING  gruppenbedingung]
+[WINDOW  name AS (…)]
+[ORDER BY sortierung]
+[LIMIT n [OFFSET m]];
+
+WITH name AS (…) SELECT …    -- optional voran
+```
+
+**Mnemonic**
+
+- Writing order ≠ evaluation order
+- Aliases from SELECT usable in ORDER BY
+- Window functions: after WHERE/GROUP BY/HAVING
+- Subqueries and CTEs: wherever a table or a value may stand
+:::
+:::
+
+## Exercises (selection)
+
+![](/en/vorlesung/bilder/vl05-s46.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Number of projects and total budget per department (also departments without a project)
+- Employees who have booked more than 30 weekly hours in total
+- For each project: the employee with the most hours (top 1 per group)
+- Salary difference of each employee to their supervisor
+- View `projekt_uebersicht` with title, department, sum of hours, next milestone
+- Recursive: all (direct and indirect) subordinates of Clara Wolf
+
+**Exercise sheet 5**
+
+
+- Advanced SQL with CTEs, window functions and views.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Number of projects and total budget per department (also departments without a project)
+- Employees who have booked more than 30 weekly hours in total
+- For each project: the employee with the most hours (top 1 per group)
+- Salary difference of each employee to their supervisor
+- View `projekt_uebersicht` with title, department, sum of hours, next milestone
+- Recursive: all (direct and indirect) subordinates of Clara Wolf
+
+**Exercise sheet 5**
+
+
+- Advanced SQL with CTEs, window functions and views.
+:::
+:::
+
+## Quiz: HAVING or WHERE?
+
+![](/en/vorlesung/bilder/vl05-s47.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Task: "Departments whose employees earn more than €55,000 on average, where only employees above €45,000 count." Which condition goes where?
+
+- `WHERE gehalt > 45000` (row filter before grouping)
+- `HAVING AVG(gehalt) > 55000` (group filter with aggregate)
+- Whoever puts both into HAVING gets something different in substance, or an error
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Task: "Departments whose employees earn more than €55,000 on average, where only employees above €45,000 count." Which condition goes where?
+
+- `WHERE gehalt > 45000` (row filter before grouping)
+- `HAVING AVG(gehalt) > 55000` (group filter with aggregate)
+- Whoever puts both into HAVING gets something different in substance, or an error
+:::
+:::
+
+## Summary
+
+- Aggregation condenses rows; GROUP BY forms groups, HAVING filters them
+- Subqueries (scalar, IN, EXISTS, correlated, FROM) structure complex questions
+- CTEs make queries readable; recursive CTEs handle hierarchies
+- Window functions: aggregates and rankings without losing rows
+- Views encapsulate queries, simplify and protect data
+- Materialized views store results for fast reports
+
+## Outlook and exercise
+
+**Next lecture: normalization and data quality**
+
+- Functional dependencies, 1NF to BCNF
+- Data quality: dimensions, rules, cleansing
+**Exercise 5**
+
+- Advanced SQL
+**Literature**
+
+- Kleuker: Grundkurs Datenbankentwicklung, ch. 6 and 7
+- PostgreSQL documentation: window functions, WITH queries

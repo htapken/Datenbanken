@@ -1,0 +1,1029 @@
+## Agenda
+
+- The common thread: PixelWerk Studio through the whole module
+- Review of lectures 1 to 13: key statements and typical exam questions
+- Cheat sheets: SQL, normal forms, anomalies, database selection
+- Practice problems, study plan, literature
+
+## Learning objectives of the module (review)
+
+![](/en/vorlesung/bilder/vl14-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Broadening of knowledge**
+
+
+- know current database technologies and their areas of application
+
+**Deepening of knowledge**
+
+
+- Modeling, normalization, transactions, query language
+
+**Use and transfer**
+
+
+- Design, introduce and query databases; learn new technologies independently
+
+**Communication**
+
+
+- Present and discuss results professionally
+
+**Examination**
+
+
+- Written exam or term paper as determined by the instructor. Ungraded: experimental work or regular attendance.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Broadening of knowledge**
+
+
+- know current database technologies and their areas of application
+
+**Deepening of knowledge**
+
+
+- Modeling, normalization, transactions, query language
+
+**Use and transfer**
+
+
+- Design, introduce and query databases; learn new technologies independently
+
+**Communication**
+
+
+- Present and discuss results professionally
+
+**Examination**
+
+
+- Written exam or term paper as determined by the instructor. Ungraded: experimental work or regular attendance.
+:::
+:::
+
+## The common thread: one studio, one module
+
+![](/en/vorlesung/bilder/vl14-s04.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Requirements**
+
+- Text about PixelWerk: departments, projects, employees
+
+**2. Concept**
+
+- ER/EER diagram (Elmasri)
+
+**3. Logic**
+
+- Relational schema, normalization
+
+**4. SQL**
+
+- Create, populate, query tables
+
+**5. Operations**
+
+- Permissions, transactions, indexes
+
+**6. Application**
+
+- JDBC, ORM, pool
+
+**7. Extension**
+
+- NoSQL, vectors, analytics
+
+**Remember**
+
+
+- Each lecture is a step in the life cycle of **one** database.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Requirements**
+
+- Text about PixelWerk: departments, projects, employees
+
+**2. Concept**
+
+- ER/EER diagram (Elmasri)
+
+**3. Logic**
+
+- Relational schema, normalization
+
+**4. SQL**
+
+- Create, populate, query tables
+
+**5. Operations**
+
+- Permissions, transactions, indexes
+
+**6. Application**
+
+- JDBC, ORM, pool
+
+**7. Extension**
+
+- NoSQL, vectors, analytics
+
+**Remember**
+
+
+- Each lecture is a step in the life cycle of **one** database.
+:::
+:::
+
+# Review by lecture
+
+## L1: Introduction and architecture
+
+![](/en/vorlesung/bilder/vl14-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Topic | Key statement |
+|---|---|
+| Terms | DBS = DBMS + DB; schema (structure) vs. instance (content) |
+| Requirements | Persistence, integrity, multi-user, data independence, declarative queries |
+| Three levels | external (views), conceptual (logical schema), internal (storage); logical and physical data independence |
+| DBMS structure | Parser → optimizer → engine → access → buffer/storage |
+| ACID/BASE | Strict vs. distributed consistency philosophy; OLTP vs. OLAP |
+
+**Typical question**
+
+
+- Explain physical data independence using the example of a new index on `arbeitet_an`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Topic | Key statement |
+|---|---|
+| Terms | DBS = DBMS + DB; schema (structure) vs. instance (content) |
+| Requirements | Persistence, integrity, multi-user, data independence, declarative queries |
+| Three levels | external (views), conceptual (logical schema), internal (storage); logical and physical data independence |
+| DBMS structure | Parser → optimizer → engine → access → buffer/storage |
+| ACID/BASE | Strict vs. distributed consistency philosophy; OLTP vs. OLAP |
+
+**Typical question**
+
+
+- Explain physical data independence using the example of a new index on `arbeitet_an`.
+:::
+:::
+
+## L2: Conceptual modeling (ER/EER)
+
+![](/en/vorlesung/bilder/vl14-s07.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Concept | Notation after Elmasri |
+|---|---|
+| Entity type | Rectangle; weak type: double rectangle |
+| Attributes | Ellipse; key underlined; multivalued: double ellipse; derived: dashed |
+| Relationship type | Diamond; identifying: double diamond; 1:1, 1:N, N:M on the lines |
+| Participation | Double line = total, single line = partial |
+| EER | Specialization (d/o, ⊂), generalization, category (U) |
+
+**Typical question**
+
+
+- Draw an ER diagram with cardinalities and participation from a text (a studio's vehicle pool).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Concept | Notation after Elmasri |
+|---|---|
+| Entity type | Rectangle; weak type: double rectangle |
+| Attributes | Ellipse; key underlined; multivalued: double ellipse; derived: dashed |
+| Relationship type | Diamond; identifying: double diamond; 1:1, 1:N, N:M on the lines |
+| Participation | Double line = total, single line = partial |
+| EER | Specialization (d/o, ⊂), generalization, category (U) |
+
+**Typical question**
+
+
+- Draw an ER diagram with cardinalities and participation from a text (a studio's vehicle pool).
+:::
+:::
+
+## Review: the PixelWerk ER diagram
+
+![](/en/vorlesung/bilder/vl14-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**ABTEILUNG**
+
+
+**PROJEKT**
+
+
+**MITARBEITER**
+
+
+**MEILENSTEIN**
+
+
+**controls**
+
+
+**belongs to**
+
+
+**manages**
+
+
+**works on**
+
+
+**has**
+
+
+**Supervision**
+
+
+- abtnr
+
+- pnr
+
+- mnr
+
+- msnr
+
+- hours
+
+- since
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**1**
+
+
+**M**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**PROJEKT**
+
+
+**MITARBEITER**
+
+
+**MEILENSTEIN**
+
+
+**controls**
+
+
+**belongs to**
+
+
+**manages**
+
+
+**works on**
+
+
+**has**
+
+
+**Supervision**
+
+
+- abtnr
+
+- pnr
+
+- mnr
+
+- msnr
+
+- hours
+
+- since
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**1**
+
+
+**M**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+:::
+:::
+
+## L3: Relational model and algebra
+
+![](/en/vorlesung/bilder/vl14-s09.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Concept | Key statement |
+|---|---|
+| Relation | Set of tuples; key, foreign key, integrity constraints |
+| Algebra | σ, π, ρ, ∪, −, ×, ⋈, ÷, γ; operator tree, transformation |
+| ER → RM | 1 strong, 2 weak, 3 1:1, 4 1:N, 5 N:M, 6 multivalued, 7 n-ary, 8 specialization |
+| PixelWerk result | mitarbeiter, abteilung, projekt, arbeitet\_an, meilenstein, abt\_standort |
+
+**Typical question**
+
+
+- Convert a given EER diagram into a relational schema and justify the choice for the 1:1 relationship.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Concept | Key statement |
+|---|---|
+| Relation | Set of tuples; key, foreign key, integrity constraints |
+| Algebra | σ, π, ρ, ∪, −, ×, ⋈, ÷, γ; operator tree, transformation |
+| ER → RM | 1 strong, 2 weak, 3 1:1, 4 1:N, 5 N:M, 6 multivalued, 7 n-ary, 8 specialization |
+| PixelWerk result | mitarbeiter, abteilung, projekt, arbeitet\_an, meilenstein, abt\_standort |
+
+**Typical question**
+
+
+- Convert a given EER diagram into a relational schema and justify the choice for the 1:1 relationship.
+:::
+:::
+
+## L4: SQL I
+
+![](/en/vorlesung/bilder/vl14-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Component | Remember |
+|---|---|
+| DDL | CREATE/ALTER/DROP; PRIMARY KEY, UNIQUE, NOT NULL, CHECK, FOREIGN KEY with ON DELETE |
+| DML | INSERT, UPDATE, DELETE: always remember WHERE |
+| SELECT | Evaluation: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT |
+| NULL | three-valued logic, IS NULL; = NULL is never true |
+| Joins | INNER, LEFT, RIGHT, FULL, self join; condition in ON |
+
+**Typical question**
+
+
+- How many rows does `WHERE abt <> 1`return when rows with NULL occur?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Component | Remember |
+|---|---|
+| DDL | CREATE/ALTER/DROP; PRIMARY KEY, UNIQUE, NOT NULL, CHECK, FOREIGN KEY with ON DELETE |
+| DML | INSERT, UPDATE, DELETE: always remember WHERE |
+| SELECT | Evaluation: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT |
+| NULL | three-valued logic, IS NULL; = NULL is never true |
+| Joins | INNER, LEFT, RIGHT, FULL, self join; condition in ON |
+
+**Typical question**
+
+
+- How many rows does `WHERE abt <> 1`return when rows with NULL occur?
+:::
+:::
+
+## L5: SQL II
+
+![](/en/vorlesung/bilder/vl14-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Component | Remember |
+|---|---|
+| Aggregation | COUNT, SUM, AVG, MIN, MAX; aggregates ignore NULL; HAVING filters groups |
+| Subqueries | scalar, IN/NOT IN, EXISTS, ANY/ALL, correlated, FROM subquery |
+| CTE | WITH, recursive for hierarchies (anchor + recursion) |
+| Window functions | OVER (PARTITION BY … ORDER BY …); ROW\_NUMBER/RANK, LAG, running total |
+| Views | stored queries; permissions, simplification; materialized views |
+
+**Typical question**
+
+
+- Salary above the average of the employee's **own** department: three solutions (correlated, CTE, window function).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Component | Remember |
+|---|---|
+| Aggregation | COUNT, SUM, AVG, MIN, MAX; aggregates ignore NULL; HAVING filters groups |
+| Subqueries | scalar, IN/NOT IN, EXISTS, ANY/ALL, correlated, FROM subquery |
+| CTE | WITH, recursive for hierarchies (anchor + recursion) |
+| Window functions | OVER (PARTITION BY … ORDER BY …); ROW\_NUMBER/RANK, LAG, running total |
+| Views | stored queries; permissions, simplification; materialized views |
+
+**Typical question**
+
+
+- Salary above the average of the employee's **own** department: three solutions (correlated, CTE, window function).
+:::
+:::
+
+## L6: Normalization and data quality
+
+![](/en/vorlesung/bilder/vl14-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Topic | Key statement |
+|---|---|
+| Anomalies | Update, insertion, deletion anomaly caused by redundancy |
+| FD and closure | X → Y; X⁺ determines key; Armstrong axioms |
+| Normal forms | 1NF atomic, 2NF full dependency, 3NF not transitive, BCNF only superkeys |
+| Decomposition | lossless (mandatory), dependency-preserving (desirable) |
+| Data quality | Completeness, correctness, consistency, uniqueness, timeliness, validity; rules as SQL |
+
+**Typical question**
+
+
+- Given R and FDs: determine keys, state the normal form, decompose to 3NF.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Topic | Key statement |
+|---|---|
+| Anomalies | Update, insertion, deletion anomaly caused by redundancy |
+| FD and closure | X → Y; X⁺ determines key; Armstrong axioms |
+| Normal forms | 1NF atomic, 2NF full dependency, 3NF not transitive, BCNF only superkeys |
+| Decomposition | lossless (mandatory), dependency-preserving (desirable) |
+| Data quality | Completeness, correctness, consistency, uniqueness, timeliness, validity; rules as SQL |
+
+**Typical question**
+
+
+- Given R and FDs: determine keys, state the normal form, decompose to 3NF.
+:::
+:::
+
+## L7: Integrity, permissions, data protection
+
+![](/en/vorlesung/bilder/vl14-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Topic | Key statement |
+|---|---|
+| Integrity | declarative (constraints) before procedural (triggers); CHECK only one row |
+| Trigger/Prozeduren | BEFORE/AFTER, NEW/OLD; danger: hidden logic |
+| Permissions | Roles, GRANT/REVOKE, least privilege, views, row-level security |
+| GDPR | Data minimization, purpose limitation, storage limitation, data subject rights, Art. 25 privacy by design |
+| Anonymization | irreversible vs. pseudonymization with a separate key |
+
+**Typical question**
+
+
+- Design a role concept and a deletion concept for PixelWerk's employee data.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Topic | Key statement |
+|---|---|
+| Integrity | declarative (constraints) before procedural (triggers); CHECK only one row |
+| Trigger/Prozeduren | BEFORE/AFTER, NEW/OLD; danger: hidden logic |
+| Permissions | Roles, GRANT/REVOKE, least privilege, views, row-level security |
+| GDPR | Data minimization, purpose limitation, storage limitation, data subject rights, Art. 25 privacy by design |
+| Anonymization | irreversible vs. pseudonymization with a separate key |
+
+**Typical question**
+
+
+- Design a role concept and a deletion concept for PixelWerk's employee data.
+:::
+:::
+
+## L8: Transactions
+
+![](/en/vorlesung/bilder/vl14-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Topic | Key statement |
+|---|---|
+| ACID | Atomicity (undo), consistency (constraints), isolation (locks/MVCC), durability (WAL/redo) |
+| Anomalies | Lost update, dirty read, non-repeatable read, phantom, write skew |
+| Serializability | Precedence graph acyclic ⟺ conflict-serializable; strict 2PL |
+| Locks, MVCC | S/X, intention locks, deadlock = cycle in the wait-for graph; MVCC: readers do not block |
+| Recovery | WAL, checkpoint, analysis → redo → undo; backup + PITR |
+
+**Typical question**
+
+
+- Check a schedule for conflict serializability and draw the precedence graph.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Topic | Key statement |
+|---|---|
+| ACID | Atomicity (undo), consistency (constraints), isolation (locks/MVCC), durability (WAL/redo) |
+| Anomalies | Lost update, dirty read, non-repeatable read, phantom, write skew |
+| Serializability | Precedence graph acyclic ⟺ conflict-serializable; strict 2PL |
+| Locks, MVCC | S/X, intention locks, deadlock = cycle in the wait-for graph; MVCC: readers do not block |
+| Recovery | WAL, checkpoint, analysis → redo → undo; backup + PITR |
+
+**Typical question**
+
+
+- Check a schedule for conflict serializability and draw the precedence graph.
+:::
+:::
+
+## Anomalies and isolation levels (PostgreSQL)
+
+![](/en/vorlesung/bilder/vl14-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Level | Dirty read | Non-repeatable | Phantom | Write skew |
+|---|---|---|---|---|
+| READ COMMITTED | no | yes | yes | yes |
+| REPEATABLE READ (Snapshot) | no | no | no | yes |
+| SERIALIZABLE (SSI) | no | no | no | no (abort 40001) |
+
+**Remember**
+
+
+- Lost update: possible under READ COMMITTED, detected as a serialization failure under REPEATABLE READ; atomic UPDATEs avoid it in the first place.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Level | Dirty read | Non-repeatable | Phantom | Write skew |
+|---|---|---|---|---|
+| READ COMMITTED | no | yes | yes | yes |
+| REPEATABLE READ (Snapshot) | no | no | no | yes |
+| SERIALIZABLE (SSI) | no | no | no | no (abort 40001) |
+
+**Remember**
+
+
+- Lost update: possible under READ COMMITTED, detected as a serialization failure under REPEATABLE READ; atomic UPDATEs avoid it in the first place.
+:::
+:::
+
+## L9: Indexes and optimization
+
+![](/en/vorlesung/bilder/vl14-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Topic | Key statement |
+|---|---|
+| B+ tree | balanced, high fan-out, height 3 to 4, leaves chained |
+| Index types | composite (leftmost prefix), covering, partial, GIN, BRIN, HNSW |
+| Plans | Seq/index scan; nested loop, hash join, merge join; costs from statistics |
+| EXPLAIN | EXPLAIN (ANALYZE, BUFFERS): estimate vs. reality, warning signs |
+| Tuning | Write SARGable, keyset pagination, avoid N+1, measure instead of guess |
+
+**Typical question**
+
+
+- Why does an index on (nname, vname) not help with `WHERE vname = …`?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Topic | Key statement |
+|---|---|
+| B+ tree | balanced, high fan-out, height 3 to 4, leaves chained |
+| Index types | composite (leftmost prefix), covering, partial, GIN, BRIN, HNSW |
+| Plans | Seq/index scan; nested loop, hash join, merge join; costs from statistics |
+| EXPLAIN | EXPLAIN (ANALYZE, BUFFERS): estimate vs. reality, warning signs |
+| Tuning | Write SARGable, keyset pagination, avoid N+1, measure instead of guess |
+
+**Typical question**
+
+
+- Why does an index on (nname, vname) not help with `WHERE vname = …`?
+:::
+:::
+
+## L10: Access from programs
+
+![](/en/vorlesung/bilder/vl14-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Topic | Key statement |
+|---|---|
+| JDBC | Connection, PreparedStatement, ResultSet, autocommit off, commit/rollback |
+| SQL injection | Concatenation is the cause; parameters are the solution; identifiers via whitelist |
+| ORM | Object ↔ table mapping; impedance mismatch, N+1, lazy/eager |
+| Pooling | few, reused connections; size the pool small |
+| Architecture | Transaction boundary in the service, secrets outside the code, migrations |
+
+**Typical question**
+
+
+- Find and fix the SQL injection in a given code snippet.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Topic | Key statement |
+|---|---|
+| JDBC | Connection, PreparedStatement, ResultSet, autocommit off, commit/rollback |
+| SQL injection | Concatenation is the cause; parameters are the solution; identifiers via whitelist |
+| ORM | Object ↔ table mapping; impedance mismatch, N+1, lazy/eager |
+| Pooling | few, reused connections; size the pool small |
+| Architecture | Transaction boundary in the service, secrets outside the code, migrations |
+
+**Typical question**
+
+
+- Find and fix the SQL injection in a given code snippet.
+:::
+:::
+
+## L11 and 12: NoSQL
+
+![](/en/vorlesung/bilder/vl14-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Model | Strength | Remember |
+|---|---|---|
+| Key-value (Redis) | Speed, simple access | Cache, sessions, sorted set for rankings |
+| Document (MongoDB, JSONB) | flexible aggregates | Embedding vs. referencing; aggregation pipeline |
+| Graph (Neo4j) | Relationships, paths | Cypher MATCH (a)-\[:X\*1..\]-\>(b) |
+| Wide-column (Cassandra) | Write load, availability | Table per query, partition key |
+| Time series | Time-window aggregation | Hypertable, retention |
+| Vector (pgvector) | Similarity search | Embedding, HNSW, RAG |
+
+**Typical question**
+
+
+- Choose a data model for three media scenarios and justify it.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Model | Strength | Remember |
+|---|---|---|
+| Key-value (Redis) | Speed, simple access | Cache, sessions, sorted set for rankings |
+| Document (MongoDB, JSONB) | flexible aggregates | Embedding vs. referencing; aggregation pipeline |
+| Graph (Neo4j) | Relationships, paths | Cypher MATCH (a)-\[:X\*1..\]-\>(b) |
+| Wide-column (Cassandra) | Write load, availability | Table per query, partition key |
+| Time series | Time-window aggregation | Hypertable, retention |
+| Vector (pgvector) | Similarity search | Embedding, HNSW, RAG |
+
+**Typical question**
+
+
+- Choose a data model for three media scenarios and justify it.
+:::
+:::
+
+## L11 to 13: Distribution and consistency
+
+| Topic | Key statement |
+|---|---|
+| CAP | during a partition: consistency or availability (CP/AP); PACELC adds latency |
+| Quorum | R + W \> N → read sees the latest write |
+| Replication | Primary/replica, synchronous vs. asynchronous, replication lag, failover |
+| Sharding | Range, hash, consistent hashing; avoid cross-shard transactions |
+| Distributed transactions | 2PC (blocking), sagas, consensus (Raft) |
+
+## L13: Analytics and trends
+
+| Topic | Key statement |
+|---|---|
+| OLTP vs. OLAP | row-oriented and normalized vs. column-oriented and star schema |
+| Data warehouse | ETL/ELT, fact and dimension tables, SCD type 2, ROLLUP |
+| Lakehouse | Parquet + ACID table format; medallion architecture |
+| CDC and streaming | WAL → Kafka → warehouse, search, cache |
+| Trends | Vector/RAG, text-to-SQL with verification, serverless, data spaces |
+
+# Cheat sheets
+
+## SQL cheat sheet
+
+![](/en/vorlesung/bilder/vl14-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+SELECT   [DISTINCT] spalten, aggregat(…) [OVER (…)]
+FROM     tabelle a
+         [INNER|LEFT|RIGHT|FULL] JOIN tabelle b ON a.x = b.y
+WHERE    zeilenbedingung      -- vor Gruppierung
+GROUP BY spalten
+HAVING   gruppenbedingung     -- nach Gruppierung
+ORDER BY spalte [DESC]
+LIMIT n;
+
+WITH name AS (SELECT …) SELECT … FROM name;
+INSERT INTO t (a, b) VALUES (1, 2);
+UPDATE t SET a = 1 WHERE b = 2;
+DELETE FROM t WHERE b = 2;
+CREATE INDEX idx ON t (a, b);
+```
+
+**Remember**
+
+- `IS NULL`, not `= NULL`
+- `COUNT(*)` vs. `COUNT(spalte)`
+- `NOT EXISTS` instead of `NOT IN` with NULL
+- Parameters instead of string concatenation
+- Index only on selective, used columns
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+SELECT   [DISTINCT] spalten, aggregat(…) [OVER (…)]
+FROM     tabelle a
+         [INNER|LEFT|RIGHT|FULL] JOIN tabelle b ON a.x = b.y
+WHERE    zeilenbedingung      -- vor Gruppierung
+GROUP BY spalten
+HAVING   gruppenbedingung     -- nach Gruppierung
+ORDER BY spalte [DESC]
+LIMIT n;
+
+WITH name AS (SELECT …) SELECT … FROM name;
+INSERT INTO t (a, b) VALUES (1, 2);
+UPDATE t SET a = 1 WHERE b = 2;
+DELETE FROM t WHERE b = 2;
+CREATE INDEX idx ON t (a, b);
+```
+
+**Remember**
+
+- `IS NULL`, not `= NULL`
+- `COUNT(*)` vs. `COUNT(spalte)`
+- `NOT EXISTS` instead of `NOT IN` with NULL
+- Parameters instead of string concatenation
+- Index only on selective, used columns
+:::
+:::
+
+## Normal form cheat sheet
+
+| Normal form | Condition | Test question |
+|---|---|---|
+| 1NF | atomic values | Are there lists in a cell? |
+| 2NF | + no partial dependency | Does a non-key attribute depend on only part of the key? |
+| 3NF | + no transitive dependency | Does a non-key attribute determine another? |
+| BCNF | every FD: left side a superkey | Is there X → A with X not a superkey? |
+
+## Which database for what?
+
+| Task | Suitable system |
+|---|---|
+| Transactional business data | relational (PostgreSQL) |
+| Variable metadata | JSONB or document database |
+| Cache, sessions, leaderboards | Key-value (Redis) |
+| Relationship networks, paths | Graph (Neo4j) |
+| High write load, availability | Wide-column (Cassandra) |
+| Time series, telemetry | TimescaleDB, InfluxDB |
+| Similarity search, RAG | Vector (pgvector) |
+| Analytics, reports | Data Warehouse, DuckDB, ClickHouse |
+
+# Practice problems for exam preparation
+
+## Task 1: Modeling
+
+![](/en/vorlesung/bilder/vl14-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- PixelWerk wants to manage vehicles (company cars, e-bikes): license plate, type, purchase date
+- Employees can reserve vehicles for periods; a vehicle is reserved only once at a given time
+- For e-bikes the battery capacity is stored additionally
+- Draw an EER diagram (Elmasri), convert it into relations
+
+**Hint**
+
+
+- Specialization, N:M with relationship attributes, period as attribute or weak type?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- PixelWerk wants to manage vehicles (company cars, e-bikes): license plate, type, purchase date
+- Employees can reserve vehicles for periods; a vehicle is reserved only once at a given time
+- For e-bikes the battery capacity is stored additionally
+- Draw an EER diagram (Elmasri), convert it into relations
+
+**Hint**
+
+
+- Specialization, N:M with relationship attributes, period as attribute or weak type?
+:::
+:::
+
+## Task 2: SQL
+
+- Number of employees and average salary per department (also departments without employees)
+- Employees who earn more than their supervisor
+- Projects on which **no** employee of the department "Audio" works
+- For each project the employee with the most hours (window function)
+- All direct and indirect subordinates of Anna Schmidt (recursive CTE)
+
+## Task 3: Normalization and transactions
+
+- `R(mnr, vname, abt, aname, pnr, ptitel, stunden)` with FDs: decompose to 3NF, justify losslessness
+- Schedule `r₁(x) r₂(x) w₂(x) w₁(x) c₁ c₂`: draw the precedence graph, name the anomaly
+- Deadlock scenario with three transactions: wait-for graph and resolution
+- Recovery: log given, which transactions are rolled back, which are redone?
+
+## Task 4: Application, NoSQL, architecture
+
+- Write the JDBC code for "rebook hours" in one transaction
+- Fix an SQL injection in a given search form
+- Design the document model for "project with milestones and team" and justify embedding/referencing
+- Sketch a data architecture for a game with 1 million players
+
+## Exam strategy
+
+| Question type | Approach |
+|---|---|
+| Modeling | Mark the text: nouns → entity/attribute, verb → relationship; check cardinality and participation |
+| SQL | FROM/JOIN first, then WHERE, GROUP BY; sketch intermediate results; think through NULL cases |
+| Normalization | Note FDs, determine keys via closure, then check normal form by normal form |
+| Transactions | Draw the schedule as a table; mark conflict pairs; graph |
+| Concept questions | Definition + example from PixelWerk + distinction |
+
+## Study plan
+
+| Week | Focus | Activity |
+|---|---|---|
+| 1 | Modeling (L1 to 3) | Practice ER diagrams from texts, conversion |
+| 2 | SQL (L4, 5) | solve all tasks from exercises 4 and 5 yourself, variations |
+| 3 | Normalization, integrity (L6, 7) | Practice decompositions, test triggers and permissions |
+| 4 | Transactions, indexes (L8 to 9) | Two-session experiments, read EXPLAIN plans |
+| 5 | Application, NoSQL, trends (L10 to 13) | Mini project, create concept tables |
+| 6 | Mock exam | under time pressure, compare solutions |
+
+## Literature
+
+| Type | Title |
+|---|---|
+| Primary | Elmasri, Navathe: Fundamentals of Database Systems |
+| Primary | Kleuker: Grundkurs Datenbankentwicklung (2024) |
+| Primary | Edlich et al.: NoSQL |
+| Secondary | Kemper, Eickler: Datenbanksysteme: Eine Einführung |
+| Secondary | Date: An Introduction to Database Systems; Jarosch: Grundkurs Datenbankentwurf |
+| Secondary | Matthiessen, Unterstein: Relationale Datenbanken und SQL; Schicker: Datenbanken und SQL; Schubert: Datenbanken |
+| Supplementary | Kleppmann: Designing Data-Intensive Applications; PostgreSQL documentation |
+
+## Final quiz
+
+![](/en/vorlesung/bilder/vl14-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- An employee has two phone numbers. How do you model that in the ER diagram, in the relational schema and in MongoDB?
+
+- ER: multivalued attribute (double ellipse)
+- Relational: separate relation `mit_telefon(mnr, nummer)` (rule 6)
+- MongoDB: array `telefon: [ … ]` in the employee document
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- An employee has two phone numbers. How do you model that in the ER diagram, in the relational schema and in MongoDB?
+
+- ER: multivalued attribute (double ellipse)
+- Relational: separate relation `mit_telefon(mnr, nummer)` (rule 6)
+- MongoDB: array `telefon: [ … ]` in the employee document
+:::
+:::
+
+## From studio to practice
+
+- A good data model is the foundation of every media project
+- SQL remains the core skill: master PostgreSQL, then extend deliberately
+- Data protection, permissions and data quality are design decisions
+- Explore new technologies (vectors, graph, lakehouse) independently on the basis of what you have learned
+- Ask: which data? which relationships? which consistency? which access patterns?
+
+## Questions and discussion
+
+**Thank you!**
+
+- Open questions about the lectures and exercises
+- Exam preparation: discuss practice problems
+- Prof. Dr. Heiko Tapken
+- Osnabrück University of Applied Sciences, Faculty IuI
+- h.tapken@hs-osnabrueck.de

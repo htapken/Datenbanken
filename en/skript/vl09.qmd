@@ -1,0 +1,13 @@
+---
+title: "Lecture 9 · Indexes and Query Optimization"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl09.html) · [⬇ PDF](../vorlesung/downloads/vl09.pdf) · [⬇ PPTX](../vorlesung/downloads/vl09.pptx)
+
+{{< include ../vorlesung/_vl09-inhalt.qmd >}}

@@ -4,7 +4,6 @@ subtitle: "Study script: all slides on one page for reading, searching and print
 lang: en
 format:
   html:
-    include-before-body: ../../assets/header-en.html
     toc: true
     toc-depth: 2
 ---

@@ -1,0 +1,79 @@
+---
+title: "Exercise Sheet 7: Integrity, Triggers, Permissions and Data Protection"
+subtitle: "Issued week 7 · Due week 8 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung07_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 7 (Integrity, Permissions and Data Protection) | Week 7 → week 8 | 90 minutes exercise + approx. 3 to 4 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Implement integrity rules declaratively (constraints) and procedurally (triggers, procedures)
+- Build and test a role and permission concept based on the principle of least privilege
+- Use row-level security
+- Implement data protection requirements technically (deletion concept, anonymization, data minimization)
+
+## Preparation and tools
+
+- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`), superuser access (`postgres`)
+- Lecture 7, PostgreSQL documentation: "Triggers", "Privileges", "Row Security Policies"
+
+## Starting point
+
+The studio is growing, and the database is used by several groups: HR, project managers and analysts. The database should prevent input errors, make changes traceable and protect personal data.
+
+## Task 1: Constraints (20 points)
+
+1. Add two CHECK constraints for `mitarbeiter` via `ALTER TABLE` (salary less than 1,000,000, date of birth after 1 Jan 1940). Give them names.
+2. Provoke one error each for both constraints and for the foreign key `abt` and note the message.
+3. The foreign key `abteilung.leiter` is circular with `mitarbeiter.abt`. Make it `DEFERRABLE INITIALLY DEFERRED` and create a new department "Support" with a new head in **one transaction** (employee 11 herself belongs to the new department 6).
+4. Name a rule that cannot be expressed as a CHECK constraint, and justify.
+
+## Task 2: Triggers (25 points)
+
+1. Create the table `audit_log` (time, user, table, operation, old and new record as `JSONB`). Write a trigger on `mitarbeiter`that logs every **salary change**. Test it.
+2. Write a `BEFORE`trigger on `arbeitet_an`that prevents an employee from having booked more than 40 weekly hours in total. The error message should name employee and total. Test with employee 2 (already 35 hours).
+3. What weakness does the trigger from 2 have with parallel sessions? (Hint: lecture 8)
+
+## Task 3: Procedure (15 points)
+
+Write the procedure `stunden_buchen(p_mnr, p_pnr, p_std)`: it rejects hours ≤ 0 with an error and otherwise increases the employee's booking on the project or creates it. Call it for employee 4 on project 3 with 5 hours, and show the result.
+
+## Task 4: Roles and permissions (25 points)
+
+1. Create the roles `personal`, `projektleitung` and `analyst` (without login).
+2. `personal` may read and modify `mitarbeiter` and `abteilung`. `projektleitung` may read `projekt`, `arbeitet_an` and `meilenstein`, and in `mitarbeiter` may read only `mnr`, `vname`, `nname`, `abt`. `analyst` may read only the view `abt_statistik` (create it).
+3. Test with `SET ROLE` two allowed and two forbidden operations each and document the error messages.
+4. Row-level security: a project manager should see only employees of the department given in the session variable `app.abt`.
+5. Explain the principle of least privilege using an example from your permission concept.
+
+## Task 5: Data protection: deletion concept and anonymization (15 points)
+
+1. Extend `mitarbeiter` by `austritt` and `loeschen_ab`. Employee 6 left on 31 Dec 2020; the data is to be retained for six years. Set the values and write a query that returns all employees with an expired period as of the reference date 1 Jan 2027.
+2. Write the procedure `mitarbeiter_anonymisieren(p_mnr)`: it overwrites name, date of birth, place of residence and salary, but keeps the hour bookings. Apply it to employee 6.
+3. Explain the difference between anonymization and pseudonymization. Which of the two is your procedure? Name two further measures for "privacy by design".
+
+## Submission
+
+- SQL script `uebung07.sql`that runs on a fresh database (without leftover roles: at the start `DROP ROLE IF EXISTS …`)
+- Short report (max. 3 pages) with the test results from tasks 1 and 4 as well as the texts from task 5
+- Note: role changes affect the entire database server; in the container setup this is uncritical
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Constraints | 20 |  |
+| 2 | Triggers | 25 |  |
+| 3 | Procedure | 15 |  |
+| 4 | Roles and permissions | 25 |  |
+| 5 | Data protection: deletion concept and anonymization | 15 |  |
+|  | Total | 100 |  |
+

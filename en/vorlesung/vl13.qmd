@@ -1,0 +1,11 @@
+---
+title: "Distributed Databases, Analytics, Trends"
+subtitle: "Lecture 13 · Module Databases (11B0077)"
+author: "Prof. Dr. Heiko Tapken · Osnabrück University of Applied Sciences · Faculty IuI"
+lang: en
+format:
+  revealjs:
+    footer: 'Prof. Dr. Heiko Tapken · <a href="../skript/vl13.html">📖 Study script</a> · <a href="../index.html">Overview</a>'
+---
+
+{{< include _vl13-inhalt.qmd >}}

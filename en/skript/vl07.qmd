@@ -1,0 +1,13 @@
+---
+title: "Lecture 7 · Integrity, Permissions and Data Protection"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl07.html) · [⬇ PDF](../vorlesung/downloads/vl07.pdf) · [⬇ PPTX](../vorlesung/downloads/vl07.pptx)
+
+{{< include ../vorlesung/_vl07-inhalt.qmd >}}

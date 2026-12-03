@@ -1,0 +1,82 @@
+---
+title: "Exercise Sheet 9: Indexes and EXPLAIN: Measuring and Improving Performance"
+subtitle: "Issued week 9 · Due week 10 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung09_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 9 (Indexes and Query Optimization) | Week 9 → week 10 | 90 minutes exercise + approx. 2 to 3 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Read and interpret execution plans with `EXPLAIN (ANALYZE, BUFFERS)`
+- Create B-tree indexes deliberately and measure their effect
+- Use composite, covering and partial indexes
+- Recognize and rewrite non-SARGable conditions
+- Estimate the cost of indexes on writes
+
+## Preparation and tools
+
+- PostgreSQL 16 with at least 1 GB of free storage
+- `uebung09_daten.sql` (creates `spiel_event` with 1 million rows)
+- Lecture 9
+
+## Starting point
+
+The telemetry table `spiel_event` of Dungeon Dash logs game events (`login`, `level_up`, `boss_kill`, `kauf`, `logout`) of 100,000 players over 300 days. The team complains about slow queries. You investigate the causes and bring response times down to milliseconds.
+
+Important: absolute times depend on hardware and caching. Compare **plans and ratios**, not milliseconds of single runs (repeat each measurement three times, note the fastest run).
+
+## Task 1: Generate and explore data (10 points)
+
+Run `uebung09_daten.sql`. Determine the number of rows, the size of the table and the number of distinct players. How many events does player 4711 have?
+
+## Task 2: Baseline: plans without an index (15 points)
+
+Measure with `EXPLAIN (ANALYZE, BUFFERS)` (a) the query for all events of player 4711, (b) the number of events since 20 Oct 2026. Which scan is used? How many rows are discarded (`Rows Removed by Filter`)? How many pages are read?
+
+## Task 3: B-tree index on spieler\_id (20 points)
+
+Create an index on `spieler_id` and measure query (a) again. Compare plan and runtime. How large is the index relative to the table? Why does the optimizer still not use the index for query (b)?
+
+## Task 4: Composite indexes (15 points)
+
+(a) Measure `WHERE spieler_id = 4711 AND zeit >= '2026-06-01'` with the existing index. (b) Create `(spieler_id, zeit)` and measure again. Is the single-column index on `spieler_id` still needed? (c) Create an index on `zeit` and measure query 2(b) again. (d) Does the index `(spieler_id, zeit)` serve the query `WHERE zeit >= …` alone? Justify.
+
+## Task 5: SARGable conditions (15 points)
+
+The query `SELECT COUNT(*) FROM spiel_event WHERE EXTRACT(MONTH FROM zeit) = 10` is slow even though an index on `zeit` exists. (a) Show the plan and explain the behavior. (b) Rewrite the query so that the index can be used (October 2026). (c) Alternatively: which index would support the original formulation?
+
+## Task 6: Covering and partial indexes (10 points)
+
+(a) The query `SELECT spieler_id, punkte FROM spiel_event WHERE spieler_id = 4711` should manage **without** access to the table (index-only scan). (b) The query for `typ = 'boss_kill'` and high scores (\> 990) occurs often: create a small partial index and compare its size with a full index on `(punkte)`.
+
+## Task 7: Indexes cost write performance (15 points)
+
+(a) Measure how long inserting 300,000 rows takes, once without additional indexes (primary key only), once with three additional indexes. (b) Summarize: when is an index worthwhile, when not? (c) How do you find unused indexes?
+
+## Submission
+
+- Report (PDF, max. 4 pages): table "query × plan × runtime (before/after)" with the relevant plan excerpts
+- Script `uebung09.sql` with all `CREATE INDEX` statements
+- Answers to the questions in task 7
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Generate and explore data | 10 |  |
+| 2 | Baseline: plans without an index | 15 |  |
+| 3 | B-tree index on spieler\_id | 20 |  |
+| 4 | Composite indexes | 15 |  |
+| 5 | SARGable conditions | 15 |  |
+| 6 | Covering and partial indexes | 10 |  |
+| 7 | Indexes cost write performance | 15 |  |
+|  | Total | 100 |  |
+

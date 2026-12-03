@@ -1,0 +1,13 @@
+---
+title: "Lecture 10 · Database Access from Programs"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl10.html) · [⬇ PDF](../vorlesung/downloads/vl10.pdf) · [⬇ PPTX](../vorlesung/downloads/vl10.pptx)
+
+{{< include ../vorlesung/_vl10-inhalt.qmd >}}

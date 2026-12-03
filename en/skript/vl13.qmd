@@ -1,0 +1,13 @@
+---
+title: "Lecture 13 · Distributed Databases, Analytics, Trends"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl13.html) · [⬇ PDF](../vorlesung/downloads/vl13.pdf) · [⬇ PPTX](../vorlesung/downloads/vl13.pptx)
+
+{{< include ../vorlesung/_vl13-inhalt.qmd >}}

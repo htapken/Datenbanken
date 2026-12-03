@@ -1,0 +1,81 @@
+---
+title: "Exercise Sheet 10: Application with Database Connection and SQL Injection"
+subtitle: "Issued week 10 · Due week 11 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung10_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 10 (Database Access from Programs) | Week 10 → week 11 | 90 minutes exercise + approx. 3 to 4 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Access PostgreSQL with JDBC (Java) or psycopg (Python)
+- Use parameterized queries (prepared statements)
+- Control transactions from the application (commit/rollback)
+- Understand and fix SQL injection
+
+## Preparation and tools
+
+- Java 17 with PostgreSQL JDBC driver **or** Python 3.10+ with `psycopg[binary]`
+- PixelWerk database, plus `stunden_ok.csv` and `stunden_fehler.csv`
+- Read credentials from environment variables (Java: `PW_USER`, `PW_PASSWORD`, `PW_URL`; Python: `PW_DSN`), **not** in the source code
+
+## Starting point
+
+PixelWerk's time-tracking portal is to book hours via a small application. You implement the database layer (Java **or** Python) and check it for security vulnerabilities.
+
+## Task 1: Connection and query (15 points)
+
+Connect to PixelWerk (credentials from the environment, close the connection automatically). Implement `mitarbeiterVonAbteilung(abt)`, which returns staff number, name and salary of all employees of a department sorted by last name, and print department 1.
+
+## Task 2: Parameterized search (15 points)
+
+Implement `suche(praefix)`: employees whose last name starts with the prefix (case-insensitive). The prefix comes from user input.
+
+## Task 3: Atomic batch import (20 points)
+
+Read `stunden_ok.csv` (columns `mnr;pnr;stunden`) and import the rows into `arbeitet_an` using batch insert in **one** transaction. Then import `stunden_fehler.csv`: it contains invalid rows (project 99 does not exist). Show that on an error **nothing** is imported.
+
+## Task 4: Rebooking in one transaction (20 points)
+
+Implement `umbuchen(mnr, von, nach, std)`: it reduces the hours on the source project and increases them on the target project (creating the booking if it does not exist). Both belong in **one** transaction. Test (a) a successful case, (b) a failure case (target project 99 does not exist), and show that the source booking remains unchanged in the failure case.
+
+## Task 5: Detect and fix SQL injection (30 points)
+
+The following function is given:
+
+```python
+def suche_unsicher(conn, nname):
+    sql = "SELECT mnr, vname, nname FROM mitarbeiter WHERE nname = '" + nname + "'"
+    return conn.execute(sql).fetchall()
+```
+
+1. Which input returns **all** employees instead of just one last name? Explain using the resulting SQL text.
+2. How could an attacker read the `salary`of the managing director (mnr 1) with a **UNION** input? (run only in the test database!)
+3. Fix the vulnerability with placeholders. Show that the same attack is now ineffective.
+4. The sort order should be selectable by the user (`nname`, `gehalt`, `gebdatum`). Why does that not work with a placeholder? Solve it safely.
+5. Name two further protective measures (outside the code).
+
+## Submission
+
+- Source code (one file or a project folder) with comments, without credentials
+- Short report (max. 2 pages) with the outputs of the tests from tasks 3 to 5
+- Task 5: description of the attack and the countermeasures (3 to 5 sentences each)
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Connection and query | 15 |  |
+| 2 | Parameterized search | 15 |  |
+| 3 | Atomic batch import | 20 |  |
+| 4 | Rebooking in one transaction | 20 |  |
+| 5 | Detect and fix SQL injection | 30 |  |
+|  | Total | 100 |  |
+

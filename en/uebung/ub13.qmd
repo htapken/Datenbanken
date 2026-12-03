@@ -1,0 +1,79 @@
+---
+title: "Exercise Sheet 13: Distributed Databases, Analytics and Operations: Star Schema, OLAP, Quorum, Backup"
+subtitle: "Issued week 13 · Due week 14 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung13_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 13 (Distributed Databases, Analytics, Trends) | Week 13 → week 14 | 90 minutes exercise + approx. 3 to 4 hours of self-study per group | 95 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Design a star schema for analyses and populate it from OLTP data
+- Formulate OLAP queries with `ROLLUP` and `GROUPING SETS`
+- Calculate and justify quorum and sharding decisions
+- Try out backup, restore and WAL in practice
+- Design a data architecture with justification
+
+## Preparation and tools
+
+- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`)
+- Client programs `pg_dump` and `pg_restore` (included in the PostgreSQL container: `docker exec …`)
+- Lecture 13
+
+## Starting point
+
+PixelWerk is growing: controlling wants analyses of hours per department, project and time, and IT wants backup and failure concepts. You design a small data warehouse and deal with distribution and operations.
+
+## Task 1: Build a star schema (25 points)
+
+Controlling wants to analyze hours per week. The table `arbeitet_an` contains only the current state. For this, create for the weeks 5 January to 23 February 2026 (eight Mondays) a fact table `fakt_stunden(mnr, pnr, datum, stunden)` with `stunden = GREATEST(0, stunden aus arbeitet_an + (Kalenderwoche modulo 3) − 1)` (synthetic variation). Also create the dimension tables `dim_mitarbeiter(mnr, name, abteilung)`, `dim_projekt(pnr, titel)` and `dim_datum(datum, woche, monat, quartal)`, and link them to the fact table via foreign keys. What advantages and disadvantages does this schema have compared with the normalized OLTP schema?
+
+## Task 2: OLAP queries (20 points)
+
+Write on the star schema:
+
+1. Hours per department and project with subtotals per department and a grand total (`ROLLUP`)
+2. Hours per department, per project and overall in **one** query (`GROUPING SETS`)
+3. Hours per week and cumulated over the weeks (window function)
+4. Which operations (roll-up, drill-down, slice, dice, pivot) correspond to your queries?
+
+## Task 3: Quorum and sharding (15 points)
+
+1. A cluster has N = 5 replicas. Which combinations (W, R) guarantee that a read sees the latest write (`R + W > N`)? Name an advantage and a disadvantage for each variant: (W=1, R=5), (W=3, R=3), (W=5, R=1), (W=2, R=2).
+2. How many nodes may fail with N = 5 and majority quorum (Raft) without writes blocking?
+3. Distribute the employee ID `mnr` with `mnr mod 3` across three shards and count the employees per shard. Why is range sharding by hire date problematic?
+
+## Task 4: Backup, restore and WAL (25 points)
+
+1. Back up the database logically with `pg_dump` (custom format), create a new empty database and restore the backup with `pg_restore`. Verify by counting rows that both databases match.
+2. Use `pg_current_wal_lsn()`to measure how much WAL inserting 100,000 rows generates. Compare with the size of the table. What do `wal_level`, `synchronous_commit` and `fsync`say?
+3. Explain the difference between logical backup, physical base backup and point-in-time recovery (PITR). Which metrics (RPO, RTO) are relevant? Why is replication not a backup?
+
+## Task 5: Architecture design (10 points)
+
+PixelWerk grows to 400 employees at three locations and operates an online game with 1 million players. Sketch a data architecture (systems, data flows, replication, analytics) and justify each component with access pattern and consistency need. Name three risks.
+
+## Submission
+
+- Script `uebung13.sql` (tasks 1 and 2) that runs through on a fresh database
+- Report (max. 4 pages) with answers to tasks 3, 4 and 5
+- One submission per group (see header of the sheet)
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Building a star schema | 25 |  |
+| 2 | OLAP queries | 20 |  |
+| 3 | Quorum and sharding | 15 |  |
+| 4 | Backup, restore and WAL | 25 |  |
+| 5 | Architecture design | 10 |  |
+|  | Total | 95 |  |
+

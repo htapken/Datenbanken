@@ -1,0 +1,13 @@
+---
+title: "Lecture 14 · Summary"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl14.html) · [⬇ PDF](../vorlesung/downloads/vl14.pdf) · [⬇ PPTX](../vorlesung/downloads/vl14.pptx)
+
+{{< include ../vorlesung/_vl14-inhalt.qmd >}}

@@ -1,0 +1,13 @@
+---
+title: "Lecture 5 · SQL II"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl05.html) · [⬇ PDF](../vorlesung/downloads/vl05.pdf) · [⬇ PPTX](../vorlesung/downloads/vl05.pptx)
+
+{{< include ../vorlesung/_vl05-inhalt.qmd >}}

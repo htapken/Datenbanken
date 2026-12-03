@@ -1,0 +1,69 @@
+---
+title: "Exercise Sheet 12: NoSQL II: Graph (Cypher), Vector Search (pgvector) and Technology Decision"
+subtitle: "Issued week 12 · Due week 13 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung12_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 12 (NoSQL II and AI) | Week 12 → week 13 | 90 minutes exercise + approx. 2 to 3 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Model relationship data as a graph and query it with Cypher
+- Implement similarity search with embeddings and pgvector
+- Make a justified technology decision (polyglot persistence)
+
+## Preparation and tools
+
+- Docker containers: `neo4j` (Community) and `pgvector/pgvector:pg16`
+- Files: `uebung12_graph.cypher`, `uebung12_vektor.sql`
+- Split within the group: one person each starts with Neo4j or pgvector
+
+## Starting point
+
+Building on exercise sheet 11, PixelWerk is examining a knowledge network of employees (graph) and a similarity search for sprites (vectors). At the end there is a recommendation for the overall architecture.
+
+## Task 1: Graph (Neo4j) and Cypher (40 points)
+
+Load the graph with `uebung12_graph.cypher` (employees, projects, skills and the relationships `ARBEITET_AN`, `BERICHTET_AN`, `KANN`). Formulate in Cypher:
+
+1. All colleagues who work with Ben (mnr 2) on at least one common project (excluding Ben himself, without duplicates)
+2. All direct and indirect supervisors of Hannes (mnr 8)
+3. The shortest path between Ben and Ida via common projects
+4. Employees who share at least one skill with Eva (mnr 5), with count and skills
+5. Compare 2 with the recursive CTE from exercise sheet 5: when does Cypher have the advantage?
+
+## Task 2: Vector search with pgvector (40 points)
+
+Load `uebung12_vektor.sql` (5 sprites with 3-dimensional embeddings, `pgvector`). Solve:
+
+1. The two sprites most similar to the "Ritter" (cosine distance, operator `<=>`)
+2. The same with Euclidean distance (`<->`): do the results differ?
+3. Hybrid search: sprites most similar to the "Ritter", but only in the style "scifi"
+4. Create an HNSW index for cosine distance. Why is it unnecessary with 5 rows but important with 5 million?
+
+## Task 3: Technology decision (20 points)
+
+Create a table "requirement → system → justification" for: sessions and leaderboards, asset catalog, employee network, similarity search, hour booking and billing. Address consistency needs and operating effort.
+
+## Submission
+
+- Report (PDF, max. 4 pages) with all commands and outputs
+- Table "requirement → system → justification" (task 3)
+- One submission per group (see header of the sheet)
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Graph (Neo4j) and Cypher | 40 |  |
+| 2 | Vector search with pgvector | 40 |  |
+| 3 | Technology decision | 20 |  |
+|  | Total | 100 |  |
+

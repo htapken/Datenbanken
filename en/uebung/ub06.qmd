@@ -1,0 +1,95 @@
+---
+title: "Exercise Sheet 6: Normalization, Design Critique and Data Quality"
+subtitle: "Issued week 6 · Due week 7 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung06_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 6 (Normalization and Data Quality) | Week 6 → week 7 | 90 minutes exercise + approx. 3 to 4 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Write down functional dependencies, determine closures and keys
+- Check normal forms (1NF to BCNF) and decompose relations losslessly
+- Demonstrate anomalies using a bad design
+- Formulate data quality rules as SQL and clean data
+
+## Preparation and tools
+
+- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`)
+- For task 5: `uebung06_kunde_import.sql` (table `kunde_import`)
+- Paper for the formal tasks 1 to 3
+
+## Starting point
+
+An intern has designed the studio's time tracking in **one** table: `R(mnr, vname, abt, aname, pnr, ptitel, kw, stunden)` (employee, department, project, calendar week, hours). The following functional dependencies hold:
+
+- mnr → vname, abt
+- abt → aname
+- pnr → ptitel
+- {mnr, pnr, kw} → stunden
+
+## Task 1: Closures, keys, derivation (20 points)
+
+1. Compute the attribute closure of {mnr} and of {mnr, pnr, kw}. Give every step.
+2. Determine all candidate keys of R. Justify why there are no others.
+3. Derive the FD mnr → aname using the Armstrong axioms.
+4. Does {mnr, pnr} → stunden hold? Justify.
+
+## Task 2: Normal forms and 3NF decomposition (25 points)
+
+1. In which normal form is R? Justify (1NF, 2NF, 3NF).
+2. Determine the canonical cover of the given FDs.
+3. Decompose R into 3NF using the synthesis algorithm. Name the keys of the sub-relations.
+4. Is your decomposition lossless and dependency-preserving? Justify briefly.
+
+## Task 3: BCNF: training courses (15 points)
+
+The studio manages training courses in `schulung(mnr, thema, trainer)`. An employee has exactly one trainer per topic: {mnr, thema} → trainer. A trainer teaches exactly one topic: trainer → thema.
+
+1. Determine the candidate keys.
+2. Is the relation in 3NF? In BCNF?
+3. Decompose it losslessly into BCNF. Which FD is lost in the process?
+
+## Task 4: Demonstrating anomalies in SQL (20 points)
+
+Create the table `stunden_alles` from PixelWerk (join of employee, department, project, booking). Demonstrate each with SQL:
+
+1. an **update anomaly** (renaming a department in only one row, then querying the inconsistent names)
+2. an **insertion anomaly** (entering a new department "Support" without employees)
+3. a **deletion anomaly** (deleting an employee's only booking: which information is lost?)
+
+Finally show that none of the three problems occurs in the normalized schema from lecture 3.
+
+## Task 5: Data quality: profiling and cleaning (20 points)
+
+The table `kunde_import` contains imported customer data. Work on:
+
+1. Profiling: number of rows and share of NULL per column (at least `email` and `plz`)
+2. Validity: find invalid postal codes (exactly five digits) and invalid email addresses (pattern `x@y.z`)
+3. Uniqueness: find duplicates (name after normalization: remove spaces, lower case)
+4. Cleaning: trim names, lower-case emails, unify country (`DE`)
+5. Prevention: which constraints prevent the problems found in future? Implement two.
+
+## Submission
+
+- Document with the solutions to tasks 1 to 3 (handwritten as a scan is possible)
+- Script `uebung06.sql` with the solutions to tasks 4 and 5
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Closures, keys, derivation | 20 |  |
+| 2 | Normal forms and 3NF decomposition | 25 |  |
+| 3 | BCNF: training courses | 15 |  |
+| 4 | Demonstrating anomalies in SQL | 20 |  |
+| 5 | Data quality: profiling and cleaning | 20 |  |
+|  | Total | 100 |  |
+

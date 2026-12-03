@@ -1,0 +1,2310 @@
+## Agenda
+
+- Phase model of database design
+- From text to model: requirements analysis for PixelWerk Studio
+- ER model after Elmasri/Navathe: entities, attributes, relationships
+- Cardinalities, participation, recursive and weak entity types
+- Enhanced ER model (EER): specialization, generalization, categories
+- Distinction from UML class diagrams and other notations
+
+## Learning objectives
+
+![](/en/vorlesung/bilder/vl02-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Know**
+
+
+- Phases of database design
+- Building blocks and notation of the ER/EER model
+
+**Understand**
+
+
+- Distinguish cardinality and participation
+- Justify design alternatives
+
+**Apply**
+
+
+- Develop an ER diagram from a requirements text
+- Use EER constructs deliberately
+
+**Key question**
+
+
+- How do we record which data a media studio needs before the first table exists?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Know**
+
+
+- Phases of database design
+- Building blocks and notation of the ER/EER model
+
+**Understand**
+
+
+- Distinguish cardinality and participation
+- Justify design alternatives
+
+**Apply**
+
+
+- Develop an ER diagram from a requirements text
+- Use EER constructs deliberately
+
+**Key question**
+
+
+- How do we record which data a media studio needs before the first table exists?
+:::
+:::
+
+# Phase model of database design
+
+## Phase model of database design
+
+![](/en/vorlesung/bilder/vl02-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Anforderungs-analyse**
+
+- informal description
+
+**2. Konzeptioneller Entwurf**
+
+- ER-/EER-Diagramm
+
+**3. Logischer Entwurf**
+
+- Relation schema
+
+**4. Datendefinition**
+
+- SQL DDL
+
+**5. Physischer Entwurf**
+
+- Indexes, partitions
+
+**6. Implementierung, Wartung**
+
+- Operation, tuning
+
+**Today**
+
+
+- Phase 2: conceptual design. Lectures 3 and 5 follow with the mapping to relations (phase 3), then SQL.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Anforderungs-analyse**
+
+- informal description
+
+**2. Konzeptioneller Entwurf**
+
+- ER-/EER-Diagramm
+
+**3. Logischer Entwurf**
+
+- Relation schema
+
+**4. Datendefinition**
+
+- SQL DDL
+
+**5. Physischer Entwurf**
+
+- Indexes, partitions
+
+**6. Implementierung, Wartung**
+
+- Operation, tuning
+
+**Today**
+
+
+- Phase 2: conceptual design. Lectures 3 and 5 follow with the mapping to relations (phase 3), then SQL.
+:::
+:::
+
+## Why model conceptually first?
+
+![](/en/vorlesung/bilder/vl02-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Independent of the DBMS: the same model can be implemented relationally, as documents or as a graph
+- Communication with the business side: sketches instead of tables and foreign keys
+- Early mistakes are cheap, late structural changes are expensive
+- Documentation: the ER diagram remains a reference for years
+- Goal: complete, correct, minimal (non-redundant), readable
+
+**In practice**
+
+
+- In media projects, data models are often cast into code "on the side". A short ER draft saves migrations later.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Independent of the DBMS: the same model can be implemented relationally, as documents or as a graph
+- Communication with the business side: sketches instead of tables and foreign keys
+- Early mistakes are cheap, late structural changes are expensive
+- Documentation: the ER diagram remains a reference for years
+- Goal: complete, correct, minimal (non-redundant), readable
+
+**In practice**
+
+
+- In media projects, data models are often cast into code "on the side". A short ER draft saves migrations later.
+:::
+:::
+
+## Requirements analysis: PixelWerk Studio (1/2)
+
+- The studio is organized into **departments** . Each department has a unique name, a unique number and an employee who manages it. The date the manager took office is recorded. A department has several locations.
+- A department controls several **projects** (games, apps, films, sound logos). Each project has a unique title, a unique number, a location and a budget.
+- Each project has **milestones** (prototype, beta, release) with a name and due date, numbered within the project.
+
+## Requirements analysis: PixelWerk Studio (2/2)
+
+![](/en/vorlesung/bilder/vl02-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- For each **employee** the name, employee number, address, salary, gender and date of birth are stored.
+- An employee belongs to one department but can work on several projects, also across departments. The weekly hours per project are recorded.
+- The direct supervisor of an employee is stored.
+- Employees have any number of skills (e.g. C#, Blender, FMOD).
+
+**Note**
+
+
+- The text is modeled on the classic company example of Elmasri/Navathe, but is set in the media industry.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- For each **employee** the name, employee number, address, salary, gender and date of birth are stored.
+- An employee belongs to one department but can work on several projects, also across departments. The weekly hours per project are recorded.
+- The direct supervisor of an employee is stored.
+- Employees have any number of skills (e.g. C#, Blender, FMOD).
+
+**Note**
+
+
+- The text is modeled on the classic company example of Elmasri/Navathe, but is set in the media industry.
+:::
+:::
+
+## Text analysis for finding the model
+
+| Language element | Points to | Example in the text |
+|---|---|---|
+| Noun | Entity type or attribute | Department, project, milestone, salary |
+| Adjective, property | Attribute | unique number, date of birth |
+| Verb | Relationship type | manages, controls, works on |
+| "several", "any number of" | N side of a relationship or multivalued attribute | several locations, several projects |
+| "unique" | Key attribute | unique number |
+| "every … has" | total participation | every project has a location |
+
+## Typical problems in requirements texts
+
+![](/en/vorlesung/bilder/vl02-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Problem | Example | Consequence |
+|---|---|---|
+| Synonyms | employee, staff member, associate | duplicate entity types |
+| Homonyms | "Project" as a commission and as a game project in development | mixed meanings |
+| Implicit knowledge | "Location" is a city, not a building | wrong granularity |
+| Contradictions | Department A says "one project, one manager", B says "several" | structural conflicts |
+
+**Method**
+
+
+- Conflicts are resolved when merging the views (view integration), not only in the implementation.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Problem | Example | Consequence |
+|---|---|---|
+| Synonyms | employee, staff member, associate | duplicate entity types |
+| Homonyms | "Project" as a commission and as a game project in development | mixed meanings |
+| Implicit knowledge | "Location" is a city, not a building | wrong granularity |
+| Contradictions | Department A says "one project, one manager", B says "several" | structural conflicts |
+
+**Method**
+
+
+- Conflicts are resolved when merging the views (view integration), not only in the implementation.
+:::
+:::
+
+# The ER model after Elmasri/Navathe
+
+## Notation overview
+
+![](/en/vorlesung/bilder/vl02-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+- Entity type
+
+**MEILENSTEIN**
+
+
+- weak entity type
+
+**belongs to**
+
+
+- Relationship type
+
+**has**
+
+
+- identifying relationship
+
+- gehalt
+
+- Attribute
+
+- mnr
+
+- key attribute (underlined)
+
+- msnr
+
+- partial key (dashed underline)
+
+- standort
+
+- multivalued attribute
+
+- alter
+
+- derived attribute
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- Entity type
+
+**MEILENSTEIN**
+
+
+- weak entity type
+
+**belongs to**
+
+
+- Relationship type
+
+**has**
+
+
+- identifying relationship
+
+- gehalt
+
+- Attribute
+
+- mnr
+
+- key attribute (underlined)
+
+- msnr
+
+- partial key (dashed underline)
+
+- standort
+
+- multivalued attribute
+
+- alter
+
+- derived attribute
+:::
+:::
+
+## Entities and entity types
+
+![](/en/vorlesung/bilder/vl02-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+- mnr 3: Clara Wolf
+
+- mnr 2: Ben Krause
+
+- mnr 8: Hannes Vogel
+
+**Terms**
+
+- **Entity**: a concrete thing in the mini-world (Clara Wolf)
+- **Entity type**: class of similar entities (MITARBEITER)
+- **Entity set**: all current entities of a type
+- Entity types are drawn as a **rectangle** with a name
+- Names in singular and in capital letters
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- mnr 3: Clara Wolf
+
+- mnr 2: Ben Krause
+
+- mnr 8: Hannes Vogel
+
+**Terms**
+
+- **Entity**: a concrete thing in the mini-world (Clara Wolf)
+- **Entity type**: class of similar entities (MITARBEITER)
+- **Entity set**: all current entities of a type
+- Entity types are drawn as a **rectangle** with a name
+- Names in singular and in capital letters
+:::
+:::
+
+## Attributes of an entity type
+
+![](/en/vorlesung/bilder/vl02-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+- mnr
+
+- geschlecht
+
+- gehalt
+
+- gebdatum
+
+- Name
+
+- vname
+
+- nname
+
+- alter
+
+- kompetenzen
+
+- Address
+
+**Kinds of attributes**
+
+- simple: `gehalt`
+- composite: `Name`
+- multivalued: `kompetenzen`
+- derived: `alter`
+- key: `mnr`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- mnr
+
+- geschlecht
+
+- gehalt
+
+- gebdatum
+
+- Name
+
+- vname
+
+- nname
+
+- alter
+
+- kompetenzen
+
+- Address
+
+**Kinds of attributes**
+
+- simple: `gehalt`
+- composite: `Name`
+- multivalued: `kompetenzen`
+- derived: `alter`
+- key: `mnr`
+:::
+:::
+
+## Composite attributes
+
+![](/en/vorlesung/bilder/vl02-s15.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+- Address
+
+- strasse
+
+- plz
+
+- ort
+
+**Composite**
+
+- consists of sub-attributes with their own meaning
+- parts branch out as a tree
+- Decision: **Is the part needed on its own?**
+- Yes: model the sub-attributes (postal code search)
+- No: a single atomic attribute is enough
+
+**Example**
+
+
+- For deliveries "address" is enough, for analyses by region you need `plz` and `ort` separately.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- Address
+
+- strasse
+
+- plz
+
+- ort
+
+**Composite**
+
+- consists of sub-attributes with their own meaning
+- parts branch out as a tree
+- Decision: **Is the part needed on its own?**
+- Yes: model the sub-attributes (postal code search)
+- No: a single atomic attribute is enough
+
+**Example**
+
+
+- For deliveries "address" is enough, for analyses by region you need `plz` and `ort` separately.
+:::
+:::
+
+## Multivalued attributes
+
+![](/en/vorlesung/bilder/vl02-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**ABTEILUNG**
+
+
+- standorte
+
+- abtnr
+
+**Instance (excerpt)**
+
+
+| aname | standort |
+|---|---|
+| Entwicklung | Berlin |
+| Entwicklung | Osnabrück |
+| Produktion | Köln |
+| Produktion | Osnabrück |
+
+**Remember**
+
+
+- Double ellipse: several values per entity. Later this usually becomes a table of its own (lectures 3 and 5).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+- standorte
+
+- abtnr
+
+**Instance (excerpt)**
+
+
+| aname | standort |
+|---|---|
+| Entwicklung | Berlin |
+| Entwicklung | Osnabrück |
+| Produktion | Köln |
+| Produktion | Osnabrück |
+
+**Remember**
+
+
+- Double ellipse: several values per entity. Later this usually becomes a table of its own (lectures 3 and 5).
+:::
+:::
+
+## Derived attributes
+
+![](/en/vorlesung/bilder/vl02-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+- gebdatum
+
+- alter
+
+**Derived (dashed ellipse)**
+
+- Value can be computed from other attributes
+- `alter` from `gebdatum` and today's date
+- storing it would be redundant and outdated daily
+- More examples: number of employees per department, total hours per project
+- In SQL: views or computed columns
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+- gebdatum
+
+- alter
+
+**Derived (dashed ellipse)**
+
+- Value can be computed from other attributes
+- `alter` from `gebdatum` and today's date
+- storing it would be redundant and outdated daily
+- More examples: number of employees per department, total hours per project
+- In SQL: views or computed columns
+:::
+:::
+
+## Key attributes
+
+![](/en/vorlesung/bilder/vl02-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Term | Meaning | PixelWerk example |
+|---|---|---|
+| Superkey | set of attributes that uniquely identifies entities | {mnr}, {mnr, nname} |
+| Candidate key | minimal superkey | {mnr}; {abtnr}; {aname} for ABTEILUNG |
+| Primary key | one chosen candidate key | mnr, abtnr, pnr (underlined) |
+| Composite key | several attributes together | {pnr, msnr} for MEILENSTEIN |
+| Surrogate key | number without business meaning | mnr instead of "first name + last name" |
+
+**Rule of thumb**
+
+
+- Names, e-mail addresses and titles change. Stable surrogate keys are more reliable for relationships.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Term | Meaning | PixelWerk example |
+|---|---|---|
+| Superkey | set of attributes that uniquely identifies entities | {mnr}, {mnr, nname} |
+| Candidate key | minimal superkey | {mnr}; {abtnr}; {aname} for ABTEILUNG |
+| Primary key | one chosen candidate key | mnr, abtnr, pnr (underlined) |
+| Composite key | several attributes together | {pnr, msnr} for MEILENSTEIN |
+| Surrogate key | number without business meaning | mnr instead of "first name + last name" |
+
+**Rule of thumb**
+
+
+- Names, e-mail addresses and titles change. Stable surrogate keys are more reliable for relationships.
+:::
+:::
+
+## Value domains and NULL
+
+![](/en/vorlesung/bilder/vl02-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Attribute | Value domain (domain) | Note |
+|---|---|---|
+| mnr | positive integer | key, never NULL |
+| geschlecht | {W, M, D} | fixed set of values |
+| gehalt | decimal number ≥ 0 | unit: euros per year |
+| gebdatum | Date | plausible range |
+| homeoffice | {ja, nein} | NULL = unknown, not "no" |
+
+**NULL**
+
+
+- NULL means "no value": unknown, not applicable or not yet available. The meaning must be clear in the modeling.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Attribute | Value domain (domain) | Note |
+|---|---|---|
+| mnr | positive integer | key, never NULL |
+| geschlecht | {W, M, D} | fixed set of values |
+| gehalt | decimal number ≥ 0 | unit: euros per year |
+| gebdatum | Date | plausible range |
+| homeoffice | {ja, nein} | NULL = unknown, not "no" |
+
+**NULL**
+
+
+- NULL means "no value": unknown, not applicable or not yet available. The meaning must be clear in the modeling.
+:::
+:::
+
+# Relationships
+
+## Relationship types
+
+![](/en/vorlesung/bilder/vl02-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**ABTEILUNG**
+
+
+**belongs to**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Graphics
+
+- Audio
+
+- Ben Krause
+
+- Eva Lang
+
+- Gina Roth
+
+**1**
+
+
+**N**
+
+
+**Relationship type**
+
+- diamond, connects entity types
+- Name as a verb: "belongs to"
+- **Relationship**: a concrete pair, e.g. (Entwicklung, Ben Krause)
+- Readable in both directions
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**belongs to**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Graphics
+
+- Audio
+
+- Ben Krause
+
+- Eva Lang
+
+- Gina Roth
+
+**1**
+
+
+**N**
+
+
+**Relationship type**
+
+- diamond, connects entity types
+- Name as a verb: "belongs to"
+- **Relationship**: a concrete pair, e.g. (Entwicklung, Ben Krause)
+- Readable in both directions
+:::
+:::
+
+## Cardinality ratio 1:1
+
+![](/en/vorlesung/bilder/vl02-s22.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**ABTEILUNG**
+
+
+**manages**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Graphics
+
+- Marketing
+
+- Clara Wolf
+
+- Eva Lang
+
+- Ben Krause
+
+**1**
+
+
+**1**
+
+
+**1:1**
+
+- Every department has at most one manager
+- Every employee manages at most one department
+- Marketing currently has no manager: **partial**
+- Ben manages nothing: **partial**
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**manages**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Graphics
+
+- Marketing
+
+- Clara Wolf
+
+- Eva Lang
+
+- Ben Krause
+
+**1**
+
+
+**1**
+
+
+**1:1**
+
+- Every department has at most one manager
+- Every employee manages at most one department
+- Marketing currently has no manager: **partial**
+- Ben manages nothing: **partial**
+:::
+:::
+
+## Cardinality ratio 1:N
+
+![](/en/vorlesung/bilder/vl02-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**ABTEILUNG**
+
+
+**belongs to**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Graphics
+
+- Ben Krause
+
+- Clara Wolf
+
+- Hannes Vogel
+
+- Eva Lang
+
+**1**
+
+
+**N**
+
+
+**1:N**
+
+- One department has many employees
+- An employee belongs to at most one department
+- The "many" side later carries the foreign key
+- Most typical relationship in the model
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**belongs to**
+
+
+**MITARBEITER**
+
+
+- Entwicklung
+
+- Graphics
+
+- Ben Krause
+
+- Clara Wolf
+
+- Hannes Vogel
+
+- Eva Lang
+
+**1**
+
+
+**N**
+
+
+**1:N**
+
+- One department has many employees
+- An employee belongs to at most one department
+- The "many" side later carries the foreign key
+- Most typical relationship in the model
+:::
+:::
+
+## Cardinality ratio N:M
+
+![](/en/vorlesung/bilder/vl02-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+**works on**
+
+
+**PROJEKT**
+
+
+- Ben Krause
+
+- Clara Wolf
+
+- Eva Lang
+
+- Dungeon Dash
+
+- AR-Museum
+
+- Imagefilm
+
+**M**
+
+
+**N**
+
+
+**N:M**
+
+- An employee works on several projects
+- A project has several employees
+- Relationally only representable via a **table of its own**.
+- Typically with a relationship attribute (hours)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**works on**
+
+
+**PROJEKT**
+
+
+- Ben Krause
+
+- Clara Wolf
+
+- Eva Lang
+
+- Dungeon Dash
+
+- AR-Museum
+
+- Imagefilm
+
+**M**
+
+
+**N**
+
+
+**N:M**
+
+- An employee works on several projects
+- A project has several employees
+- Relationally only representable via a **table of its own**.
+- Typically with a relationship attribute (hours)
+:::
+:::
+
+## Attributes on relationships
+
+![](/en/vorlesung/bilder/vl02-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+**works on**
+
+
+**PROJEKT**
+
+
+- stunden
+
+**M**
+
+
+**N**
+
+
+**Why on the relationship?**
+
+- Hours belong neither to the employee nor to the project alone
+- They describe the **pair** (Ben, Dungeon Dash)
+- The same applies to `seit` on LEITET
+
+**Instance**
+
+
+- Ben works 20 hours on Dungeon Dash and 15 hours on the AR museum guide. In a 1:N relationship the attribute can move to the N side.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**works on**
+
+
+**PROJEKT**
+
+
+- stunden
+
+**M**
+
+
+**N**
+
+
+**Why on the relationship?**
+
+- Hours belong neither to the employee nor to the project alone
+- They describe the **pair** (Ben, Dungeon Dash)
+- The same applies to `seit` on LEITET
+
+**Instance**
+
+
+- Ben works 20 hours on Dungeon Dash and 15 hours on the AR museum guide. In a 1:N relationship the attribute can move to the N side.
+:::
+:::
+
+## Participation: total and partial
+
+![](/en/vorlesung/bilder/vl02-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**ABTEILUNG**
+
+
+**belongs to**
+
+
+**MITARBEITER**
+
+
+**1**
+
+
+**N**
+
+
+**Double line = total**
+
+- **total**: every entity participates (existence dependency)
+- **partial**: participation optional (single line)
+**Example**
+
+- Every employee belongs to a department: total
+- Not every department has employees: partial
+
+**Watch the data**
+
+
+- Employee 10 (Jonas Berg) has no department yet: modeling "total" would be violated for him. Clarify the business rules!
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**belongs to**
+
+
+**MITARBEITER**
+
+
+**1**
+
+
+**N**
+
+
+**Double line = total**
+
+- **total**: every entity participates (existence dependency)
+- **partial**: participation optional (single line)
+**Example**
+
+- Every employee belongs to a department: total
+- Not every department has employees: partial
+
+**Watch the data**
+
+
+- Employee 10 (Jonas Berg) has no department yet: modeling "total" would be violated for him. Clarify the business rules!
+:::
+:::
+
+## Alternative: (min,max) notation
+
+![](/en/vorlesung/bilder/vl02-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Cardinality ratio | Participation | (min,max) an MITARBEITER | (min,max) an ABTEILUNG |
+|---|---|---|---|
+| ABTEILUNG 1 : N MITARBEITER | MITARBEITER total, ABTEILUNG partial | (1,1) | (0,N) |
+| ABTEILUNG 1 : 1 MITARBEITER (leitet) | both partial | (0,1) | (0,1) |
+| MITARBEITER M : N PROJEKT | MITARBEITER total, PROJEKT partial | (1,N) | (0,N) an PROJEKT |
+
+**Reading**
+
+
+- (min,max) on an entity type: how often does an entity of this type occur in the relationship at least and at most? This approach is finer than 1:N and is used similarly in UML.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Cardinality ratio | Participation | (min,max) an MITARBEITER | (min,max) an ABTEILUNG |
+|---|---|---|---|
+| ABTEILUNG 1 : N MITARBEITER | MITARBEITER total, ABTEILUNG partial | (1,1) | (0,N) |
+| ABTEILUNG 1 : 1 MITARBEITER (leitet) | both partial | (0,1) | (0,1) |
+| MITARBEITER M : N PROJEKT | MITARBEITER total, PROJEKT partial | (1,N) | (0,N) an PROJEKT |
+
+**Reading**
+
+
+- (min,max) on an entity type: how often does an entity of this type occur in the relationship at least and at most? This approach is finer than 1:N and is used similarly in UML.
+:::
+:::
+
+## Recursive relationship: supervision
+
+![](/en/vorlesung/bilder/vl02-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+**Supervision**
+
+
+**Subordinate**
+
+
+**N**
+
+
+**Supervisor**
+
+
+**1**
+
+
+**Instance**
+
+
+| subordinate | supervisor |
+|---|---|
+| Ben | Clara |
+| David | Eva |
+| Hannes | Clara |
+| Ida | Eva |
+
+**Roles**
+
+
+- The same entity type takes two **roles** . Role names on the lines make the direction unambiguous: Anna (management) has no supervisor.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**Supervision**
+
+
+**Subordinate**
+
+
+**N**
+
+
+**Supervisor**
+
+
+**1**
+
+
+**Instance**
+
+
+| subordinate | supervisor |
+|---|---|
+| Ben | Clara |
+| David | Eva |
+| Hannes | Clara |
+| Ida | Eva |
+
+**Roles**
+
+
+- The same entity type takes two **roles** . Role names on the lines make the direction unambiguous: Anna (management) has no supervisor.
+:::
+:::
+
+## Ternary relationship
+
+![](/en/vorlesung/bilder/vl02-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+**PROJEKT**
+
+
+**uses**
+
+
+**KOMPETENZ**
+
+
+**M**
+
+
+**N**
+
+
+**K**
+
+
+**Degree of a relationship**
+
+- binary: two entity types (the normal case)
+- ternary: three, e.g. "Who uses which skill in which project?"
+- A ternary relationship **cannot** always be split into three binary ones without losing semantics
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**PROJEKT**
+
+
+**uses**
+
+
+**KOMPETENZ**
+
+
+**M**
+
+
+**N**
+
+
+**K**
+
+
+**Degree of a relationship**
+
+- binary: two entity types (the normal case)
+- ternary: three, e.g. "Who uses which skill in which project?"
+- A ternary relationship **cannot** always be split into three binary ones without losing semantics
+:::
+:::
+
+# Weak entity types
+
+## Weak entity type: MEILENSTEIN
+
+![](/en/vorlesung/bilder/vl02-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**PROJEKT**
+
+
+**has**
+
+
+**MEILENSTEIN**
+
+
+- pnr
+
+- msnr
+
+- name
+
+- due
+
+**1**
+
+
+**N**
+
+
+**Characteristics**
+
+- has **no key of its own**
+- identified via the owner (PROJEKT) and a **partial key** `msnr`
+- Existence-dependent: project gone, milestones gone
+- Double rectangle, double diamond, total participation
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**PROJEKT**
+
+
+**has**
+
+
+**MEILENSTEIN**
+
+
+- pnr
+
+- msnr
+
+- name
+
+- due
+
+**1**
+
+
+**N**
+
+
+**Characteristics**
+
+- has **no key of its own**
+- identified via the owner (PROJEKT) and a **partial key** `msnr`
+- Existence-dependent: project gone, milestones gone
+- Double rectangle, double diamond, total participation
+:::
+:::
+
+## Weak entity type: instance
+
+![](/en/vorlesung/bilder/vl02-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| pnr | msnr | name | due |
+|---|---|---|---|
+| 1 | 1 | Prototype | 2026-03-01 |
+| 1 | 2 | Beta | 2026-06-15 |
+| 1 | 3 | Release | 2026-09-01 |
+| 2 | 1 | Concept | 2026-02-10 |
+| 3 | 1 | Rough cut | 2026-04-01 |
+
+**Identification**
+
+
+- The milestone "Beta" is only unique through the pair (pnr = 1, msnr = 2), because "msnr = 1" exists in every project.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| pnr | msnr | name | due |
+|---|---|---|---|
+| 1 | 1 | Prototype | 2026-03-01 |
+| 1 | 2 | Beta | 2026-06-15 |
+| 1 | 3 | Release | 2026-09-01 |
+| 2 | 1 | Concept | 2026-02-10 |
+| 3 | 1 | Rough cut | 2026-04-01 |
+
+**Identification**
+
+
+- The milestone "Beta" is only unique through the pair (pnr = 1, msnr = 2), because "msnr = 1" exists in every project.
+:::
+:::
+
+## The PixelWerk ER diagram (structures)
+
+![](/en/vorlesung/bilder/vl02-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**ABTEILUNG**
+
+
+**PROJEKT**
+
+
+**MITARBEITER**
+
+
+**MEILENSTEIN**
+
+
+**controls**
+
+
+**belongs to**
+
+
+**manages**
+
+
+**works on**
+
+
+**has**
+
+
+**Supervision**
+
+
+- abtnr
+
+- pnr
+
+- mnr
+
+- msnr
+
+- stunden
+
+- since
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**1**
+
+
+**M**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**ABTEILUNG**
+
+
+**PROJEKT**
+
+
+**MITARBEITER**
+
+
+**MEILENSTEIN**
+
+
+**controls**
+
+
+**belongs to**
+
+
+**manages**
+
+
+**works on**
+
+
+**has**
+
+
+**Supervision**
+
+
+- abtnr
+
+- pnr
+
+- mnr
+
+- msnr
+
+- stunden
+
+- since
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+
+**1**
+
+
+**1**
+
+
+**M**
+
+
+**N**
+
+
+**1**
+
+
+**N**
+
+:::
+:::
+
+## Reading an ER diagram: five questions
+
+![](/en/vorlesung/bilder/vl02-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Entity types**
+
+
+- Which things are relevant, and how are they identified?
+
+**2. Beziehungen**
+
+
+- Which verbs connect them, what are the roles called?
+
+**3. Cardinality**
+
+
+- How many on each side: 1, N or M?
+
+**4. Partizipation**
+
+
+- Must every entity participate (double line)?
+
+**5. Attribute**
+
+
+- Which are simple, multivalued, derived, relationship attributes?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Entity types**
+
+
+- Which things are relevant, and how are they identified?
+
+**2. Beziehungen**
+
+
+- Which verbs connect them, what are the roles called?
+
+**3. Cardinality**
+
+
+- How many on each side: 1, N or M?
+
+**4. Partizipation**
+
+
+- Must every entity participate (double line)?
+
+**5. Attribute**
+
+
+- Which are simple, multivalued, derived, relationship attributes?
+:::
+:::
+
+## Design decision: attribute, entity or relationship?
+
+| Question | Option A | Option B | Decision aid |
+|---|---|---|---|
+| Location of a department | multivalued attribute | own entity type STANDORT | B as soon as the location itself has attributes or relationships |
+| Manages | Attribute leiter on ABTEILUNG | Relationship LEITET | B in the ER model: relationships are not foreign keys |
+| Skill | multivalued attribute | Entity KOMPETENZ + relationship | B if you want to query "who knows Blender?" |
+
+## Typical modeling mistakes
+
+![](/en/vorlesung/bilder/vl02-s36.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Foreign keys in the ER model**
+
+
+- Relationships are modeled as lines, not as attributes `abt_id`.
+
+**Redundant relationships**
+
+
+- Check cycles: can a relationship be derived from others (e.g. "employee–department via project")?
+
+**Mixing up cardinality**
+
+
+- "1" stands on the side of the object, not of the relationship: cross-check several times!
+
+**Everything an entity**
+
+
+- Too fine a granularity: house number as its own entity is overkill.
+
+**Forgotten attributes**
+
+
+- Relationship attributes (stunden) and roles are missing.
+
+**Wrong key**
+
+
+- Name as primary key: names are not unique.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Foreign keys in the ER model**
+
+
+- Relationships are modeled as lines, not as attributes `abt_id`.
+
+**Redundant relationships**
+
+
+- Check cycles: can a relationship be derived from others (e.g. "employee–department via project")?
+
+**Mixing up cardinality**
+
+
+- "1" stands on the side of the object, not of the relationship: cross-check several times!
+
+**Everything an entity**
+
+
+- Too fine a granularity: house number as its own entity is overkill.
+
+**Forgotten attributes**
+
+
+- Relationship attributes (stunden) and roles are missing.
+
+**Wrong key**
+
+
+- Name as primary key: names are not unique.
+:::
+:::
+
+# Enhanced ER model (EER)
+
+## Motivation for the EER model
+
+- The ER model only knows entity types of equal rank
+- Real world: **subgroups** with their own attributes and relationships
+- PixelWerk: employees are developers, graphic artists or sound designers, each with special properties
+- EER adds: **specialization, generalization, inheritance, categories**
+- Goal: fewer NULL values, more precise relationships, object-oriented design
+
+## Specialization: notation
+
+![](/en/vorlesung/bilder/vl02-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**MITARBEITER**
+
+
+**o**
+
+
+**ENTWICKLER**
+
+
+**GRAFIKER**
+
+
+**SOUNDDESIGNER**
+
+
+- sprachen
+
+- werkzeuge
+
+- daw
+
+- mnr
+
+**⊂**
+
+
+**⊂**
+
+
+**⊂**
+
+
+**Components**
+
+- **Superclass** MITARBEITER
+- **Subclasses** with local attributes
+- Circle with `o` (overlapping) or `d` (disjoint)
+- ⊂ points to the subclass
+- Double line: total specialization
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**MITARBEITER**
+
+
+**o**
+
+
+**ENTWICKLER**
+
+
+**GRAFIKER**
+
+
+**SOUNDDESIGNER**
+
+
+- sprachen
+
+- werkzeuge
+
+- daw
+
+- mnr
+
+**⊂**
+
+
+**⊂**
+
+
+**⊂**
+
+
+**Components**
+
+- **Superclass** MITARBEITER
+- **Subclasses** with local attributes
+- Circle with `o` (overlapping) or `d` (disjoint)
+- ⊂ points to the subclass
+- Double line: total specialization
+:::
+:::
+
+## Disjoint/overlapping and total/partial
+
+![](/en/vorlesung/bilder/vl02-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+|  | disjoint (d) | overlapping (o) |
+|---|---|---|
+| total (double line) | every employee in exactly one subclass | everyone in at least one |
+| partial (single line) | at most one | any number, also none |
+| PixelWerk example | Employment contract: permanent employee or freelancer | Employee: developer and/or graphic artist (technical artist) |
+
+**Decision**
+
+
+- Technical artists work in development and graphics: the specialization is therefore **overlapping** and partial, since producers are in no subclass.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | disjoint (d) | overlapping (o) |
+|---|---|---|
+| total (double line) | every employee in exactly one subclass | everyone in at least one |
+| partial (single line) | at most one | any number, also none |
+| PixelWerk example | Employment contract: permanent employee or freelancer | Employee: developer and/or graphic artist (technical artist) |
+
+**Decision**
+
+
+- Technical artists work in development and graphics: the specialization is therefore **overlapping** and partial, since producers are in no subclass.
+:::
+:::
+
+## Inheritance
+
+![](/en/vorlesung/bilder/vl02-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Subclasses inherit **all attributes and relationships** of the superclass
+- Every subclass entity is also an entity of the superclass (IS-A relationship)
+- Subclasses can have their own attributes: ENTWICKLER `sprachen`
+- Subclasses can take part in their own relationships: GRAFIKER \_uses\_ SOFTWARE
+- Multiple inheritance (technical artist) is possible in the EER model
+
+**Example**
+
+
+- A developer has `mnr`, `gehalt`, `abt` (inherited) and additionally `sprachen`.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Subclasses inherit **all attributes and relationships** of the superclass
+- Every subclass entity is also an entity of the superclass (IS-A relationship)
+- Subclasses can have their own attributes: ENTWICKLER `sprachen`
+- Subclasses can take part in their own relationships: GRAFIKER \_uses\_ SOFTWARE
+- Multiple inheritance (technical artist) is possible in the EER model
+
+**Example**
+
+
+- A developer has `mnr`, `gehalt`, `abt` (inherited) and additionally `sprachen`.
+:::
+:::
+
+## Specialization and generalization
+
+![](/en/vorlesung/bilder/vl02-s42.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+|  | Specialization (top-down) | Generalization (bottom-up) |
+|---|---|---|
+| Starting point | one entity type with subgroups | several similar entity types |
+| Procedure | define subclasses | merge common attributes into a superclass |
+| Example | MITARBEITER → ENTWICKLER, GRAFIKER | SPIEL and FILM → PROJEKT |
+
+**Remember**
+
+
+- Both ways lead to the same schema; the difference is the direction of thought during design.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+|  | Specialization (top-down) | Generalization (bottom-up) |
+|---|---|---|
+| Starting point | one entity type with subgroups | several similar entity types |
+| Procedure | define subclasses | merge common attributes into a superclass |
+| Example | MITARBEITER → ENTWICKLER, GRAFIKER | SPIEL and FILM → PROJEKT |
+
+**Remember**
+
+
+- Both ways lead to the same schema; the difference is the direction of thought during design.
+:::
+:::
+
+## Attribute-defined specialization
+
+![](/en/vorlesung/bilder/vl02-s43.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**PROJEKT**
+
+
+**d**
+
+
+**SPIEL**
+
+
+**FILM**
+
+
+**SOUNDPROJEKT**
+
+
+- typ
+
+**⊂**
+
+
+**⊂**
+
+
+**⊂**
+
+
+**Defining attribute**
+
+- Membership is determined by the attribute `typ`
+- `typ = "spiel"` → SPIEL
+- disjoint and total
+- Alternative: **user-defined**, if no rule determines the attribute
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**PROJEKT**
+
+
+**d**
+
+
+**SPIEL**
+
+
+**FILM**
+
+
+**SOUNDPROJEKT**
+
+
+- typ
+
+**⊂**
+
+
+**⊂**
+
+
+**⊂**
+
+
+**Defining attribute**
+
+- Membership is determined by the attribute `typ`
+- `typ = "spiel"` → SPIEL
+- disjoint and total
+- Alternative: **user-defined**, if no rule determines the attribute
+:::
+:::
+
+## Category (union type)
+
+![](/en/vorlesung/bilder/vl02-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**AUFTRAGGEBER**
+
+
+**U**
+
+
+**KUNDENFIRMA**
+
+
+**BEHÖRDE**
+
+
+**VEREIN**
+
+
+**⊂**
+
+
+**Category**
+
+- Subclass with **several superclasses** of different types
+- Every entity belongs to **one** of them
+- Example: clients of a project are companies, public authorities or associations
+- Own key required (`auftraggeber_nr`)
+- Difference from multiple inheritance: union instead of intersection
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**AUFTRAGGEBER**
+
+
+**U**
+
+
+**KUNDENFIRMA**
+
+
+**BEHÖRDE**
+
+
+**VEREIN**
+
+
+**⊂**
+
+
+**Category**
+
+- Subclass with **several superclasses** of different types
+- Every entity belongs to **one** of them
+- Example: clients of a project are companies, public authorities or associations
+- Own key required (`auftraggeber_nr`)
+- Difference from multiple inheritance: union instead of intersection
+:::
+:::
+
+## EER and UML class diagram compared
+
+| EER (Elmasri) | UML class diagram | Note |
+|---|---|---|
+| Entity type | Class | Methods do not exist in the ER model |
+| Attribute | Attribute | ER: drawn as an ellipse, UML inside the class |
+| Relationship (diamond) | Association (line) | Relationship attributes: association class |
+| (min,max) / 1:N | Multiplicity 0..1, 1..\* | similar to the (min,max) notation |
+| Specialization | Inheritance | EER: d/o and total/partial, UML: {disjoint, complete} |
+| Weak entity type | Composition | existence-dependent part |
+
+## Other notations
+
+![](/en/vorlesung/bilder/vl02-s46.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Notation | Characteristics | Prevalence |
+|---|---|---|
+| Chen / Elmasri | rectangles, diamonds, ellipses | teaching, textbooks |
+| Crow's foot | lines with fork for "many", relationship as a line | database tools, practice |
+| UML | classes, multiplicities | software development |
+| IDEF1X | rectangles with identification | public authorities, large projects |
+
+**Consequence**
+
+
+- The core ideas are the same. Whoever masters one notation reads the others quickly.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Notation | Characteristics | Prevalence |
+|---|---|---|
+| Chen / Elmasri | rectangles, diamonds, ellipses | teaching, textbooks |
+| Crow's foot | lines with fork for "many", relationship as a line | database tools, practice |
+| UML | classes, multiplicities | software development |
+| IDEF1X | rectangles with identification | public authorities, large projects |
+
+**Consequence**
+
+
+- The core ideas are the same. Whoever masters one notation reads the others quickly.
+:::
+:::
+
+## Quality criteria for the conceptual schema
+
+- **Completeness**: all requirements from the text are represented
+- **Correctness**: syntax (notation) and semantics (business meaning) are right
+- **Minimality**: no redundant elements, no derivable relationships
+- **Readability**: arrangement with few crossings, meaningful names
+- **Extensibility**: new requirements do not lead to rebuilding the core
+- **Closeness to normalization**: later redundancies are already avoided (lecture 6)
+
+## Quiz: what belongs in the model?
+
+![](/en/vorlesung/bilder/vl02-s48.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- The studio also wants to manage customers: a customer commissions several projects, a project has exactly one customer. Each commission has a price.
+
+- Entity type KUNDE, relationship `commissions`
+- Cardinality: KUNDE 1 : N PROJEKT
+- Participation: PROJEKT total, KUNDE partial
+- Where does the price go? On the project or on the relationship (equivalent for 1:N)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- The studio also wants to manage customers: a customer commissions several projects, a project has exactly one customer. Each commission has a price.
+
+- Entity type KUNDE, relationship `commissions`
+- Cardinality: KUNDE 1 : N PROJEKT
+- Participation: PROJEKT total, KUNDE partial
+- Where does the price go? On the project or on the relationship (equivalent for 1:N)
+:::
+:::
+
+## Exercise: model a media library
+
+![](/en/vorlesung/bilder/vl02-s49.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- A city library lends books, DVDs and games
+- Media have title, call number, acquisition date; books additionally ISBN, DVDs running time and age rating
+- Readers have library card number, address, several phone numbers
+- Every loan has a date and a due date; a copy can only be on loan once at a time
+- **Task**: draw an EER diagram in Elmasri notation including cardinalities and participation
+
+**Time**
+
+
+- 20 minutes in pairs; then comparison at the board. Exercise sheet 2 deepens the task.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- A city library lends books, DVDs and games
+- Media have title, call number, acquisition date; books additionally ISBN, DVDs running time and age rating
+- Readers have library card number, address, several phone numbers
+- Every loan has a date and a due date; a copy can only be on loan once at a time
+- **Task**: draw an EER diagram in Elmasri notation including cardinalities and participation
+
+**Time**
+
+
+- 20 minutes in pairs; then comparison at the board. Exercise sheet 2 deepens the task.
+:::
+:::
+
+## Summary
+
+- Conceptual design clarifies structure and rules independently of the DBMS
+- ER building blocks: entity types, attributes (simple, composite, multivalued, derived), relationships
+- Cardinality (1:1, 1:N, N:M) and participation (total/partial) make relationships precise
+- Recursive relationships need roles; weak entity types depend on an owner
+- EER adds specialization, generalization, inheritance and categories
+- Notations differ, the concepts do not
+
+## Outlook and exercise
+
+**Next lecture: relational model**
+
+- Relations, keys, relational algebra
+- Mapping ER/EER → relations (rules 1 to 7)
+**Exercise 2**
+
+- ER/EER-Modellierung eines Fallbeispiels
+**Literature**
+
+- Elmasri/Navathe: ch. 3 and 4 (ER, EER)
+- Kleuker: Grundkurs Datenbankentwicklung, ch. 2

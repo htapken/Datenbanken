@@ -1,0 +1,1568 @@
+## Agenda
+
+- Basic terms: relation, tuple, attribute, domain
+- Keys and integrity constraints
+- Relational algebra: σ, π, ⋈, ∪, −, ÷, γ
+- Mapping ER/EER → relational schema (rules 1 to 8)
+- The complete schema of PixelWerk Studio
+
+## Learning objectives
+
+![](/en/vorlesung/bilder/vl03-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Know**
+
+
+- Terms of the relational model
+- Operators of relational algebra
+
+**Understand**
+
+
+- Explain keys and referential integrity
+- Map algebra to SQL
+
+**Apply**
+
+
+- Formulate queries as algebra expressions
+- Map ER/EER diagrams to relations
+
+**Key question**
+
+
+- How does the PixelWerk ER diagram become a table schema that avoids redundancy and anomalies?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Know**
+
+
+- Terms of the relational model
+- Operators of relational algebra
+
+**Understand**
+
+
+- Explain keys and referential integrity
+- Map algebra to SQL
+
+**Apply**
+
+
+- Formulate queries as algebra expressions
+- Map ER/EER diagrams to relations
+
+**Key question**
+
+
+- How does the PixelWerk ER diagram become a table schema that avoids redundancy and anomalies?
+:::
+:::
+
+# Basic terms
+
+## The relational model: the idea
+
+- 1970: E. F. Codd, "A Relational Model of Data for Large Shared Data Banks"
+- Mathematical foundation: **set theory** and predicate logic
+- Data is represented exclusively in **relations** (tables)
+- Queries describe the result, not the way to get there
+- Separation of logical view and storage (data independence)
+- Basis of SQL and all relational DBMSs (PostgreSQL, MySQL, Oracle, SQL Server, SQLite)
+
+## Basic terms by example
+
+![](/en/vorlesung/bilder/vl03-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Relation MITARBEITER**
+
+
+| mnr | vname | nname | gehalt | abt |
+|---|---|---|---|---|
+| 1 | Anna | Schmidt | 78000 | 4 |
+| 2 | Ben | Krause | 62000 | 1 |
+| 3 | Clara | Wolf | 70000 | 1 |
+| 4 | David | Meyer | 54000 | 2 |
+
+**Terms**
+
+
+| Formal | Table |
+|---|---|
+| Relation | Table |
+| Tuple | Row |
+| Attribute | Column |
+| Domain | Value range / data type |
+| Degree | Number of columns |
+| Cardinality | Number of rows |
+
+**Careful**
+
+
+- "Cardinality" here means the number of tuples. In the ER model the word denotes the ratio 1:N. Context decides.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Relation MITARBEITER**
+
+
+| mnr | vname | nname | gehalt | abt |
+|---|---|---|---|---|
+| 1 | Anna | Schmidt | 78000 | 4 |
+| 2 | Ben | Krause | 62000 | 1 |
+| 3 | Clara | Wolf | 70000 | 1 |
+| 4 | David | Meyer | 54000 | 2 |
+
+**Terms**
+
+
+| Formal | Table |
+|---|---|
+| Relation | Table |
+| Tuple | Row |
+| Attribute | Column |
+| Domain | Value range / data type |
+| Degree | Number of columns |
+| Cardinality | Number of rows |
+
+**Careful**
+
+
+- "Cardinality" here means the number of tuples. In the ER model the word denotes the ratio 1:N. Context decides.
+:::
+:::
+
+## Formal definition
+
+- **Domain** D: set of atomic values (e.g. INTEGER, DATE, TEXT)
+- **Relation schema** R(A₁:D₁, …, Aₙ:Dₙ), e.g. `abteilung(abtnr:INT, aname:TEXT, leiter:INT)`
+- **Relation** r(R): finite subset of D₁ × … × Dₙ, the current instance
+- **Tuple** t ∈ r: an element of the relation, `t[aname]` denotes the attribute value
+- **Database schema**: set of all relation schemas plus integrity constraints
+- **Database state**: set of all current relations
+
+## Properties of relations
+
+![](/en/vorlesung/bilder/vl03-s08.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Relations are **sets**: no duplicates, no order of tuples
+- The order of attributes is irrelevant (access by name)
+- Values are **atomic** (first normal form): no lists in a field
+- Every tuple has the same attributes
+- SQL deviates: tables are **multisets** (duplicates possible, `DISTINCT` removes them)
+
+**Consequence**
+
+
+- The column `kompetenzen` with the value "C#, Blender" violates atomicity. Better: a relation of its own (see rule 6).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Relations are **sets**: no duplicates, no order of tuples
+- The order of attributes is irrelevant (access by name)
+- Values are **atomic** (first normal form): no lists in a field
+- Every tuple has the same attributes
+- SQL deviates: tables are **multisets** (duplicates possible, `DISTINCT` removes them)
+
+**Consequence**
+
+
+- The column `kompetenzen` with the value "C#, Blender" violates atomicity. Better: a relation of its own (see rule 6).
+:::
+:::
+
+# Keys and integrity
+
+## Keys
+
+| Term | Definition | Example |
+|---|---|---|
+| Superkey | set of attributes that uniquely determines tuples | {mnr, vname} |
+| Candidate key | minimal superkey | {mnr} |
+| Primary key | selected candidate key, never NULL | mnr |
+| Alternate key | remaining candidate keys (UNIQUE) | {aname} in abteilung |
+| Foreign key | refers to the primary key of a relation | mitarbeiter.abt → abteilung.abtnr |
+
+## Foreign keys: references between tables
+
+![](/en/vorlesung/bilder/vl03-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**abteilung**
+
+- abtnr (PK)
+- aname
+- leiter (FK)
+
+**mitarbeiter**
+
+- mnr (PK)
+- vname, nname
+- gehalt
+- abt (FK)
+- vorgesetzter (FK)
+
+**abt → abtnr**
+
+
+**Foreign key (FK)**
+
+- Attribute(s) whose values must occur as a primary key in the referenced relation
+- Implements **relationships** of the ER model
+- NULL allowed: Jonas Berg has no department yet
+- Circular references: `abteilung.leiter` ↔ `mitarbeiter.abt`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**abteilung**
+
+- abtnr (PK)
+- aname
+- leiter (FK)
+
+**mitarbeiter**
+
+- mnr (PK)
+- vname, nname
+- gehalt
+- abt (FK)
+- vorgesetzter (FK)
+
+**abt → abtnr**
+
+
+**Foreign key (FK)**
+
+- Attribute(s) whose values must occur as a primary key in the referenced relation
+- Implements **relationships** of the ER model
+- NULL allowed: Jonas Berg has no department yet
+- Circular references: `abteilung.leiter` ↔ `mitarbeiter.abt`
+:::
+:::
+
+## Integrity constraints
+
+| Kind | Meaning | Implementation in SQL |
+|---|---|---|
+| Domain integrity | Values come from the value range | data type, CHECK |
+| Entity integrity | Primary key unique and not NULL | PRIMARY KEY |
+| Referential integrity | Foreign key refers to an existing tuple or is NULL | FOREIGN KEY |
+| Uniqueness | Alternate keys without duplicates | UNIQUE |
+| General constraints | business rules, e.g. gehalt ≥ 0 | CHECK, triggers |
+
+## Referential integrity: what can go wrong?
+
+![](/en/vorlesung/bilder/vl03-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Operation | Violation | Possible reaction |
+|---|---|---|
+| INSERT employee with abt = 9 | Department 9 does not exist | reject |
+| DELETE department 2 (Grafik) | Employees still refer to abt = 2 | RESTRICT, CASCADE, SET NULL |
+| UPDATE abtnr from 3 to 30 | References point to nothing | reject or ON UPDATE CASCADE |
+| DELETE project 1 | Milestones and hour bookings refer to it | CASCADE for existence-dependent data |
+
+**Design question**
+
+
+- When deleting project 1 the milestones should be deleted as well (CASCADE), but the employees should not. The choice follows the business logic.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Operation | Violation | Possible reaction |
+|---|---|---|
+| INSERT employee with abt = 9 | Department 9 does not exist | reject |
+| DELETE department 2 (Grafik) | Employees still refer to abt = 2 | RESTRICT, CASCADE, SET NULL |
+| UPDATE abtnr from 3 to 30 | References point to nothing | reject or ON UPDATE CASCADE |
+| DELETE project 1 | Milestones and hour bookings refer to it | CASCADE for existence-dependent data |
+
+**Design question**
+
+
+- When deleting project 1 the milestones should be deleted as well (CASCADE), but the employees should not. The choice follows the business logic.
+:::
+:::
+
+# Relational algebra
+
+## Overview of the operators
+
+| Operator | Symbol | Effect | SQL |
+|---|---|---|---|
+| Selection | σ | filter rows | WHERE |
+| Projection | π | choose columns | SELECT |
+| Renaming | ρ | rename relations/attributes | AS |
+| Union, difference, intersection | ∪, −, ∩ | set operations | UNION, EXCEPT, INTERSECT |
+| Cartesian product | × | all combinations | CROSS JOIN |
+| Join | ⋈ | product with condition | JOIN … ON |
+| Division | ÷ | "for all" queries | NOT EXISTS (twice) |
+| Grouping | γ | Aggregation | GROUP BY |
+
+## Selection σ
+
+![](/en/vorlesung/bilder/vl03-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Definition**
+
+- `σ_{condition}(R)` returns all tuples of R that satisfy the condition
+**Example**
+
+`σ_{gehalt > 60000 ∧ abt = 1}(mitarbeiter)`
+
+**SQL**
+
+`SELECT * FROM mitarbeiter WHERE gehalt > 60000 AND abt = 1`
+
+
+**Result**
+
+
+| mnr | vname | gehalt | abt |
+|---|---|---|---|
+| 2 | Ben | 62000 | 1 |
+| 3 | Clara | 70000 | 1 |
+
+**Property**
+
+
+- The result has the same attributes as R, but at most as many tuples. Selections are commutative.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Definition**
+
+- `σ_{condition}(R)` returns all tuples of R that satisfy the condition
+**Example**
+
+`σ_{gehalt > 60000 ∧ abt = 1}(mitarbeiter)`
+
+**SQL**
+
+`SELECT * FROM mitarbeiter WHERE gehalt > 60000 AND abt = 1`
+
+
+**Result**
+
+
+| mnr | vname | gehalt | abt |
+|---|---|---|---|
+| 2 | Ben | 62000 | 1 |
+| 3 | Clara | 70000 | 1 |
+
+**Property**
+
+
+- The result has the same attributes as R, but at most as many tuples. Selections are commutative.
+:::
+:::
+
+## Projection π
+
+![](/en/vorlesung/bilder/vl03-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Definition**
+
+- `π_{A₁,…,Aₖ}(R)` keeps only the named attributes and removes duplicates
+**Example**
+
+`π_{abt}(mitarbeiter)`
+
+**SQL**
+
+`SELECT DISTINCT abt FROM mitarbeiter`
+
+
+**Result**
+
+
+| abt |
+|---|
+| NULL |
+| 1 |
+| 2 |
+| 3 |
+| 4 |
+
+**Careful**
+
+
+- In SQL, duplicates are kept without `DISTINCT` . Algebra works with sets and eliminates them automatically.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Definition**
+
+- `π_{A₁,…,Aₖ}(R)` keeps only the named attributes and removes duplicates
+**Example**
+
+`π_{abt}(mitarbeiter)`
+
+**SQL**
+
+`SELECT DISTINCT abt FROM mitarbeiter`
+
+
+**Result**
+
+
+| abt |
+|---|
+| NULL |
+| 1 |
+| 2 |
+| 3 |
+| 4 |
+
+**Careful**
+
+
+- In SQL, duplicates are kept without `DISTINCT` . Algebra works with sets and eliminates them automatically.
+:::
+:::
+
+## Operator tree: combining σ and π
+
+![](/en/vorlesung/bilder/vl03-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**π vname, aname**
+
+
+**⋈ abt = abtnr**
+
+
+**σ gehalt \> 60000**
+
+
+- mitarbeiter
+
+- abteilung
+
+**Query**
+
+- "Names of employees earning more than €60,000 together with the department name"
+- The tree is evaluated from bottom to top
+- The optimizer may reorder as long as the result stays the same
+- Executing the selection early saves intermediate results
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**π vname, aname**
+
+
+**⋈ abt = abtnr**
+
+
+**σ gehalt \> 60000**
+
+
+- mitarbeiter
+
+- abteilung
+
+**Query**
+
+- "Names of employees earning more than €60,000 together with the department name"
+- The tree is evaluated from bottom to top
+- The optimizer may reorder as long as the result stays the same
+- Executing the selection early saves intermediate results
+:::
+:::
+
+## Renaming ρ
+
+**Definition**
+
+- `ρ_{S(B₁,…,Bₖ)}(R)` renames relation and attributes
+**Why?**
+
+- Self-joins: the same relation in two roles
+- Unique attribute names after product/join
+**Example**
+
+`ρ_{v}(mitarbeiter)`
+
+
+**Self-join with renaming**
+
+
+| subordinate | supervisor |
+|---|---|
+| Ben | Clara |
+| Clara | Anna |
+| David | Eva |
+| Eva | Anna |
+
+## set operations
+
+![](/en/vorlesung/bilder/vl03-s20.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Union-compatible**
+
+- same number of attributes
+- same domains
+**Example**
+
+- R = employees in department 1
+- S = employees working on project 1
+- `R ∪ S`, `R ∩ S`, `R − S`
+
+**R ∩ S: in Entwicklung and in the project Dungeon Dash**
+
+
+| mnr |
+|---|
+| 2 |
+| 3 |
+| 8 |
+
+**SQL**
+
+
+- `UNION`, `INTERSECT`, `EXCEPT` (in Oracle: `MINUS`). With `ALL` duplicates are kept.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Union-compatible**
+
+- same number of attributes
+- same domains
+**Example**
+
+- R = employees in department 1
+- S = employees working on project 1
+- `R ∪ S`, `R ∩ S`, `R − S`
+
+**R ∩ S: in Entwicklung and in the project Dungeon Dash**
+
+
+| mnr |
+|---|
+| 2 |
+| 3 |
+| 8 |
+
+**SQL**
+
+
+- `UNION`, `INTERSECT`, `EXCEPT` (in Oracle: `MINUS`). With `ALL` duplicates are kept.
+:::
+:::
+
+## Cartesian product and join
+
+![](/en/vorlesung/bilder/vl03-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Product R × S**
+
+- every tuple of R with every tuple of S
+- Result size \|R\| · \|S\|
+- 10 employees × 5 departments = 50 tuples
+**Join R ⋈\_θ S**
+
+- Product followed by selection θ
+`mitarbeiter ⋈_{abt = abtnr} abteilung`
+
+`SELECT … FROM mitarbeiter JOIN abteilung ON abt = abtnr`
+
+
+**Result (excerpt)**
+
+
+| vname | aname |
+|---|---|
+| Anna | Produktion |
+| Ben | Entwicklung |
+| Clara | Entwicklung |
+| David | Grafik |
+| Eva | Grafik |
+
+**Remember**
+
+
+- A product without a condition is almost always a mistake and produces huge intermediate results.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Product R × S**
+
+- every tuple of R with every tuple of S
+- Result size \|R\| · \|S\|
+- 10 employees × 5 departments = 50 tuples
+**Join R ⋈\_θ S**
+
+- Product followed by selection θ
+`mitarbeiter ⋈_{abt = abtnr} abteilung`
+
+`SELECT … FROM mitarbeiter JOIN abteilung ON abt = abtnr`
+
+
+**Result (excerpt)**
+
+
+| vname | aname |
+|---|---|
+| Anna | Produktion |
+| Ben | Entwicklung |
+| Clara | Entwicklung |
+| David | Grafik |
+| Eva | Grafik |
+
+**Remember**
+
+
+- A product without a condition is almost always a mistake and produces huge intermediate results.
+:::
+:::
+
+## Join variants
+
+| Variant | Condition | Example |
+|---|---|---|
+| Theta join | arbitrary comparison θ (\<, ≠, …) | Employees who earn more than their supervisor |
+| Equi-join | θ is equality | mitarbeiter ⋈ abt = abtnr abteilung |
+| Natural join | Equality over all attributes with the same name | arbeitet\_an ⋈ projekt (via pnr) |
+| Self-join | Relation with itself (ρ needed) | Employee ⋈ supervisor |
+
+## Outer joins
+
+**LEFT OUTER JOIN: all employees**
+
+
+| vname | aname |
+|---|---|
+| Ida | Grafik |
+| Jonas | NULL |
+
+**RIGHT OUTER JOIN: all departments**
+
+
+| vname | aname |
+|---|---|
+| NULL | Marketing |
+
+**Idea**
+
+- Inner join loses tuples without a partner
+- Outer joins complete them with NULL
+- Jonas Berg without a department
+- Marketing without employees
+- FULL OUTER JOIN: both
+
+## Division ÷
+
+![](/en/vorlesung/bilder/vl03-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Question**
+
+- "Which employees work on **all** projects of the development department?"
+**Algebra**
+
+`π_{mnr,pnr}(arbeitet_an) ÷ π_{pnr}(σ_{kontr_abt=1}(projekt))`
+
+**SQL**
+
+- two nested `NOT EXISTS` or counting: group, compare
+
+**Result**
+
+
+| mnr |
+|---|
+| 2 |
+| 3 |
+
+**Meaning**
+
+
+- Division is the operator for "all". Without it you need double negation in SQL.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Question**
+
+- "Which employees work on **all** projects of the development department?"
+**Algebra**
+
+`π_{mnr,pnr}(arbeitet_an) ÷ π_{pnr}(σ_{kontr_abt=1}(projekt))`
+
+**SQL**
+
+- two nested `NOT EXISTS` or counting: group, compare
+
+**Result**
+
+
+| mnr |
+|---|
+| 2 |
+| 3 |
+
+**Meaning**
+
+
+- Division is the operator for "all". Without it you need double negation in SQL.
+:::
+:::
+
+## Aggregation and grouping γ
+
+![](/en/vorlesung/bilder/vl03-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Definition**
+
+`γ_{Gruppenattribute; Funktionen}(R)`
+
+**Example**
+
+`γ_{abt; COUNT(*), AVG(gehalt)}(mitarbeiter)`
+
+**SQL**
+
+`SELECT abt, COUNT(*), AVG(gehalt) FROM mitarbeiter GROUP BY abt`
+
+
+**Result**
+
+
+| abt | count | average |
+|---|---|---|
+| NULL | 1 | 52000 |
+| 1 | 3 | 61000 |
+| 2 | 3 | 55000 |
+| 3 | 2 | 53500 |
+| 4 | 1 | 78000 |
+
+**Note**
+
+
+- Aggregation is not part of classical algebra, but is included in extended algebra. NULL forms its own group.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Definition**
+
+`γ_{Gruppenattribute; Funktionen}(R)`
+
+**Example**
+
+`γ_{abt; COUNT(*), AVG(gehalt)}(mitarbeiter)`
+
+**SQL**
+
+`SELECT abt, COUNT(*), AVG(gehalt) FROM mitarbeiter GROUP BY abt`
+
+
+**Result**
+
+
+| abt | count | average |
+|---|---|---|
+| NULL | 1 | 52000 |
+| 1 | 3 | 61000 |
+| 2 | 3 | 55000 |
+| 3 | 2 | 53500 |
+| 4 | 1 | 78000 |
+
+**Note**
+
+
+- Aggregation is not part of classical algebra, but is included in extended algebra. NULL forms its own group.
+:::
+:::
+
+## Relational algebra and SQL
+
+| Algebra | SQL |
+|---|---|
+| π\_{vname, gehalt}(σ\_{abt = 1}(mitarbeiter)) | SELECT vname, gehalt FROM mitarbeiter WHERE abt = 1 |
+| mitarbeiter ⋈\_{abt = abtnr} abteilung | SELECT \* FROM mitarbeiter JOIN abteilung ON abt = abtnr |
+| R ∪ S | SELECT … FROM R UNION SELECT … FROM S |
+| γ\_{abt; COUNT(\*)}(mitarbeiter) | SELECT abt, COUNT(\*) FROM mitarbeiter GROUP BY abt |
+| ρ\_{v}(mitarbeiter) | FROM mitarbeiter AS v |
+
+## Query optimization by transformation
+
+![](/en/vorlesung/bilder/vl03-s27.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**σ gehalt\>60000**
+
+
+**⋈ abt = abtnr**
+
+
+- mitarbeiter
+
+- abteilung
+
+**⋈ abt = abtnr**
+
+
+**σ gehalt\>60000**
+
+
+- mitarbeiter
+
+- abteilung
+
+**Push the selection down**
+
+- left: join first, then filter
+- right: filter first, then join
+- same result, smaller intermediate sets
+- exactly what the query optimizer does (lecture 9)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**σ gehalt\>60000**
+
+
+**⋈ abt = abtnr**
+
+
+- mitarbeiter
+
+- abteilung
+
+**⋈ abt = abtnr**
+
+
+**σ gehalt\>60000**
+
+
+- mitarbeiter
+
+- abteilung
+
+**Push the selection down**
+
+- left: join first, then filter
+- right: filter first, then join
+- same result, smaller intermediate sets
+- exactly what the query optimizer does (lecture 9)
+:::
+:::
+
+# Mapping ER/EER → relational
+
+## Mapping in seven steps
+
+![](/en/vorlesung/bilder/vl03-s29.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1**
+
+- Strong entity types
+
+**2**
+
+- Weak entity types
+
+**3**
+
+- 1:1 relationships
+
+**4**
+
+- 1:N relationships
+
+**5**
+
+- N:M relationships
+
+**6**
+
+- Multivalued attributes
+
+**7**
+
+- n-ary relationships
+
+**8**
+
+- Specialization (EER)
+
+**Procedure**
+
+
+- Apply the rules in this order: first all entity types, then relationships, then special cases.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1**
+
+- Strong entity types
+
+**2**
+
+- Weak entity types
+
+**3**
+
+- 1:1 relationships
+
+**4**
+
+- 1:N relationships
+
+**5**
+
+- N:M relationships
+
+**6**
+
+- Multivalued attributes
+
+**7**
+
+- n-ary relationships
+
+**8**
+
+- Specialization (EER)
+
+**Procedure**
+
+
+- Apply the rules in this order: first all entity types, then relationships, then special cases.
+:::
+:::
+
+## Rule 1: Strong entity types
+
+![](/en/vorlesung/bilder/vl03-s30.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Rule**
+
+- every entity type becomes a relation
+- simple attributes become columns
+- composite attributes: only the **leaves** (Name → vname, nname)
+- Key attribute becomes the primary key
+
+```text
+mitarbeiter(
+  mnr, vname, nname,
+  gebdatum, geschlecht,
+  gehalt, strasse, plz, ort)
+
+abteilung(abtnr, aname)
+projekt(pnr, ptitel,
+        pstandort, budget)
+```
+
+**Omit**
+
+
+- Derived attributes (`alter`) are not stored but computed.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Rule**
+
+- every entity type becomes a relation
+- simple attributes become columns
+- composite attributes: only the **leaves** (Name → vname, nname)
+- Key attribute becomes the primary key
+
+```text
+mitarbeiter(
+  mnr, vname, nname,
+  gebdatum, geschlecht,
+  gehalt, strasse, plz, ort)
+
+abteilung(abtnr, aname)
+projekt(pnr, ptitel,
+        pstandort, budget)
+```
+
+**Omit**
+
+
+- Derived attributes (`alter`) are not stored but computed.
+:::
+:::
+
+## Rule 2: Weak entity types
+
+![](/en/vorlesung/bilder/vl03-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Rule**
+
+- own relation with all attributes
+- **Primary key of the owner** added as a foreign key
+- Primary key = owner key + partial key
+- Foreign key with `ON DELETE CASCADE` (existence-dependent)
+
+```text
+meilenstein(
+  pnr   → projekt,
+  msnr,
+  bezeichnung,
+  faellig,
+  PRIMARY KEY (pnr, msnr))
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Rule**
+
+- own relation with all attributes
+- **Primary key of the owner** added as a foreign key
+- Primary key = owner key + partial key
+- Foreign key with `ON DELETE CASCADE` (existence-dependent)
+
+```text
+meilenstein(
+  pnr   → projekt,
+  msnr,
+  bezeichnung,
+  faellig,
+  PRIMARY KEY (pnr, msnr))
+```
+:::
+:::
+
+## Rule 3: 1:1 relationships (LEITET)
+
+![](/en/vorlesung/bilder/vl03-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Three approaches**
+
+- **Foreign key** on the side with total participation (usually)
+- **Merging** of both relations (with total participation on both sides)
+- **own relationship relation** (with many NULL values)
+**Here**
+
+- LEITET is partial on both sides: foreign key in `abteilung`, relationship attribute `seit` moves along
+
+```text
+abteilung(
+  abtnr, aname,
+  leiter → mitarbeiter,
+  leitung_seit)
+```
+
+**Why in abteilung?**
+
+
+- There are fewer departments than employees: a foreign key in `abteilung` produces fewer NULL values.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Three approaches**
+
+- **Foreign key** on the side with total participation (usually)
+- **Merging** of both relations (with total participation on both sides)
+- **own relationship relation** (with many NULL values)
+**Here**
+
+- LEITET is partial on both sides: foreign key in `abteilung`, relationship attribute `seit` moves along
+
+```text
+abteilung(
+  abtnr, aname,
+  leiter → mitarbeiter,
+  leitung_seit)
+```
+
+**Why in abteilung?**
+
+
+- There are fewer departments than employees: a foreign key in `abteilung` produces fewer NULL values.
+:::
+:::
+
+## Rule 4: 1:N relationships
+
+![](/en/vorlesung/bilder/vl03-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Rule**
+
+- Foreign key in the relation of the **N side**
+- Relationship attributes move along
+- Total participation → `NOT NULL`
+**Examples**
+
+- GEHÖRT\_ZU: `mitarbeiter.abt`
+- KONTROLLIERT: `projekt.kontr_abt`
+- AUFSICHT (recursive): `mitarbeiter.vorgesetzter`
+
+```text
+mitarbeiter(
+  mnr, …,
+  abt → abteilung,
+  vorgesetzter → mitarbeiter)
+
+projekt(
+  pnr, ptitel, …,
+  kontr_abt → abteilung
+  NOT NULL)
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Rule**
+
+- Foreign key in the relation of the **N side**
+- Relationship attributes move along
+- Total participation → `NOT NULL`
+**Examples**
+
+- GEHÖRT\_ZU: `mitarbeiter.abt`
+- KONTROLLIERT: `projekt.kontr_abt`
+- AUFSICHT (recursive): `mitarbeiter.vorgesetzter`
+
+```text
+mitarbeiter(
+  mnr, …,
+  abt → abteilung,
+  vorgesetzter → mitarbeiter)
+
+projekt(
+  pnr, ptitel, …,
+  kontr_abt → abteilung
+  NOT NULL)
+```
+:::
+:::
+
+## Rule 5: N:M relationships
+
+![](/en/vorlesung/bilder/vl03-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Rule**
+
+- **own relation** for the relationship
+- Primary keys of both sides as foreign keys
+- Both together form the primary key
+- Relationship attributes become columns
+
+```text
+arbeitet_an(
+  mnr → mitarbeiter,
+  pnr → projekt,
+  stunden,
+  PRIMARY KEY (mnr, pnr))
+```
+
+**Instance**
+
+
+| mnr | pnr | stunden |
+|---|---|---|
+| 2 | 1 | 20 |
+| 2 | 2 | 15 |
+| 3 | 1 | 10 |
+| 3 | 2 | 15 |
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Rule**
+
+- **own relation** for the relationship
+- Primary keys of both sides as foreign keys
+- Both together form the primary key
+- Relationship attributes become columns
+
+```text
+arbeitet_an(
+  mnr → mitarbeiter,
+  pnr → projekt,
+  stunden,
+  PRIMARY KEY (mnr, pnr))
+```
+
+**Instance**
+
+
+| mnr | pnr | stunden |
+|---|---|---|
+| 2 | 1 | 20 |
+| 2 | 2 | 15 |
+| 3 | 1 | 10 |
+| 3 | 2 | 15 |
+:::
+:::
+
+## Rule 6: Multivalued attributes
+
+![](/en/vorlesung/bilder/vl03-s35.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Rule**
+
+- own relation
+- Foreign key to the owner plus the attribute
+- Together as primary key
+**Here**
+
+- `standorte` on ABTEILUNG
+- `kompetenzen` on MITARBEITER
+
+```text
+abt_standort(
+  abtnr → abteilung,
+  standort,
+  PRIMARY KEY (abtnr, standort))
+
+mit_kompetenz(
+  mnr → mitarbeiter,
+  kompetenz,
+  PRIMARY KEY (mnr, kompetenz))
+```
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Rule**
+
+- own relation
+- Foreign key to the owner plus the attribute
+- Together as primary key
+**Here**
+
+- `standorte` on ABTEILUNG
+- `kompetenzen` on MITARBEITER
+
+```text
+abt_standort(
+  abtnr → abteilung,
+  standort,
+  PRIMARY KEY (abtnr, standort))
+
+mit_kompetenz(
+  mnr → mitarbeiter,
+  kompetenz,
+  PRIMARY KEY (mnr, kompetenz))
+```
+:::
+:::
+
+## Rule 7: n-ary relationships
+
+- Relationship with degree \> 2 → own relation
+- Foreign keys to all participating entity types
+- Primary key: combination of the sides with cardinality N (or M)
+- Example `setzt_ein(mnr, pnr, kompetenz)`: an employee uses a skill in a project
+- Relationship attributes (e.g. `stunden`) extend the relation
+
+## Rule 8: Specialization (EER), four variants
+
+| Variant | Idea | Suitable for | Drawback |
+|---|---|---|---|
+| A: relation per class | superclass + one per subclass with key | general, also overlapping | joins needed |
+| B: subclasses only | superclass attributes in every subclass | disjoint and total | search across all |
+| C: one relation + type | all attributes, type attribute typ | disjoint, few special attributes | many NULLs |
+| D: one relation + flags | one Boolean per subclass | overlapping | NULLs, flags |
+
+## Specialization: variant A for MITARBEITER
+
+![](/en/vorlesung/bilder/vl03-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```text
+mitarbeiter(mnr, vname, nname,
+  gehalt, abt, …)
+
+entwickler(
+  mnr → mitarbeiter,
+  hauptsprache)
+
+grafiker(
+  mnr → mitarbeiter,
+  stil)
+
+sounddesigner(
+  mnr → mitarbeiter,
+  daw)
+```
+
+**Properties**
+
+- Subclasses share the key with the superclass (PK = FK)
+- Technical artist: entry in `entwickler` **and** `grafiker`
+- Employee without special role: only in `mitarbeiter`
+- Access to all data via join `mitarbeiter ⋈ entwickler`
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```text
+mitarbeiter(mnr, vname, nname,
+  gehalt, abt, …)
+
+entwickler(
+  mnr → mitarbeiter,
+  hauptsprache)
+
+grafiker(
+  mnr → mitarbeiter,
+  stil)
+
+sounddesigner(
+  mnr → mitarbeiter,
+  daw)
+```
+
+**Properties**
+
+- Subclasses share the key with the superclass (PK = FK)
+- Technical artist: entry in `entwickler` **and** `grafiker`
+- Employee without special role: only in `mitarbeiter`
+- Access to all data via join `mitarbeiter ⋈ entwickler`
+:::
+:::
+
+## The relational schema of PixelWerk
+
+![](/en/vorlesung/bilder/vl03-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**abteilung**
+
+- abtnr (PK)
+- aname, leiter (FK)
+- leitung\_seit
+
+**abt\_standort**
+
+- abtnr (PK, FK), standort (PK)
+
+**mitarbeiter**
+
+- mnr (PK), vname, nname
+- gehalt, gebdatum, geschlecht
+- abt (FK), vorgesetzter (FK)
+
+**arbeitet\_an**
+
+- mnr (PK, FK), pnr (PK, FK), stunden
+
+**projekt**
+
+- pnr (PK), ptitel, budget
+- pstandort, kontr\_abt (FK)
+
+**meilenstein**
+
+- pnr (PK, FK), msnr (PK)
+- bezeichnung, faellig
+
+**abt, leiter**
+
+
+**kontr\_abt**
+
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**abteilung**
+
+- abtnr (PK)
+- aname, leiter (FK)
+- leitung\_seit
+
+**abt\_standort**
+
+- abtnr (PK, FK), standort (PK)
+
+**mitarbeiter**
+
+- mnr (PK), vname, nname
+- gehalt, gebdatum, geschlecht
+- abt (FK), vorgesetzter (FK)
+
+**arbeitet\_an**
+
+- mnr (PK, FK), pnr (PK, FK), stunden
+
+**projekt**
+
+- pnr (PK), ptitel, budget
+- pstandort, kontr\_abt (FK)
+
+**meilenstein**
+
+- pnr (PK, FK), msnr (PK)
+- bezeichnung, faellig
+
+**abt, leiter**
+
+
+**kontr\_abt**
+
+:::
+:::
+
+## Quiz: mapping
+
+![](/en/vorlesung/bilder/vl03-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- The studio also records "clients" (Auftraggeber). A client commissions several projects, each project has exactly one client. What does the relational schema look like?
+
+- `auftraggeber(agnr, name, …)` as a new relation (rule 1)
+- 1:N relationship → foreign key `projekt.agnr` NOT NULL (rule 4)
+- If a project had several clients? → N:M: own relation `beauftragt` (rule 5)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- The studio also records "clients" (Auftraggeber). A client commissions several projects, each project has exactly one client. What does the relational schema look like?
+
+- `auftraggeber(agnr, name, …)` as a new relation (rule 1)
+- 1:N relationship → foreign key `projekt.agnr` NOT NULL (rule 4)
+- If a project had several clients? → N:M: own relation `beauftragt` (rule 5)
+:::
+:::
+
+## Summary
+
+- Relation = set of tuples over domains; tables are their SQL counterpart
+- Keys identify tuples, foreign keys implement relationships
+- Integrity constraints are enforced by the DBMS
+- Relational algebra: σ, π, ρ, ∪, −, ×, ⋈, ÷, γ form the foundation of SQL
+- ER/EER → relations: rules 1 to 8
+- The PixelWerk schema remains the basis of all following lectures
+
+## Outlook and exercise
+
+**Next lecture: SQL I**
+
+- DDL: tables, keys, constraints
+- DML: INSERT, UPDATE, DELETE, SELECT, joins
+**Exercise 3**
+
+- Mapping to the relational schema and SQL DDL
+**Literature**
+
+- Elmasri/Navathe: ch. 5 to 8
+- Kleuker: Grundkurs Datenbankentwicklung, ch. 3 and 4

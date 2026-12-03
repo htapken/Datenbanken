@@ -1,0 +1,74 @@
+---
+title: "Exercise Sheet 3: Relational Model and SQL DDL"
+subtitle: "Issued week 3 · Due week 4 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung03_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 3 (Relational Model), Lecture 4 (DDL) | Week 3 → week 4 | 90 minutes exercise + approx. 2 to 3 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Convert ER/EER diagrams into a relational schema using rules 1 to 8
+- Implement the schema with CREATE TABLE and constraints
+- Provoke integrity violations and interpret error messages
+- Formulate queries in relational algebra and SQL
+
+## Preparation and tools
+
+- Your solution of exercise sheet 2 (or the sample solution) as a starting point
+- Database `pixelwerk` with `pw_schema.sql` and `pw_daten.sql` (exercise sheet 1)
+
+## Starting point
+
+The equipment management from exercise sheet 2 is to be integrated into the existing PixelWerk database. The basis is the ER diagram with AUSLEIHE, WARTUNG (weak) and the EER specialization KAMERA, MIKROFON, DROHNE as well as ZERTIFIKAT.
+
+## Task 1: Conversion into the relational schema (25 points)
+
+Convert the EER model (equipment, loan, maintenance, certificate, specialization) into a relational schema. For each relation give the primary key (underlined or `PK`) and foreign keys (`FK → Relation`), and name the rule applied (1 to 8).
+
+For the specialization (rule 8), decide on one variant and justify it.
+
+## Task 2: DDL: create tables (30 points)
+
+Write the CREATE TABLE statements for the schema from task 1. Use sensible data types, NOT NULL, UNIQUE, CHECK (price ≥ 0, condition from {neu, gut, defekt}, return date not before loan date) and foreign key actions (ON DELETE), with justification.
+
+## Task 3: Test data and integrity (20 points)
+
+Insert test data: three devices (a camera, a microphone, a drone), a certificate "Drohnenführerschein", a certificate assignment and two loans. Then provoke one error each through: (a) violation of a foreign key, (b) violation of the CHECK constraint on the condition, (c) duplicate primary key. Document the error messages.
+
+## Task 4: Relational algebra and SQL (20 points)
+
+Formulate in relational algebra **and** in SQL (PixelWerk database):
+
+1. Names of all employees of the department "Audio"
+2. Project title and name of the controlling department
+3. Employees (mnr) who work on no project
+4. Employees who work on **all** projects of department 1 (division)
+
+## Task 5: Design questions (5 points)
+
+Why is `zeitwert` not stored as a column? How could it still be made queryable?
+
+## Submission
+
+- Document with relational schema (task 1) and algebra expressions (task 4)
+- Script `uebung03.sql` with all CREATE TABLE statements, test data and the queries; it must run on a fresh database (after `pw_schema.sql`, `pw_daten.sql`) without errors
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Conversion into the relational schema | 25 |  |
+| 2 | DDL: create tables | 30 |  |
+| 3 | Test data and integrity | 20 |  |
+| 4 | Relational algebra and SQL | 20 |  |
+| 5 | Design questions | 5 |  |
+|  | Total | 100 |  |
+

@@ -1,0 +1,1511 @@
+## Agenda
+
+- Why indexes? Cost model: page accesses
+- B-trees, B+ trees, hash indexes and other index types
+- Query processing: access paths, join algorithms, cost estimation
+- `Reading` EXPLAIN `and` EXPLAIN ANALYZE
+- Tuning: SARGable predicates, index strategy, typical pitfalls
+
+## Learning objectives
+
+![](/en/vorlesung/bilder/vl09-s03.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Know**
+
+
+- Structure of B+ trees
+- Access paths and join methods
+
+**Understand**
+
+
+- Why indexes speed up search and slow down writing
+- How the optimizer evaluates plans
+
+**Apply**
+
+
+- Create indexes deliberately
+- Analyze execution plans and improve queries
+
+**Key question**
+
+
+- The query for a player's events takes 4 seconds with 100 million rows. How do you get it down to 1 millisecond?
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Know**
+
+
+- Structure of B+ trees
+- Access paths and join methods
+
+**Understand**
+
+
+- Why indexes speed up search and slow down writing
+- How the optimizer evaluates plans
+
+**Apply**
+
+
+- Create indexes deliberately
+- Analyze execution plans and improve queries
+
+**Key question**
+
+
+- The query for a player's events takes 4 seconds with 100 million rows. How do you get it down to 1 millisecond?
+:::
+:::
+
+# Why indexes?
+
+## The problem: search without an index
+
+![](/en/vorlesung/bilder/vl09-s05.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Table size | Read speed | Sequential scan |
+|---|---|---|
+| 1 GB | HDD 100 MB/s | approx. 10 s |
+| 10 GB | HDD 100 MB/s | approx. 100 s |
+| 10 GB | NVMe-SSD 3 GB/s | approx. 3 to 4 s |
+| 10 GB, with index | arbitrary | a few pages, milliseconds |
+
+**Media informatics example**
+
+
+- The telemetry table `spiel_event` of Dungeon Dash grows by millions of rows per day. Without an index every player query becomes a full table scan.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Table size | Read speed | Sequential scan |
+|---|---|---|
+| 1 GB | HDD 100 MB/s | approx. 10 s |
+| 10 GB | HDD 100 MB/s | approx. 100 s |
+| 10 GB | NVMe-SSD 3 GB/s | approx. 3 to 4 s |
+| 10 GB, with index | arbitrary | a few pages, milliseconds |
+
+**Media informatics example**
+
+
+- The telemetry table `spiel_event` of Dungeon Dash grows by millions of rows per day. Without an index every player query becomes a full table scan.
+:::
+:::
+
+## Principle of an index
+
+![](/en/vorlesung/bilder/vl09-s06.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Index (sorted)**
+
+- Key → pointer
+- 1 → page 7
+- 2 → page 3
+- 3 → page 7
+- 4 → page 1
+- …
+
+**Table (heap)**
+
+- Page 1: rows …
+- Page 3: rows …
+- Page 7: rows …
+- (unsortiert)
+
+**pointer to row**
+
+
+**Idea**
+
+- Additional structure with **sorted** key values and references
+- Like the index of a book
+- Search in the index, then targeted access to the table page
+- The index is **redundant** and must be maintained on every change
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Index (sorted)**
+
+- Key → pointer
+- 1 → page 7
+- 2 → page 3
+- 3 → page 7
+- 4 → page 1
+- …
+
+**Table (heap)**
+
+- Page 1: rows …
+- Page 3: rows …
+- Page 7: rows …
+- (unsortiert)
+
+**pointer to row**
+
+
+**Idea**
+
+- Additional structure with **sorted** key values and references
+- Like the index of a book
+- Search in the index, then targeted access to the table page
+- The index is **redundant** and must be maintained on every change
+:::
+:::
+
+## Cost model: page accesses
+
+- Most expensive operation: **reading a page** from secondary storage
+- CPU time is usually secondary (lecture 1: RAM ≈ 100,000 × faster than HDD)
+- Cost measure: number of page accesses, distinguished into **sequential** (cheap) and **random** (expensive)
+- PostgreSQL: `seq_page_cost = 1.0`, `random_page_cost = 4.0` (SSD: often lowered to 1.1)
+- Goal of the optimizer: find the plan with the lowest **estimated total cost**
+
+# B-trees and other index types
+
+## Why not simply a binary search tree?
+
+- A binary tree with 100 million keys has height ≈ 27: **27 page accesses**
+- Nodes contain only one key: a page (8 KB) is wasted
+- **B-tree**: one node = one page with **hundreds** of keys
+- This gives a very high **fan-out** and a very low height (3 to 4)
+- Balanced: all leaves at the same depth, guaranteed running time O(log N)
+
+## B+ tree: structure
+
+![](/en/vorlesung/bilder/vl09-s10.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**20 \| 40**
+
+
+- 5 \| 10 \| 15
+
+- 25 \| 30 \| 35
+
+- 45 \| 50 \| 60
+
+- 1..5 \| 6..10 \| 11..15
+
+- 21..25 \| 26..30 \| …
+
+- 41..45 \| 46..50 \| …
+
+**B+ tree**
+
+- inner nodes: only signposts (key + child pointer)
+- **Leaves**: keys with pointers to rows
+- Leaves are **chained**: range queries traverse them sequentially
+- All paths equally long
+- Standard index of almost all DBMSs
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**20 \| 40**
+
+
+- 5 \| 10 \| 15
+
+- 25 \| 30 \| 35
+
+- 45 \| 50 \| 60
+
+- 1..5 \| 6..10 \| 11..15
+
+- 21..25 \| 26..30 \| …
+
+- 41..45 \| 46..50 \| …
+
+**B+ tree**
+
+- inner nodes: only signposts (key + child pointer)
+- **Leaves**: keys with pointers to rows
+- Leaves are **chained**: range queries traverse them sequentially
+- All paths equally long
+- Standard index of almost all DBMSs
+:::
+:::
+
+## Search in a B+ tree
+
+![](/en/vorlesung/bilder/vl09-s11.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Root**
+
+- Compare the key with the signposts, follow the matching child pointer
+
+**2. Inner nodes**
+
+- repeat down to the leaf level
+
+**3. Leaf**
+
+- Find the key, fetch the pointer to the table row
+
+**4. Table**
+
+- read one more page
+
+**Range query**
+
+
+- `BETWEEN 20 AND 40`: once down to the leaf for 20, then along the leaf chain to 40.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Root**
+
+- Compare the key with the signposts, follow the matching child pointer
+
+**2. Inner nodes**
+
+- repeat down to the leaf level
+
+**3. Leaf**
+
+- Find the key, fetch the pointer to the table row
+
+**4. Table**
+
+- read one more page
+
+**Range query**
+
+
+- `BETWEEN 20 AND 40`: once down to the leaf for 20, then along the leaf chain to 40.
+:::
+:::
+
+## Insertion and split
+
+![](/en/vorlesung/bilder/vl09-s12.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- 10 \| 20 \| 30 \| 40 (full)
+
+- Insert 25
+
+- 10 \| 20
+
+- 25 \| 30 \| 40
+
+**Parent node: ↑ 25**
+
+
+**Split**
+
+
+**Insertion**
+
+- Find the leaf, insert the key in order
+- Room? Done
+- Leaf full: **split**, pass the middle key up
+- Can continue up to the root (tree grows upward)
+- Deletion: node too empty → merge with neighbors
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- 10 \| 20 \| 30 \| 40 (full)
+
+- Insert 25
+
+- 10 \| 20
+
+- 25 \| 30 \| 40
+
+**Parent node: ↑ 25**
+
+
+**Split**
+
+
+**Insertion**
+
+- Find the leaf, insert the key in order
+- Room? Done
+- Leaf full: **split**, pass the middle key up
+- Can continue up to the root (tree grows upward)
+- Deletion: node too empty → merge with neighbors
+:::
+:::
+
+## Height of a B+ tree
+
+![](/en/vorlesung/bilder/vl09-s13.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Rows N | Fan-out 100 | Fan-out 500 |
+|---|---|---|
+| 1 million | 3 levels | 3 levels |
+| 100 million | 4 levels | 3 levels |
+| 10 billion | 5 levels | 4 levels |
+
+**Rule of thumb**
+
+
+- Height ≈ ⌈log\_f(N)⌉ with f = number of entries per page. The data grows by a factor, the search cost by **one** page. The upper levels are almost always in the cache.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Rows N | Fan-out 100 | Fan-out 500 |
+|---|---|---|
+| 1 million | 3 levels | 3 levels |
+| 100 million | 4 levels | 3 levels |
+| 10 billion | 5 levels | 4 levels |
+
+**Rule of thumb**
+
+
+- Height ≈ ⌈log\_f(N)⌉ with f = number of entries per page. The data grows by a factor, the search cost by **one** page. The upper levels are almost always in the cache.
+:::
+:::
+
+## Page accesses: sequential vs. index
+
+![](/en/vorlesung/bilder/vl09-s14.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Assumptions**
+
+- 100 rows per table page
+- Fan-out 500
+- Search for **one** row
+**Statement**
+
+- The effort grows logarithmically with the index, linearly with the scan.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Assumptions**
+
+- 100 rows per table page
+- Fan-out 500
+- Search for **one** row
+**Statement**
+
+- The effort grows logarithmically with the index, linearly with the scan.
+:::
+:::
+
+## Clustered and non-clustered
+
+|  | Clustered | Non-clustered (secondary) |
+|---|---|---|
+| Table rows | physically in key order | independent of the index |
+| Number per table | at most one | any number |
+| Range queries | very fast (adjacent pages) | many random accesses |
+| InnoDB (MariaDB) | primary key = clustered index | stores primary key as pointer |
+| PostgreSQL | Heap unsorted; CLUSTER one-off | all indexes point to heap position |
+
+## Composite indexes: order matters
+
+![](/en/vorlesung/bilder/vl09-s16.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Index | Supports | Does not support |
+|---|---|---|
+| (abt, gehalt) | WHERE abt = 1<br>WHERE abt = 1 AND gehalt \> 60000 | WHERE gehalt \> 60000 (alone) |
+| (gehalt, abt) | WHERE gehalt \> 60000<br>WHERE gehalt = 60000 AND abt = 1 | WHERE abt = 1 (alone) |
+
+**Rule**
+
+
+- **Leftmost prefix**: the index helps for the left columns in definition order. Equality columns first, range column last.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Index | Supports | Does not support |
+|---|---|---|
+| (abt, gehalt) | WHERE abt = 1<br>WHERE abt = 1 AND gehalt \> 60000 | WHERE gehalt \> 60000 (alone) |
+| (gehalt, abt) | WHERE gehalt \> 60000<br>WHERE gehalt = 60000 AND abt = 1 | WHERE abt = 1 (alone) |
+
+**Rule**
+
+
+- **Leftmost prefix**: the index helps for the left columns in definition order. Equality columns first, range column last.
+:::
+:::
+
+## Covering index and index-only scan
+
+![](/en/vorlesung/bilder/vl09-s17.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Abfrage: Gehälter pro Abteilung
+SELECT abt, gehalt FROM mitarbeiter
+ WHERE abt = 1;
+
+-- Index enthält alle benötigten Spalten
+CREATE INDEX idx_mit_abt_gehalt
+    ON mitarbeiter (abt) INCLUDE (gehalt);
+
+-- Plan: Index Only Scan -> kein Zugriff
+--       auf die Tabelle nötig
+```
+
+**Covering**
+
+- All columns of the query are in the index
+- **Index-only scan**: table pages stay untouched
+- `INCLUDE` adds columns without sort effect
+- Price: larger index
+- Prerequisite: maintained visibility map (VACUUM)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Abfrage: Gehälter pro Abteilung
+SELECT abt, gehalt FROM mitarbeiter
+ WHERE abt = 1;
+
+-- Index enthält alle benötigten Spalten
+CREATE INDEX idx_mit_abt_gehalt
+    ON mitarbeiter (abt) INCLUDE (gehalt);
+
+-- Plan: Index Only Scan -> kein Zugriff
+--       auf die Tabelle nötig
+```
+
+**Covering**
+
+- All columns of the query are in the index
+- **Index-only scan**: table pages stay untouched
+- `INCLUDE` adds columns without sort effect
+- Price: larger index
+- Prerequisite: maintained visibility map (VACUUM)
+:::
+:::
+
+## Partial and expression indexes
+
+![](/en/vorlesung/bilder/vl09-s18.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Nur offene Render-Jobs (kleiner Index)
+CREATE INDEX idx_job_offen
+    ON render_job (prioritaet)
+ WHERE status = 'offen';
+
+-- Suche unabhängig von Groß/Kleinschreibung
+CREATE INDEX idx_mit_nname_lower
+    ON mitarbeiter (lower(nname));
+
+SELECT * FROM mitarbeiter
+ WHERE lower(nname) = 'krause';
+```
+
+**Partial**
+
+- Index over only part of the rows
+- small, fast, ideal for queues and "active" flags
+**Expression**
+
+- Index over a computed value
+- The query must use **the same expression**
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Nur offene Render-Jobs (kleiner Index)
+CREATE INDEX idx_job_offen
+    ON render_job (prioritaet)
+ WHERE status = 'offen';
+
+-- Suche unabhängig von Groß/Kleinschreibung
+CREATE INDEX idx_mit_nname_lower
+    ON mitarbeiter (lower(nname));
+
+SELECT * FROM mitarbeiter
+ WHERE lower(nname) = 'krause';
+```
+
+**Partial**
+
+- Index over only part of the rows
+- small, fast, ideal for queues and "active" flags
+**Expression**
+
+- Index over a computed value
+- The query must use **the same expression**
+:::
+:::
+
+## Hash indexes
+
+![](/en/vorlesung/bilder/vl09-s19.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Property | B+ tree | Hash |
+|---|---|---|
+| Equality = | yes | yes, very fast (O(1)) |
+| Range \<, BETWEEN | yes | no |
+| Sorting ORDER BY | yes | no |
+| Prefix search LIKE 'abc%' | yes (with suitable collation) | no |
+| Use | Default | rare, pure equality search |
+
+**In practice**
+
+
+- Hash indexes are rarely necessary: B-trees are almost as fast and much more flexible. Hash structures do appear in hash joins and in-memory systems (Redis).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Property | B+ tree | Hash |
+|---|---|---|
+| Equality = | yes | yes, very fast (O(1)) |
+| Range \<, BETWEEN | yes | no |
+| Sorting ORDER BY | yes | no |
+| Prefix search LIKE 'abc%' | yes (with suitable collation) | no |
+| Use | Default | rare, pure equality search |
+
+**In practice**
+
+
+- Hash indexes are rarely necessary: B-trees are almost as fast and much more flexible. Hash structures do appear in hash joins and in-memory systems (Redis).
+:::
+:::
+
+## Other index types in PostgreSQL
+
+| Type | Use | Media informatics example |
+|---|---|---|
+| GIN | composite values: full text, JSONB, arrays | full-text search in subtitles, tags of assets |
+| GiST / SP-GiST | geometry, ranges, nearest neighbors | location search (PostGIS), time periods |
+| BRIN | very large tables sorted by time | event logs, telemetry |
+| HNSW / IVFFlat (pgvector) | similarity search over embeddings | similar images or sounds (lecture 12) |
+
+## Full-text and JSON indexes
+
+![](/en/vorlesung/bilder/vl09-s21.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- Volltextsuche (GIN)
+CREATE INDEX idx_asset_fts ON asset
+  USING GIN (to_tsvector('german', beschreibung));
+
+SELECT titel FROM asset
+ WHERE to_tsvector('german', beschreibung)
+       @@ to_tsquery('german', 'nebel & wald');
+
+-- JSONB-Metadaten (GIN)
+CREATE INDEX idx_asset_meta ON asset USING GIN (meta);
+SELECT * FROM asset WHERE meta @> '{"codec": "h264"}';
+```
+
+**Media**
+
+- Metadata of different assets (JSONB)
+- Full text in descriptions and subtitles
+- One index for "contains" queries
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- Volltextsuche (GIN)
+CREATE INDEX idx_asset_fts ON asset
+  USING GIN (to_tsvector('german', beschreibung));
+
+SELECT titel FROM asset
+ WHERE to_tsvector('german', beschreibung)
+       @@ to_tsquery('german', 'nebel & wald');
+
+-- JSONB-Metadaten (GIN)
+CREATE INDEX idx_asset_meta ON asset USING GIN (meta);
+SELECT * FROM asset WHERE meta @> '{"codec": "h264"}';
+```
+
+**Media**
+
+- Metadata of different assets (JSONB)
+- Full text in descriptions and subtitles
+- One index for "contains" queries
+:::
+:::
+
+# Query processing
+
+## Execution plan as an operator tree
+
+![](/en/vorlesung/bilder/vl09-s23.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Sort (nname)**
+
+
+**Hash Join (abt = abtnr)**
+
+
+- Index Scan mitarbeiter (gehalt \> 60000)
+
+- Seq Scan abteilung
+
+**Plan tree**
+
+- Leaves: access to tables or indexes
+- inner nodes: operators (join, sort, aggregation)
+- Rows flow **from bottom to top**
+- The optimizer chooses operators, order and access paths
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Sort (nname)**
+
+
+**Hash Join (abt = abtnr)**
+
+
+- Index Scan mitarbeiter (gehalt \> 60000)
+
+- Seq Scan abteilung
+
+**Plan tree**
+
+- Leaves: access to tables or indexes
+- inner nodes: operators (join, sort, aggregation)
+- Rows flow **from bottom to top**
+- The optimizer chooses operators, order and access paths
+:::
+:::
+
+## Access paths
+
+![](/en/vorlesung/bilder/vl09-s24.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Operator | Effect | Cheap when … |
+|---|---|---|
+| Seq Scan | read the whole table sequentially | many rows match (\> approx. 5 to 10 %), small table |
+| Index Scan | traverse the index, fetch rows individually | few hits, high selectivity |
+| Index Only Scan | read only the index | index covers all columns |
+| Bitmap Index/Heap Scan | note hits, read pages in sorted order | medium number of hits, several indexes combined |
+
+**Surprise**
+
+
+- The optimizer ignores an index **deliberately**if the seq scan would be cheaper. That is not an error.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Operator | Effect | Cheap when … |
+|---|---|---|
+| Seq Scan | read the whole table sequentially | many rows match (\> approx. 5 to 10 %), small table |
+| Index Scan | traverse the index, fetch rows individually | few hits, high selectivity |
+| Index Only Scan | read only the index | index covers all columns |
+| Bitmap Index/Heap Scan | note hits, read pages in sorted order | medium number of hits, several indexes combined |
+
+**Surprise**
+
+
+- The optimizer ignores an index **deliberately**if the seq scan would be cheaper. That is not an error.
+:::
+:::
+
+## Join algorithms
+
+![](/en/vorlesung/bilder/vl09-s25.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Method | Idea | Effort | Suitable for |
+|---|---|---|---|
+| Nested Loop | for each row on the left search the right side (with index) | O(n · log m) with index | small inputs, selective joins |
+| Hash Join | smaller table into a hash table, probe with the larger | O(n + m) | large sets, equality joins |
+| Merge Join | sort both inputs, traverse in parallel | O(n log n + m log m) | sorted inputs, range conditions |
+
+**Media example**
+
+
+- Join of 100 million events with 5 million players: hash join. Join of a single player row with its events: nested loop with index.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Method | Idea | Effort | Suitable for |
+|---|---|---|---|
+| Nested Loop | for each row on the left search the right side (with index) | O(n · log m) with index | small inputs, selective joins |
+| Hash Join | smaller table into a hash table, probe with the larger | O(n + m) | large sets, equality joins |
+| Merge Join | sort both inputs, traverse in parallel | O(n log n + m log m) | sorted inputs, range conditions |
+
+**Media example**
+
+
+- Join of 100 million events with 5 million players: hash join. Join of a single player row with its events: nested loop with index.
+:::
+:::
+
+## Hash Join
+
+![](/en/vorlesung/bilder/vl09-s26.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**Build**
+
+- small table abteilung
+- hash table on abtnr
+
+- **Hash table** in memory
+
+**Probe**
+
+- large table mitarbeiter
+- row by row
+
+**Hit → result row**
+
+
+**hash abt**
+
+
+**Procedure**
+
+- 1. Smaller input into a hash table (by join column)
+- 2. Probe the larger input row by row
+- 3. Output hits
+- If the hash table does not fit in `work_mem`, it spills to disk (slower)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**Build**
+
+- small table abteilung
+- hash table on abtnr
+
+- **Hash table** in memory
+
+**Probe**
+
+- large table mitarbeiter
+- row by row
+
+**Hit → result row**
+
+
+**hash abt**
+
+
+**Procedure**
+
+- 1. Smaller input into a hash table (by join column)
+- 2. Probe the larger input row by row
+- 3. Output hits
+- If the hash table does not fit in `work_mem`, it spills to disk (slower)
+:::
+:::
+
+## Join order and plan selection
+
+- With n tables there are about n! join orders: 10 tables ≈ 3.6 million
+- The optimizer uses **dynamic programming** (up to approx. 8 to 12 tables) and heuristic methods afterwards (GEQO)
+- Order is decisive: small intermediate results first
+- Important in practice: the fewer tables in a query, the more reliable the plan
+
+## Cost estimation and statistics
+
+![](/en/vorlesung/bilder/vl09-s28.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Quantity | Source | Use |
+|---|---|---|
+| Row count, page count | pg\_class.reltuples, relpages | Cost of seq scan |
+| Most common values, histogram | pg\_stats | Selectivity of WHEREconditions |
+| Number of distinct values (n\_distinct) | pg\_stats | Join and GROUP BY sizes |
+| Correlation column/heap order | pg\_stats.correlation | Cost of index scan |
+
+**Selectivity**
+
+
+- Fraction of rows that satisfy a condition. `abt = 1` with 3 of 10 employees: selectivity 0.3. Statistics are created by `ANALYZE` (automatically by autovacuum).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Quantity | Source | Use |
+|---|---|---|
+| Row count, page count | pg\_class.reltuples, relpages | Cost of seq scan |
+| Most common values, histogram | pg\_stats | Selectivity of WHEREconditions |
+| Number of distinct values (n\_distinct) | pg\_stats | Join and GROUP BY sizes |
+| Correlation column/heap order | pg\_stats.correlation | Cost of index scan |
+
+**Selectivity**
+
+
+- Fraction of rows that satisfy a condition. `abt = 1` with 3 of 10 employees: selectivity 0.3. Statistics are created by `ANALYZE` (automatically by autovacuum).
+:::
+:::
+
+## When the estimate is off
+
+| Cause | Symptom | Countermeasure |
+|---|---|---|
+| Outdated statistics | estimated 100 rows, actually 1 million | ANALYZE tabelle |
+| Correlated columns | Estimate too low for ort = … AND plz = … | CREATE STATISTICS |
+| Functions on columns | Default estimates | Expression index, generated column |
+| Parameters/prepared statements | generic plan does not fit | Check plan choice, plan\_cache\_mode |
+
+# EXPLAIN: reading plans
+
+## EXPLAIN: first look
+
+![](/en/vorlesung/bilder/vl09-s31.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+EXPLAIN
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Seq Scan on spiel_event
+  (cost=0.00..1893432.00 rows=100 width=64)
+  Filter: (spieler_id = 4711)
+```
+
+**Reading**
+
+- **cost=a..b**: startup cost .. total cost (arbitrary unit)
+- **rows**: estimated row count
+- **width**: row width in bytes
+- The plan is only **planned**, not executed
+- Sample output, shortened
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+EXPLAIN
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Seq Scan on spiel_event
+  (cost=0.00..1893432.00 rows=100 width=64)
+  Filter: (spieler_id = 4711)
+```
+
+**Reading**
+
+- **cost=a..b**: startup cost .. total cost (arbitrary unit)
+- **rows**: estimated row count
+- **width**: row width in bytes
+- The plan is only **planned**, not executed
+- Sample output, shortened
+:::
+:::
+
+## EXPLAIN ANALYZE: measured
+
+![](/en/vorlesung/bilder/vl09-s32.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Seq Scan on spiel_event
+  (cost=0.00..1893432.00 rows=100 width=64)
+  (actual time=0.043..4130.2 rows=96 loops=1)
+  Filter: (spieler_id = 4711)
+  Rows Removed by Filter: 99999904
+  Buffers: shared hit=1234 read=240198
+Planning Time: 0.1 ms
+Execution Time: 4130.3 ms
+```
+
+**Additionally**
+
+- **actual time** and **rows** (actual)
+- **Rows Removed by Filter**: how much was discarded
+- **Buffers**: hit (cache) vs. read (disk)
+- Careful: really executes the query; with `UPDATE/DELETE` inside a transaction with ROLLBACK
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Seq Scan on spiel_event
+  (cost=0.00..1893432.00 rows=100 width=64)
+  (actual time=0.043..4130.2 rows=96 loops=1)
+  Filter: (spieler_id = 4711)
+  Rows Removed by Filter: 99999904
+  Buffers: shared hit=1234 read=240198
+Planning Time: 0.1 ms
+Execution Time: 4130.3 ms
+```
+
+**Additionally**
+
+- **actual time** and **rows** (actual)
+- **Rows Removed by Filter**: how much was discarded
+- **Buffers**: hit (cache) vs. read (disk)
+- Careful: really executes the query; with `UPDATE/DELETE` inside a transaction with ROLLBACK
+:::
+:::
+
+## Before and after: creating an index
+
+![](/en/vorlesung/bilder/vl09-s33.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+CREATE INDEX idx_event_spieler
+    ON spiel_event (spieler_id);
+
+EXPLAIN (ANALYZE)
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Index Scan using idx_event_spieler on spiel_event
+  (cost=0.57..420.31 rows=100 width=64)
+  (actual time=0.031..0.210 rows=96 loops=1)
+  Index Cond: (spieler_id = 4711)
+Execution Time: 0.3 ms
+```
+
+**Result**
+
+- from **4130 ms** to **0.3 ms**
+- Factor \> 10,000
+- The plan switched from seq scan to index scan
+- Price: the index takes up space and costs on every INSERT
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+CREATE INDEX idx_event_spieler
+    ON spiel_event (spieler_id);
+
+EXPLAIN (ANALYZE)
+SELECT * FROM spiel_event WHERE spieler_id = 4711;
+
+Index Scan using idx_event_spieler on spiel_event
+  (cost=0.57..420.31 rows=100 width=64)
+  (actual time=0.031..0.210 rows=96 loops=1)
+  Index Cond: (spieler_id = 4711)
+Execution Time: 0.3 ms
+```
+
+**Result**
+
+- from **4130 ms** to **0.3 ms**
+- Factor \> 10,000
+- The plan switched from seq scan to index scan
+- Price: the index takes up space and costs on every INSERT
+:::
+:::
+
+## Reading a join plan
+
+![](/en/vorlesung/bilder/vl09-s34.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+EXPLAIN ANALYZE
+SELECT s.name, count(*)
+  FROM spiel_event e JOIN spieler s ON s.id = e.spieler_id
+ WHERE e.zeit > now() - interval '1 day'
+ GROUP BY s.name;
+
+HashAggregate (actual time=812..819 rows=5200)
+  -> Hash Join (actual time=95..640 rows=1200000)
+     Hash Cond: (e.spieler_id = s.id)
+     -> Index Scan using idx_event_zeit on spiel_event e
+     -> Hash (actual time=60..60 rows=5000000)
+        -> Seq Scan on spieler s
+```
+
+**Plan tree from the bottom**
+
+- 1. Seq scan on `spieler` → hash
+- 2. Index scan on events of the last 24 h
+- 3. Hash join
+- 4. Group (HashAggregate)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+EXPLAIN ANALYZE
+SELECT s.name, count(*)
+  FROM spiel_event e JOIN spieler s ON s.id = e.spieler_id
+ WHERE e.zeit > now() - interval '1 day'
+ GROUP BY s.name;
+
+HashAggregate (actual time=812..819 rows=5200)
+  -> Hash Join (actual time=95..640 rows=1200000)
+     Hash Cond: (e.spieler_id = s.id)
+     -> Index Scan using idx_event_zeit on spiel_event e
+     -> Hash (actual time=60..60 rows=5000000)
+        -> Seq Scan on spieler s
+```
+
+**Plan tree from the bottom**
+
+- 1. Seq scan on `spieler` → hash
+- 2. Index scan on events of the last 24 h
+- 3. Hash join
+- 4. Group (HashAggregate)
+:::
+:::
+
+## Warning signs in the plan
+
+| Observation | Possible cause | Measure |
+|---|---|---|
+| Seq scan on a large table with few hits | missing index, not SARGable | create index, rewrite condition |
+| rows estimated ≪ actual | outdated statistics | ANALYZE, extended statistics |
+| Sort with "external merge Disk" | work\_mem too small | work\_mem Raise it, add an index for sorting |
+| Nested loop with hundreds of thousands of iterations | wrong estimate | statistics, rewrite join |
+| high readbuffers | data not in cache | index, more RAM, partitioning |
+
+# Tuning in practice
+
+## SARGable predicates (Search ARGument ABLE)
+
+![](/en/vorlesung/bilder/vl09-s37.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Not index-friendly | Better |
+|---|---|
+| WHERE EXTRACT(YEAR FROM gebdatum) = 1992 | WHERE gebdatum \>= '1992-01-01' AND gebdatum \< '1993-01-01' |
+| WHERE gehalt \* 12 \> 700000 | WHERE gehalt \> 700000 / 12.0 |
+| WHERE lower(nname) = 'krause' | Ausdrucksindex auf lower(nname) oder Spalte normalisieren |
+| WHERE nname LIKE '%rause' | Volltext/Trigramm-Index (\`pg\_trgm\`) |
+| WHERE abt::text = '1' | WHERE abt = 1 (Typen passend) |
+
+**Rule**
+
+
+- If the index column is "hidden" in a function or calculation, the index cannot be used. Put the column alone on one side of the comparison.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Not index-friendly | Better |
+|---|---|
+| WHERE EXTRACT(YEAR FROM gebdatum) = 1992 | WHERE gebdatum \>= '1992-01-01' AND gebdatum \< '1993-01-01' |
+| WHERE gehalt \* 12 \> 700000 | WHERE gehalt \> 700000 / 12.0 |
+| WHERE lower(nname) = 'krause' | Ausdrucksindex auf lower(nname) oder Spalte normalisieren |
+| WHERE nname LIKE '%rause' | Volltext/Trigramm-Index (\`pg\_trgm\`) |
+| WHERE abt::text = '1' | WHERE abt = 1 (Typen passend) |
+
+**Rule**
+
+
+- If the index column is "hidden" in a function or calculation, the index cannot be used. Put the column alone on one side of the comparison.
+:::
+:::
+
+## Pagination: OFFSET vs. keyset
+
+![](/en/vorlesung/bilder/vl09-s38.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+```sql
+-- langsam bei großem OFFSET
+SELECT * FROM spiel_event
+ ORDER BY zeit, id
+ OFFSET 1000000 LIMIT 50;       -- 1 Mio Zeilen verwerfen
+
+-- schnell: Keyset-Paginierung
+SELECT * FROM spiel_event
+ WHERE (zeit, id) > (:letzte_zeit, :letzte_id)
+ ORDER BY zeit, id
+ LIMIT 50;
+```
+
+**Why?**
+
+- `OFFSET n` must first produce and discard n rows
+- Keyset: the index jumps directly to the position
+- Important for feeds, timelines, chat histories
+- Drawback: no "jump to page 5000"
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+```sql
+-- langsam bei großem OFFSET
+SELECT * FROM spiel_event
+ ORDER BY zeit, id
+ OFFSET 1000000 LIMIT 50;       -- 1 Mio Zeilen verwerfen
+
+-- schnell: Keyset-Paginierung
+SELECT * FROM spiel_event
+ WHERE (zeit, id) > (:letzte_zeit, :letzte_id)
+ ORDER BY zeit, id
+ LIMIT 50;
+```
+
+**Why?**
+
+- `OFFSET n` must first produce and discard n rows
+- Keyset: the index jumps directly to the position
+- Important for feeds, timelines, chat histories
+- Drawback: no "jump to page 5000"
+:::
+:::
+
+## The N+1 problem (ORM)
+
+![](/en/vorlesung/bilder/vl09-s39.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Step | SQL | Count |
+|---|---|---|
+| Load all projects | SELECT \* FROM projekt | 1 |
+| Load the milestones of each project | SELECT \* FROM meilenstein WHERE pnr = ? | N |
+| Better: one join or INlist | SELECT … FROM projekt JOIN meilenstein … | 1 |
+
+**Consequence**
+
+
+- With 1000 projects: 1001 database calls, each with network latency. ORMs offer eager loading (`JOIN FETCH`, `selectinload`). More in lecture 10.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Step | SQL | Count |
+|---|---|---|
+| Load all projects | SELECT \* FROM projekt | 1 |
+| Load the milestones of each project | SELECT \* FROM meilenstein WHERE pnr = ? | N |
+| Better: one join or INlist | SELECT … FROM projekt JOIN meilenstein … | 1 |
+
+**Consequence**
+
+
+- With 1000 projects: 1001 database calls, each with network latency. ORMs offer eager loading (`JOIN FETCH`, `selectinload`). More in lecture 10.
+:::
+:::
+
+## Indexes have a price
+
+![](/en/vorlesung/bilder/vl09-s40.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+| Cost | Effect |
+|---|---|
+| Writing | every INSERT/UPDATE/DELETE maintains all indexes of the table |
+| Storage | Indexes are often as large as the table (or larger) |
+| Cache | every index competes for the buffer pool |
+| Maintenance | Bloat, REINDEX, VACUUM effort |
+| Not useful | small tables, columns with few distinct values (gender), rarely used queries |
+
+**Rule of thumb**
+
+
+- Index for the actual queries, not "just in case". Find unused indexes: `pg_stat_user_indexes` (`idx_scan = 0`).
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+| Cost | Effect |
+|---|---|
+| Writing | every INSERT/UPDATE/DELETE maintains all indexes of the table |
+| Storage | Indexes are often as large as the table (or larger) |
+| Cache | every index competes for the buffer pool |
+| Maintenance | Bloat, REINDEX, VACUUM effort |
+| Not useful | small tables, columns with few distinct values (gender), rarely used queries |
+
+**Rule of thumb**
+
+
+- Index for the actual queries, not "just in case". Find unused indexes: `pg_stat_user_indexes` (`idx_scan = 0`).
+:::
+:::
+
+## Index strategy: measure instead of guess
+
+![](/en/vorlesung/bilder/vl09-s41.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+**1. Measure**
+
+- find slow queries (`pg_stat_statements`)
+
+**2. Analyze**
+
+`EXPLAIN (ANALYZE, BUFFERS)`
+
+
+**3. Hypothesis**
+
+- index, rewrite or statistics
+
+**4. Change**
+
+- on test data of production size
+
+**5. Verify**
+
+- compare plan and running time
+
+**Note**
+
+
+- Plans depend on data volume and distribution: with 100 test rows you get different plans than with 100 million.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+**1. Measure**
+
+- find slow queries (`pg_stat_statements`)
+
+**2. Analyze**
+
+`EXPLAIN (ANALYZE, BUFFERS)`
+
+
+**3. Hypothesis**
+
+- index, rewrite or statistics
+
+**4. Change**
+
+- on test data of production size
+
+**5. Verify**
+
+- compare plan and running time
+
+**Note**
+
+
+- Plans depend on data volume and distribution: with 100 test rows you get different plans than with 100 million.
+:::
+:::
+
+## Further measures
+
+| Measure | Effect | Example |
+|---|---|---|
+| Partitioning | split large tables into parts, skip partitions | spiel\_event by month |
+| Materialized views | precompute expensive aggregations | Dashboard "players per day" |
+| Caching | results in Redis, HTTP cache | High-score list |
+| Configuration | shared\_buffers, work\_mem, random\_page\_cost | SSD server |
+| Hardware | more RAM, faster SSD | last resort |
+
+## Case study: telemetry of Dungeon Dash
+
+| Requirement | Measure |
+|---|---|
+| "Events of a player" in milliseconds | B-tree on (spieler\_id, zeit) |
+| "All events of the last hour" | BRIN index on time or partitioning by day |
+| "Daily active players" on the dashboard | Materialized view, refreshed nightly |
+| Old events (\> 90 days) | Drop partition (GDPR, storage limitation) |
+| Events with variable extra fields | JSONB column with GIN index only where needed |
+
+## Exercise: measure and improve performance
+
+![](/en/vorlesung/bilder/vl09-s44.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Create table `spiel_event` with 10 million rows using `generate_series`
+- Measure queries with `EXPLAIN (ANALYZE, BUFFERS)` , create an index, compare the plan
+- Test a composite index in both orders
+- Rewrite a non-SARGable condition and measure the effect
+- Document results in a table "query × plan × time"
+
+**Exercise sheet 9**
+
+
+- Indexes and EXPLAIN. Tip: `SET enable_seqscan = off` only for diagnostic purposes.
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Create table `spiel_event` with 10 million rows using `generate_series`
+- Measure queries with `EXPLAIN (ANALYZE, BUFFERS)` , create an index, compare the plan
+- Test a composite index in both orders
+- Rewrite a non-SARGable condition and measure the effect
+- Document results in a table "query × plan × time"
+
+**Exercise sheet 9**
+
+
+- Indexes and EXPLAIN. Tip: `SET enable_seqscan = off` only for diagnostic purposes.
+:::
+:::
+
+## Quiz: does the index help?
+
+![](/en/vorlesung/bilder/vl09-s45.png){fig-align="center"}
+
+::: {.content-visible unless-format="revealjs"}
+<details class="slidetext"><summary>Slide text</summary>
+
+- Index on `mitarbeiter (nname, vname)`. Which queries can it speed up? (a) `WHERE nname = 'Krause'` (b) `WHERE vname = 'Ben'` (c) `WHERE nname = 'Krause' AND vname = 'Ben'` (d) `WHERE upper(nname) = 'KRAUSE'`
+
+- (a) yes (prefix), (c) yes (both columns)
+- (b) no: leading column missing
+- (d) no: function on the column (expression index needed)
+
+</details>
+:::
+
+::: {.content-visible when-format="revealjs"}
+::: notes
+- Index on `mitarbeiter (nname, vname)`. Which queries can it speed up? (a) `WHERE nname = 'Krause'` (b) `WHERE vname = 'Ben'` (c) `WHERE nname = 'Krause' AND vname = 'Ben'` (d) `WHERE upper(nname) = 'KRAUSE'`
+
+- (a) yes (prefix), (c) yes (both columns)
+- (b) no: leading column missing
+- (d) no: function on the column (expression index needed)
+:::
+:::
+
+## Summary
+
+- Indexes reduce the number of page accesses from linear to logarithmic
+- B+ trees: balanced, high fan-out, leaf chain for ranges
+- Composite, partial, covering and special indexes (GIN, BRIN, HNSW)
+- The optimizer chooses access path and join method based on statistics and costs
+- `EXPLAIN (ANALYZE, BUFFERS)` is the central tool
+- Tuning means: measure, write SARGable, index deliberately, consider costs
+
+## Outlook and exercise
+
+**Next lecture: database access from programs**
+
+- JDBC and Python drivers, prepared statements, SQL injection
+- ORM, connection pooling
+**Exercise 9**
+
+- Indexes and EXPLAIN
+**Literature**
+
+- Elmasri/Navathe: ch. 17 and 19
+- PostgreSQL documentation: indexes, using EXPLAIN

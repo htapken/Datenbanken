@@ -1,0 +1,13 @@
+---
+title: "Lecture 4 · SQL I"
+subtitle: "Study script: all slides on one page for reading, searching and printing"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+[▶ Slides](../vorlesung/vl04.html) · [⬇ PDF](../vorlesung/downloads/vl04.pdf) · [⬇ PPTX](../vorlesung/downloads/vl04.pptx)
+
+{{< include ../vorlesung/_vl04-inhalt.qmd >}}

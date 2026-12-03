@@ -1,0 +1,84 @@
+---
+title: "Exercise Sheet 8: Transactions: Isolation, Locks and Deadlocks"
+subtitle: "Issued week 8 · Due week 9 · Group (2 people) · 100 points"
+lang: en
+---
+
+[⬇ DOCX](downloads/Uebung08_Aufgabenblatt.docx) · [Overview of exercises](index.qmd)
+
+| Module | Reference | Issue → submission | Effort (guideline) | Points |
+|---|---|---|---|---|
+| Databases (11B0077) | Lecture 8 (Transactions) | Week 8 → week 9 | 90 minutes exercise + approx. 3 to 4 hours of self-study per group | 100 |
+
+**Group work:** This sheet is worked on in groups of **two students**; there is **one joint submission** per group. The exercise session (90 minutes per week, separate from the lecture) is for working on the tasks and getting support; the submission is due in the following week.
+
+## Learning objectives
+
+- Produce anomalies (lost update, non-repeatable read, phantom, write skew) yourself with two sessions
+- Observe isolation levels and serialization failures
+- Produce, interpret and avoid deadlocks; analyze blocked sessions
+- Use locks (`SKIP LOCKED`, `NOWAIT`) and optimistic locking
+
+## Preparation and tools
+
+- PixelWerk database, plus `uebung08_hilfstabellen.sql` (tables `bereitschaft`, `render_job`)
+- **Two to three** parallel `psql` windows (T1, T2, administrator) on the same database; split within the group: one person operates T1, the other T2
+- Autocommit is on by default in `psql`: with `BEGIN` you start a transaction
+
+## Starting point
+
+Several employees and services access PixelWerk at the same time. You investigate with several sessions what can go wrong and how PostgreSQL deals with it. For each experiment note the **order** of the commands in both sessions (T1/T2) and the observed result. Before each experiment: restore the initial values (`stunden` for employee 2 on project 1 to 20, salary of employee 2 to 62,000).
+
+## Task 1: Lost update (20 points)
+
+Two employees book hours at the same time (employee 2, project 1): T1 adds 5, T2 adds 3. Both **read** the value first (the application calculates), then they write `stunden = value read + Δ`.
+
+1. Run the experiment under READ COMMITTED. What final value results? 28 would be expected.
+2. Repeat it with `REPEATABLE READ`. What happens to T2?
+3. Fix the problem in two ways: (a) atomic UPDATE, (b) `SELECT … FOR UPDATE`.
+
+## Task 2: Non-repeatable read and phantom (15 points)
+
+T1 reads the salary of employee 2 and the number of employees in department 1, T2 changes the salary to 65,000 and inserts an employee into department 1 (commit). T1 then reads both values again (T1 still in the same transaction). Run the experiment under READ COMMITTED and under REPEATABLE READ and enter the values.
+
+## Task 3: Write skew: on-call duty (15 points)
+
+Rule: at least one developer is on call. The table `bereitschaft` contains Ben (2) and Clara (3). Each transaction checks `COUNT(*) > 1` and then signs **itself** off (`DELETE`). Run this in parallel in T1 (Ben) and T2 (Clara): once under REPEATABLE READ, once under SERIALIZABLE. What happens, and how must the application react?
+
+## Task 4: Deadlock (20 points)
+
+Produce a deadlock with two bookings of employee 2 (project 1 and project 2) that are updated in **reverse order**. Describe the sequence, the error message and the role of the wait-for graph. How can the deadlock be avoided?
+
+## Task 5: Analyzing blocked sessions (15 points)
+
+T1 changes the booking (employee 2, project 1) and leaves the transaction **open**. T2 tries to change the same row and **waits**. Analyze from a third window (administrator):
+
+1. Which sessions are active, in which state (`state`), what is T2 waiting for (`wait_event_type`, `wait_event`)?
+2. Which session blocks T2 (`pg_blocking_pids`)?
+3. Which lock was not granted (`pg_locks`, `granted = false`)?
+4. How do you resolve the situation without losing T1's change, and how if T1 was "forgotten"?
+
+## Task 6: SKIP LOCKED and optimistic locking (15 points)
+
+1. Several render workers fetch jobs from `render_job`. Show with `FOR UPDATE SKIP LOCKED`that two simultaneous workers get **different** jobs. What happens with `NOWAIT`?
+2. Optimistic locking: in `projekt` add a column `version` and formulate a UPDATE of the budget that succeeds only if nobody has changed it in the meantime. How does the application detect the conflict?
+
+## Submission
+
+- Report (max. 5 pages) with sequence tables (time \| T1 \| T2), observations and explanations
+- In case of deviations from the expected observation: describe the cause (autocommit, forgot isolation level, …)
+- Backup and WAL are covered in exercise sheet 13
+- **Group submission:** Names and student ID numbers of **both** group members on the cover page or in the header of the files; one submission per group, on time in the week after issue
+
+### Grading overview
+
+| Task | Topic | Maximum | Achieved |
+|---|---|---|---|
+| 1 | Lost update | 20 |  |
+| 2 | Non-repeatable read and phantom | 15 |  |
+| 3 | Write skew: on-call duty | 15 |  |
+| 4 | Deadlock | 20 |  |
+| 5 | Analyzing blocked sessions | 15 |  |
+| 6 | SKIP LOCKED and optimistic locking | 15 |  |
+|  | Total | 100 |  |
+
