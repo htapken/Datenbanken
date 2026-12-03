@@ -1,7 +1,7 @@
 ---
 title: "Introduction and Architecture"
 subtitle: "Lecture 1 · Module Databases (11B0077)"
-author: "Prof. Dr. Heiko Tapken · Osnabrück University of Applied Sciences · Faculty of Engineering and Computer Science"
+author: "Prof. Dr. Heiko Tapken · Osnabrück University of Applied Sciences · Faculty IuI"
 lang: en
 format:
   revealjs:
