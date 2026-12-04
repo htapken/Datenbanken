@@ -21,7 +21,7 @@ lang: en
 ## Preparation and tools
 
 - Docker containers: `neo4j` (Community) and `pgvector/pgvector:pg16`
-- Files: `uebung12_graph.cypher`, `uebung12_vektor.sql`
+- Files: [`uebung12_graph.cypher`](../../uebung/daten/uebung12_graph.cypher), [`uebung12_vektor.sql`](../../uebung/daten/uebung12_vektor.sql)
 - Split within the group: one person each starts with Neo4j or pgvector
 
 ## Starting point

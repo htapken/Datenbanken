@@ -20,7 +20,7 @@ subtitle: "Ausgabe Woche 8 · Abgabe Woche 9 · Gruppe (2 Personen) · 100 Punkt
 
 ## Vorbereitung und Hilfsmittel
 
-- PixelWerk-Datenbank, dazu `uebung08_hilfstabellen.sql` (Tabellen `bereitschaft`, `render_job`)
+- PixelWerk-Datenbank, dazu [`uebung08_hilfstabellen.sql`](daten/uebung08_hilfstabellen.sql) (Tabellen `bereitschaft`, `render_job`)
 - **Zwei bis drei** parallele `psql`-Fenster (T1, T2, Administrator) auf derselben Datenbank; Aufteilung in der Gruppe: eine Person bedient T1, die andere T2
 - Autocommit ist in `psql` standardmäßig an: Mit `BEGIN` beginnen Sie eine Transaktion
 

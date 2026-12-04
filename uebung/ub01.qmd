@@ -21,7 +21,7 @@ subtitle: "Ausgabe Woche 1 · Abgabe Woche 2 · Gruppe (2 Personen) · 100 Punkt
 ## Vorbereitung und Hilfsmittel
 
 - Docker Desktop oder Docker Engine installiert (alternativ PostgreSQL 16 lokal)
-- Dateien `pw_schema.sql` und `pw_daten.sql` aus dem Übungspaket
+- Dateien [`pw_schema.sql`](daten/pw_schema.sql) und [`pw_daten.sql`](daten/pw_daten.sql) aus dem Übungspaket
 - Optional: DBeaver oder pgAdmin als grafischer Client
 
 ## Ausgangslage

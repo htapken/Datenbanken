@@ -22,7 +22,7 @@ subtitle: "Ausgabe Woche 9 · Abgabe Woche 10 · Gruppe (2 Personen) · 100 Punk
 ## Vorbereitung und Hilfsmittel
 
 - PostgreSQL 16 mit mindestens 1 GB freiem Speicher
-- `uebung09_daten.sql` (erzeugt `spiel_event` mit 1 Million Zeilen)
+- [`uebung09_daten.sql`](daten/uebung09_daten.sql) (erzeugt `spiel_event` mit 1 Million Zeilen)
 - Vorlesung 9
 
 ## Ausgangslage

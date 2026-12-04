@@ -20,8 +20,8 @@ subtitle: "Ausgabe Woche 6 · Abgabe Woche 7 · Gruppe (2 Personen) · 100 Punkt
 
 ## Vorbereitung und Hilfsmittel
 
-- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`)
-- Für Aufgabe 5: `uebung06_kunde_import.sql` (Tabelle `kunde_import`)
+- PixelWerk-Datenbank ([`pw_schema.sql`](daten/pw_schema.sql), [`pw_daten.sql`](daten/pw_daten.sql))
+- Für Aufgabe 5: [`uebung06_kunde_import.sql`](daten/uebung06_kunde_import.sql) (Tabelle `kunde_import`)
 - Papier für die formalen Aufgaben 1 bis 3
 
 ## Ausgangslage

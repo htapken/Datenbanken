@@ -21,7 +21,7 @@ lang: en
 ## Preparation and tools
 
 - Docker containers: `redis` and `mongo` (alternatively `mongosh` on a MongoDB Atlas instance); PostgreSQL with PixelWerk
-- Files: `uebung11_assets.sql`, `uebung11_projekte.js`
+- Files: [`uebung11_assets.sql`](../../uebung/daten/uebung11_assets.sql), [`uebung11_projekte.js`](../../uebung/daten/uebung11_projekte.js)
 - Split within the group: one person each starts with Redis or MongoDB; JSONB together
 
 ## Starting point

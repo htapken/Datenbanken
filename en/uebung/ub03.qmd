@@ -22,7 +22,7 @@ lang: en
 ## Preparation and tools
 
 - Your solution of exercise sheet 2 (or the sample solution) as a starting point
-- Database `pixelwerk` with `pw_schema.sql` and `pw_daten.sql` (exercise sheet 1)
+- Database `pixelwerk` with [`pw_schema.sql`](../../uebung/daten/pw_schema.sql) and [`pw_daten.sql`](../../uebung/daten/pw_daten.sql) (exercise sheet 1)
 
 ## Starting point
 

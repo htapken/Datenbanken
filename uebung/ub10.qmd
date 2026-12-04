@@ -21,7 +21,7 @@ subtitle: "Ausgabe Woche 10 · Abgabe Woche 11 · Gruppe (2 Personen) · 100 Pun
 ## Vorbereitung und Hilfsmittel
 
 - Java 17 mit PostgreSQL-JDBC-Treiber **oder** Python 3.10+ mit `psycopg[binary]`
-- Datenbank PixelWerk, dazu `stunden_ok.csv` und `stunden_fehler.csv`
+- Datenbank PixelWerk, dazu [`stunden_ok.csv`](daten/stunden_ok.csv) und [`stunden_fehler.csv`](daten/stunden_fehler.csv)
 - Zugangsdaten aus Umgebungsvariablen lesen (Java: `PW_USER`, `PW_PASSWORD`, `PW_URL`; Python: `PW_DSN`), **nicht** im Quelltext
 
 ## Ausgangslage

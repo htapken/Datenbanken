@@ -21,7 +21,7 @@ subtitle: "Ausgabe Woche 13 · Abgabe Woche 14 · Gruppe (2 Personen) · 100 Pun
 
 ## Vorbereitung und Hilfsmittel
 
-- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`)
+- PixelWerk-Datenbank ([`pw_schema.sql`](daten/pw_schema.sql), [`pw_daten.sql`](daten/pw_daten.sql))
 - Client-Programme `pg_dump` und `pg_restore` (im PostgreSQL-Container enthalten: `docker exec …`)
 - Vorlesung 13
 

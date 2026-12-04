@@ -20,7 +20,7 @@ subtitle: "Ausgabe Woche 11 · Abgabe Woche 12 · Gruppe (2 Personen) · 100 Pun
 ## Vorbereitung und Hilfsmittel
 
 - Docker-Container: `redis` und `mongo` (alternativ `mongosh` auf einer MongoDB-Atlas-Instanz); PostgreSQL mit PixelWerk
-- Dateien: `uebung11_assets.sql`, `uebung11_projekte.js`
+- Dateien: [`uebung11_assets.sql`](daten/uebung11_assets.sql), [`uebung11_projekte.js`](daten/uebung11_projekte.js)
 - Aufteilung in der Gruppe: je eine Person beginnt mit Redis bzw. MongoDB; JSONB gemeinsam
 
 ## Ausgangslage

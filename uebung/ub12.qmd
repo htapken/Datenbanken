@@ -20,7 +20,7 @@ subtitle: "Ausgabe Woche 12 · Abgabe Woche 13 · Gruppe (2 Personen) · 100 Pun
 ## Vorbereitung und Hilfsmittel
 
 - Docker-Container: `neo4j` (Community) und `pgvector/pgvector:pg16`
-- Dateien: `uebung12_graph.cypher`, `uebung12_vektor.sql`
+- Dateien: [`uebung12_graph.cypher`](daten/uebung12_graph.cypher), [`uebung12_vektor.sql`](daten/uebung12_vektor.sql)
 - Aufteilung in der Gruppe: je eine Person beginnt mit Neo4j bzw. pgvector
 
 ## Ausgangslage

@@ -23,7 +23,7 @@ lang: en
 ## Preparation and tools
 
 - PostgreSQL 16 with at least 1 GB of free storage
-- `uebung09_daten.sql` (creates `spiel_event` with 1 million rows)
+- [`uebung09_daten.sql`](../../uebung/daten/uebung09_daten.sql) (creates `spiel_event` with 1 million rows)
 - Lecture 9
 
 ## Starting point

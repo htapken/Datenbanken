@@ -22,7 +22,7 @@ lang: en
 ## Preparation and tools
 
 - Docker Desktop or Docker Engine installed (alternatively PostgreSQL 16 locally)
-- Files `pw_schema.sql` and `pw_daten.sql` from the exercise package
+- Files [`pw_schema.sql`](../../uebung/daten/pw_schema.sql) and [`pw_daten.sql`](../../uebung/daten/pw_daten.sql) from the exercise package
 - Optional: DBeaver or pgAdmin as a graphical client
 
 ## Starting point

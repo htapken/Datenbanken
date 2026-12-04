@@ -22,7 +22,7 @@ lang: en
 
 ## Preparation and tools
 
-- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`)
+- PixelWerk database ([`pw_schema.sql`](../../uebung/daten/pw_schema.sql), [`pw_daten.sql`](../../uebung/daten/pw_daten.sql))
 - Documentation: PostgreSQL manual, chapters 2 and 5
 
 ## Starting point

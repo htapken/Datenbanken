@@ -20,7 +20,7 @@ subtitle: "Ausgabe Woche 7 · Abgabe Woche 8 · Gruppe (2 Personen) · 100 Punkt
 
 ## Vorbereitung und Hilfsmittel
 
-- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`), Superuser-Zugang (`postgres`)
+- PixelWerk-Datenbank ([`pw_schema.sql`](daten/pw_schema.sql), [`pw_daten.sql`](daten/pw_daten.sql)), Superuser-Zugang (`postgres`)
 - Vorlesung 7, PostgreSQL-Dokumentation: „Triggers“, „Privileges“, „Row Security Policies“
 
 ## Ausgangslage

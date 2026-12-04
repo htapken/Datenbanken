@@ -21,8 +21,8 @@ lang: en
 
 ## Preparation and tools
 
-- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`)
-- For task 5: `uebung06_kunde_import.sql` (table `kunde_import`)
+- PixelWerk database ([`pw_schema.sql`](../../uebung/daten/pw_schema.sql), [`pw_daten.sql`](../../uebung/daten/pw_daten.sql))
+- For task 5: [`uebung06_kunde_import.sql`](../../uebung/daten/uebung06_kunde_import.sql) (table `kunde_import`)
 - Paper for the formal tasks 1 to 3
 
 ## Starting point

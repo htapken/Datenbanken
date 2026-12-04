@@ -22,7 +22,7 @@ lang: en
 
 ## Preparation and tools
 
-- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`)
+- PixelWerk database ([`pw_schema.sql`](../../uebung/daten/pw_schema.sql), [`pw_daten.sql`](../../uebung/daten/pw_daten.sql))
 - Lecture 5, PostgreSQL documentation "Window Functions" and "WITH Queries"
 
 ## Task 1: Aggregation (20 points)

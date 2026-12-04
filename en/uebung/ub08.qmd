@@ -21,7 +21,7 @@ lang: en
 
 ## Preparation and tools
 
-- PixelWerk database, plus `uebung08_hilfstabellen.sql` (tables `bereitschaft`, `render_job`)
+- PixelWerk database, plus [`uebung08_hilfstabellen.sql`](../../uebung/daten/uebung08_hilfstabellen.sql) (tables `bereitschaft`, `render_job`)
 - **Two to three** parallel `psql` windows (T1, T2, administrator) on the same database; split within the group: one person operates T1, the other T2
 - Autocommit is on by default in `psql`: with `BEGIN` you start a transaction
 

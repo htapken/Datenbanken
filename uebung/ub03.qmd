@@ -21,7 +21,7 @@ subtitle: "Ausgabe Woche 3 · Abgabe Woche 4 · Gruppe (2 Personen) · 100 Punkt
 ## Vorbereitung und Hilfsmittel
 
 - Ihre Lösung von Übungsblatt 2 (oder die Musterlösung) als Ausgangspunkt
-- Datenbank `pixelwerk` mit `pw_schema.sql` und `pw_daten.sql` (Übungsblatt 1)
+- Datenbank `pixelwerk` mit [`pw_schema.sql`](daten/pw_schema.sql) und [`pw_daten.sql`](daten/pw_daten.sql) (Übungsblatt 1)
 
 ## Ausgangslage
 

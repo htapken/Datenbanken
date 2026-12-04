@@ -21,7 +21,7 @@ subtitle: "Ausgabe Woche 4 · Abgabe Woche 5 · Gruppe (2 Personen) · 100 Punkt
 
 ## Vorbereitung und Hilfsmittel
 
-- PixelWerk-Datenbank (`pw_schema.sql`, `pw_daten.sql`)
+- PixelWerk-Datenbank ([`pw_schema.sql`](daten/pw_schema.sql), [`pw_daten.sql`](daten/pw_daten.sql))
 - Dokumentation: PostgreSQL-Handbuch, Kapitel 2 und 5
 
 ## Ausgangslage

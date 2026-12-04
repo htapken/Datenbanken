@@ -21,7 +21,7 @@ lang: en
 
 ## Preparation and tools
 
-- PixelWerk database (`pw_schema.sql`, `pw_daten.sql`), superuser access (`postgres`)
+- PixelWerk database ([`pw_schema.sql`](../../uebung/daten/pw_schema.sql), [`pw_daten.sql`](../../uebung/daten/pw_daten.sql)), superuser access (`postgres`)
 - Lecture 7, PostgreSQL documentation: "Triggers", "Privileges", "Row Security Policies"
 
 ## Starting point
